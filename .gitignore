@@ -57,6 +57,12 @@ Assets/Resources/AnthropicLocalConfig.json.meta
 Assets/Resources/OpenAiLocalConfig.json
 Assets/Resources/OpenAiLocalConfig.json.meta
 
+# Meta developer-agent credentials and local platform upload preferences
+Assets/Resources/DevAgentSettings.asset
+Assets/Resources/DevAgentSettings.asset.meta
+Assets/Resources/OVRPlatformToolSettings.asset
+Assets/Resources/OVRPlatformToolSettings.asset.meta
+
 # Local recovery/cache directories created while repairing or replacing assets
 .replaced-word-backup-*/
 Library.*/
