@@ -15,6 +15,9 @@ Desktop UI and Builder development do not require every service. LLM conditions 
 
 ## Documentation
 
+- [Architecture and source walkthrough](Docs/ARCHITECTURE.md): runtime structure, session flow, services, data contracts, and Unity CLI.
+- [Agent working guide](AGENTS.md): code navigation, editing constraints, and validation.
+- [Checkout onboarding notes](Onboarding/README.md): missing helper scripts and setup alternatives for this source snapshot.
 - [Developer guide](Docs/DEVELOPER_GUIDE.md): installation, configuration, study flow, code map, testing, builds, and handoff.
 - [Maintenance index](Docs/PROJECT_CONTEXT.md).
 - [Third-party assets and sharing restrictions](Docs/THIRD_PARTY_ASSETS.md).
