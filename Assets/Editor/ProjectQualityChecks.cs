@@ -15,6 +15,7 @@ namespace MemPalaceLLM.Editor
             ParticipantStoryEnglishChecks.Run();
             BuilderDeleteShortcutChecks.Run();
             VrStudyFocusChecks.Run();
+            VrGeneralStudyUiChecks.Run();
             Debug.Log("PROJECT CHECKS PASSED: offline compatibility and interaction checks only.");
         }
 

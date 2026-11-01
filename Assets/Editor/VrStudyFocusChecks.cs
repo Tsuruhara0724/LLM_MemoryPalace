@@ -125,17 +125,21 @@ namespace MemPalaceLLM.Editor
                 var hud = (GameObject)Get(controller, "vrFocusedStudyHud");
                 Expect(hud != null && hud.activeSelf && hud.GetComponent<Canvas>().renderMode == RenderMode.ScreenSpaceCamera, "Learning uses an independent screen-space-camera canvas, not furniture World UI.");
                 Expect(hud.transform.parent == null && hud.GetComponent<Canvas>().worldCamera == camera, "The XR screen canvas is top-level and bound to the participant camera.");
-                Expect(((Text)Get(controller, "vrFocusedStudyTitle")).text == first.word && ((Text)Get(controller, "vrFocusedStudyStory")).text.Contains("estrella"), "Word and story contents match the clicked target.");
+                var view = (VrStudyPanelView)Get(controller, "vrStudyPanel");
+                Expect(view != null && view.WordText.text == first.word && view.StoryText.text.Contains("estrella"), "Prefab view displays the clicked word and story.");
+                Expect(Resources.Load<VrStudyPanelView>("UI/VrStudyPanel") != null, "The bundled prefab supports scenes without a custom Inspector override.");
                 var shader = Shader.Find("MemoryPalace/VR Study Overlay");
                 Expect(shader != null && !ShaderUtil.ShaderHasError(shader), "Foreground UI shader is included and has no reported import errors.");
                 foreach (var graphic in hud.GetComponentsInChildren<Graphic>(true))
                     Expect(graphic.material.shader == shader, "Every learning graphic uses the non-occluded foreground material.");
-                var next = (VrPanelButtonInteractable)Get(controller, "vrFocusedStudyNext");
-                Expect(!next.Enabled, "The focused Next button follows narration readiness.");
+                var next = view.Next;
+                Expect(!next.Enabled && !next.GetComponent<Button>().interactable, "Both ray and UI Next buttons follow narration readiness.");
+                next.GetComponent<Button>().onClick.Invoke();
+                Expect((int)Get(controller, "voiceRouteIndex") == 0 && Bool(controller, "IsVrStudyFocusActive"), "Disabled UI Next cannot skip narration.");
                 Phase(controller, "WaitingForStoryAdvance");
                 Call(controller, "UpdateVrStudyFocusHud");
                 Expect(next.Enabled && next.Label.text == "Next furniture", "Narration completion enables an explicit next-furniture action.");
-                if (exportPreview) SavePreview(controller, camera, hud, (RawImage)Get(controller, "vrFocusedStudyImage"));
+                if (exportPreview) SavePreview(controller, camera, hud, view.WordImage);
                 Set(controller, "isCapturingSnapshot", true);
                 Expect(!Bool(controller, "CanLeaveVrStudyFocus"), "Snapshot saving cannot race a change to another word.");
                 Set(controller, "isCapturingSnapshot", false);
@@ -151,7 +155,7 @@ namespace MemPalaceLLM.Editor
                 Call(controller, "ReadVrStudyClickEdges", clicks);
                 Expect((bool)clicks[0] && (bool)clicks[1] && (bool)clicks[2], "Released trigger/A-X/grip can be pressed again.");
 
-                Call(controller, "ContinueFromVrStudyFocus");
+                next.GetComponent<Button>().onClick.Invoke();
                 Expect(!Bool(controller, "IsVrStudyFocusActive") && !hud.activeSelf && (int)Get(controller, "voiceRouteIndex") == 1, "Next releases the card and advances to the next furniture.");
                 Expect(Bool(controller, "ShouldBlockVrStudyNavigation", Vector2.up, Vector2.right), "A stick held through card closing cannot cause an immediate movement burst.");
                 Expect(!Bool(controller, "ShouldBlockVrStudyNavigation", Vector2.zero, Vector2.zero) &&
@@ -181,7 +185,6 @@ namespace MemPalaceLLM.Editor
                 if (controller != null)
                 {
                     DestroyField(controller, "vrFocusedStudyHud");
-                    DestroyField(controller, "vrFocusedStudyUiMaterial");
                     DestroyField(controller, "studyFurnitureOutlineRoot");
                     DestroyField(controller, "studyFurnitureOutlineMaterial");
                     Set(controller, "vrFocusedStudyItem", null);

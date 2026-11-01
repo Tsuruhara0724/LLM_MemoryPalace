@@ -1,6 +1,5 @@
 using System;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace MemPalaceLLM
 {
@@ -11,17 +10,17 @@ namespace MemPalaceLLM
         private bool vrStudyTriggerWasHeld;
         private bool vrStudyPrimaryWasHeld;
         private bool vrStudyGripWasHeld;
+        [Header("VR Furniture Learning Panel")]
+        [Tooltip("Prefab view for the focused word/story card. Uses Resources/UI/VrStudyPanel when unassigned.")]
+        [SerializeField] private VrStudyPanelView vrStudyPanelPrefab;
+
+        private VrStudyPanelView vrStudyPanel;
         private GameObject vrFocusedStudyHud;
-        private Material vrFocusedStudyUiMaterial;
-        private Text vrFocusedStudyTitle;
-        private Text vrFocusedStudyMeaning;
-        private Text vrFocusedStudyStory;
-        private Text vrFocusedStudyStatus;
-        private RawImage vrFocusedStudyImage;
-        private VrPanelButtonInteractable vrFocusedStudyReplay;
-        private VrPanelButtonInteractable vrFocusedStudyPronounce;
-        private VrPanelButtonInteractable vrFocusedStudyCapture;
-        private VrPanelButtonInteractable vrFocusedStudyNext;
+        // Preserve the existing pointer/highlight integration through the view's runtime adapters.
+        private VrPanelButtonInteractable vrFocusedStudyReplay => vrStudyPanel != null ? vrStudyPanel.Replay : null;
+        private VrPanelButtonInteractable vrFocusedStudyPronounce => vrStudyPanel != null ? vrStudyPanel.Pronounce : null;
+        private VrPanelButtonInteractable vrFocusedStudyCapture => vrStudyPanel != null ? vrStudyPanel.Capture : null;
+        private VrPanelButtonInteractable vrFocusedStudyNext => vrStudyPanel != null ? vrStudyPanel.Next : null;
 
         private bool UsesVrClickToStudy()
         {
@@ -204,58 +203,19 @@ namespace MemPalaceLLM
         private void EnsureVrStudyFocusHud()
         {
             if (vrFocusedStudyHud != null || runtimeCamera == null) return;
-            vrFocusedStudyHud = new GameObject("VRFocusedStudyHUD", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler));
-            var canvas = vrFocusedStudyHud.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceCamera;
-            canvas.worldCamera = runtimeCamera;
-            canvas.targetDisplay = runtimeCamera.targetDisplay;
-            canvas.planeDistance = Mathf.Max(1.8f, runtimeCamera.nearClipPlane + 0.2f);
-            canvas.overrideSorting = true;
-            canvas.sortingOrder = 1200;
-            var scaler = vrFocusedStudyHud.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1200f, 1080f);
-            scaler.matchWidthOrHeight = 0.5f;
-
-            var panel = new GameObject("LearningCard", typeof(RectTransform), typeof(Image));
-            panel.transform.SetParent(vrFocusedStudyHud.transform, false);
-            var rect = panel.GetComponent<RectTransform>();
-            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(0.5f, 0.5f);
-            rect.sizeDelta = new Vector2(680f, 510f);
-            panel.GetComponent<Image>().color = new Color(0.025f, 0.04f, 0.06f, 0.97f);
-            var heading = CreateVrPanelText(panel.transform, "Furniture", 18, new Rect(32f, -20f, 616f, 28f), new Color(0.55f, 0.84f, 0.88f));
-            heading.text = "LEARNING · Movement paused";
-            vrFocusedStudyTitle = CreateVrPanelText(panel.transform, "Word", 34, new Rect(32f, -58f, 616f, 48f), Color.white);
-            vrFocusedStudyMeaning = CreateVrPanelText(panel.transform, "Meaning", 22, new Rect(32f, -110f, 616f, 34f), new Color(0.8f, 0.88f, 0.94f));
-            // Put the aspect fitter in its own fixed-size container so it cannot grow across the card.
-            var imageContainer = new GameObject("ImageArea", typeof(RectTransform));
-            imageContainer.transform.SetParent(panel.transform, false);
-            var imageRect = imageContainer.GetComponent<RectTransform>();
-            imageRect.anchorMin = imageRect.anchorMax = imageRect.pivot = new Vector2(0f, 1f);
-            imageRect.anchoredPosition = new Vector2(32f, -158f);
-            imageRect.sizeDelta = new Vector2(180f, 170f);
-            vrFocusedStudyImage = CreateVrPanelImage(imageRect, "WordImage", new Rect(0f, 0f, 180f, 170f), Color.white);
-            var aspect = vrFocusedStudyImage.gameObject.AddComponent<AspectRatioFitter>();
-            aspect.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
-            vrFocusedStudyStory = CreateVrPanelText(panel.transform, "Story", 22, new Rect(240f, -158f, 408f, 174f), Color.white);
-            vrFocusedStudyStory.resizeTextForBestFit = true;
-            vrFocusedStudyStory.resizeTextMinSize = 17;
-            vrFocusedStudyStory.resizeTextMaxSize = 22;
-            vrFocusedStudyStatus = CreateVrPanelText(panel.transform, "Status", 17, new Rect(32f, -350f, 616f, 48f), new Color(0.84f, 0.9f, 0.92f));
-            vrFocusedStudyReplay = CreateVrPanelButton(panel.transform, "Replay", "Replay voice", new Rect(32f, -420f, 145f, 52f), VrPanelButtonAction.ReplayVoice);
-            vrFocusedStudyPronounce = CreateVrPanelButton(panel.transform, "Pronounce", "Play word", new Rect(189f, -420f, 145f, 52f), VrPanelButtonAction.PronounceWord);
-            vrFocusedStudyCapture = CreateVrPanelButton(panel.transform, "Capture", "Capture view", new Rect(346f, -420f, 145f, 52f), VrPanelButtonAction.CaptureSnapshot);
-            vrFocusedStudyNext = CreateVrPanelButton(panel.transform, "Next", "Next furniture", new Rect(503f, -420f, 145f, 52f), VrPanelButtonAction.AdvanceVoiceRoute);
-
-            var shader = Shader.Find("MemoryPalace/VR Study Overlay");
-            if (shader != null)
+            var prefab = vrStudyPanelPrefab != null
+                ? vrStudyPanelPrefab
+                : Resources.Load<VrStudyPanelView>("UI/VrStudyPanel");
+            if (prefab == null)
             {
-                vrFocusedStudyUiMaterial = new Material(shader);
-                foreach (var graphic in vrFocusedStudyHud.GetComponentsInChildren<Graphic>(true))
-                    graphic.material = vrFocusedStudyUiMaterial;
+                Debug.LogError("Missing furniture learning panel prefab: Resources/UI/VrStudyPanel.");
+                return;
             }
-            foreach (var graphic in vrFocusedStudyHud.GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
+            vrStudyPanel = Instantiate(prefab);
+            vrFocusedStudyHud = vrStudyPanel.gameObject;
+            vrFocusedStudyHud.name = "VRFocusedStudyHUD";
             vrFocusedStudyHud.SetActive(false);
+            vrStudyPanel.Initialize(runtimeCamera, HandleVrPanelButtonPress);
         }
 
         private void UpdateVrStudyFocusHud()
@@ -267,26 +227,21 @@ namespace MemPalaceLLM
                 return;
             }
             EnsureVrStudyFocusHud();
+            if (vrStudyPanel == null) return;
             if (vrStudyHudRoot != null) vrStudyHudRoot.SetActive(false);
             vrFocusedStudyHud.SetActive(true);
             var item = vrFocusedStudyItem;
-            vrFocusedStudyTitle.text = item.word;
-            vrFocusedStudyMeaning.text = item.meaning + "  ·  " + item.anchorLabel;
-            vrFocusedStudyStory.text = ResolveVoiceStorySegment(item);
-            var texture = GetStudyWordImageTexture(item);
-            vrFocusedStudyImage.texture = texture;
-            if (texture != null) vrFocusedStudyImage.GetComponent<AspectRatioFitter>().aspectRatio = (float)texture.width / Mathf.Max(1, texture.height);
             var canLeave = CanLeaveVrStudyFocus();
-            vrFocusedStudyStatus.text = voiceRoutePhase == VoiceRoutePhase.Error
+            var status = voiceRoutePhase == VoiceRoutePhase.Error
                 ? "Audio unavailable. Replay to retry, or return to the room."
                 : canLeave
                     ? (HasSavedSnapshot(item) ? "View saved. Press Next when ready." : "A / X: capture this view. Press Next when ready.")
                     : "Listen to the word and story. A / X captures this furniture view.";
-            SetVrButtonState(vrFocusedStudyReplay, enableVoiceGuidance && !debugSkipVoiceAudioForCurrentStudy, "Replay voice");
-            SetVrButtonState(vrFocusedStudyPronounce, CanPlayStudyWordPronunciation(item), "Play word");
-            SetVrButtonState(vrFocusedStudyCapture, !isCapturingSnapshot, HasSavedSnapshot(item) ? "Replace view" : "Capture view");
-            SetVrButtonState(vrFocusedStudyNext, canLeave,
-                voiceRoutePhase == VoiceRoutePhase.WaitingForStoryAdvance ? "Next furniture" : "Back to room");
+            vrStudyPanel.SetContent(item.word, item.meaning + "  ·  " + item.anchorLabel,
+                ResolveVoiceStorySegment(item), GetStudyWordImageTexture(item), status);
+            vrStudyPanel.SetControls(enableVoiceGuidance && !debugSkipVoiceAudioForCurrentStudy,
+                CanPlayStudyWordPronunciation(item), !isCapturingSnapshot, canLeave,
+                HasSavedSnapshot(item), voiceRoutePhase == VoiceRoutePhase.WaitingForStoryAdvance);
         }
 
         private void ClearVrStudyFocusRuntime()
@@ -295,9 +250,8 @@ namespace MemPalaceLLM
             vrStudyNavigationNeedsNeutral = false;
             vrStudyTriggerWasHeld = vrStudyPrimaryWasHeld = vrStudyGripWasHeld = false;
             if (vrFocusedStudyHud != null) Destroy(vrFocusedStudyHud);
-            if (vrFocusedStudyUiMaterial != null) Destroy(vrFocusedStudyUiMaterial);
             vrFocusedStudyHud = null;
-            vrFocusedStudyUiMaterial = null;
+            vrStudyPanel = null;
         }
     }
 }

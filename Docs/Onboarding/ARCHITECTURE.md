@@ -1,12 +1,12 @@
 # MemoryPalace architecture and source walkthrough
 
-This guide describes the source in this checkout, inspected on 2026-10-30. It complements the operational [developer guide](DEVELOPER_GUIDE.md) and the checkout-specific [onboarding notes](../Onboarding/README.md).
+This guide describes the source in this checkout, inspected on 2026-10-30. Operational guidance is consolidated in the [setup and study guide](README.md). The [to-be-implemented backlog](../TO_BE_IMPLEMENTED.md) records planned physical walking, physical Builder bounds, world-anchored billboard learning cards, controller UI, and headset build/session handoff; this walkthrough describes the current implementation.
 
 ## 1. What the application does
 
 MemoryPalace is a Unity desktop/Quest application for Spanish vocabulary-learning research. A participant builds or explores a room, screens vocabulary, writes or selects a story, assigns eight words to furniture, studies in VR, and completes an immediate assessment. Unity exports the session; a separate Python website supports delayed testing.
 
-The four `ExperimentCondition` values in [ExperimentModels.cs](../Assets/Scripts/Data/ExperimentModels.cs) encode two independent choices:
+The four `ExperimentCondition` values in [ExperimentModels.cs](../../Assets/Scripts/Data/ExperimentModels.cs) encode two independent choices:
 
 | Enum value | Room | Story |
 | --- | --- | --- |
@@ -44,12 +44,12 @@ The service classes are called directly by the controller. Network operations us
 
 ## 3. Read the source in this order
 
-1. [ExperimentModels.cs](../Assets/Scripts/Data/ExperimentModels.cs): conditions, stages, words, stories, packages, results.
-2. [MemoryPalaceBootstrap.cs](../Assets/Scripts/Runtime/MemoryPalaceBootstrap.cs): the small fallback entry point.
-3. [MemoryPalaceExperimentController.cs](../Assets/Scripts/Runtime/MemoryPalaceExperimentController.cs): search for `Awake`, `Update`, and `BeginSimpleSetupFlow`, then follow the workflow table below. Reading this roughly 30,000-line file straight through is less useful than following one path.
-4. [RoomSpecModels.cs](../Assets/Scripts/Data/RoomSpecModels.cs): how rooms and furniture anchors are represented.
-5. [Controller.SceneUi.cs](../Assets/Scripts/Runtime/MemoryPalaceExperimentController.SceneUi.cs) and [MemoryPalaceSceneUiView.cs](../Assets/Scripts/Runtime/MemoryPalaceSceneUiView.cs): how buttons invoke controller actions and state reaches the Canvas.
-6. [Controller.VrStudyFocus.cs](../Assets/Scripts/Runtime/MemoryPalaceExperimentController.VrStudyFocus.cs): the current click-to-learn interaction.
+1. [ExperimentModels.cs](../../Assets/Scripts/Data/ExperimentModels.cs): conditions, stages, words, stories, packages, results.
+2. [MemoryPalaceBootstrap.cs](../../Assets/Scripts/Runtime/MemoryPalaceBootstrap.cs): the small fallback entry point.
+3. [MemoryPalaceExperimentController.cs](../../Assets/Scripts/Runtime/MemoryPalaceExperimentController.cs): search for `Awake`, `Update`, and `BeginSimpleSetupFlow`, then follow the workflow table below. Reading this roughly 30,000-line file straight through is less useful than following one path.
+4. [RoomSpecModels.cs](../../Assets/Scripts/Data/RoomSpecModels.cs): how rooms and furniture anchors are represented.
+5. [Controller.SceneUi.cs](../../Assets/Scripts/Runtime/MemoryPalaceExperimentController.SceneUi.cs) and [MemoryPalaceSceneUiView.cs](../../Assets/Scripts/Runtime/MemoryPalaceSceneUiView.cs): how buttons invoke controller actions and state reaches the Canvas.
+6. [Controller.VrStudyFocus.cs](../../Assets/Scripts/Runtime/MemoryPalaceExperimentController.VrStudyFocus.cs): the current click-to-learn interaction.
 7. The story and speech services in section 7, then the export and transfer methods in section 8.
 
 Search by method name; line numbers shift as this large controller changes.
@@ -117,16 +117,17 @@ The controller converts the Builder's grid model to a room spec and builds runti
 | --- | --- |
 | `MemoryPalaceSceneUiView.cs` | Scene-owned Canvas/templates, unique-name lookup, stage visibility and presentation. |
 | `MemoryPalaceExperimentController.SceneUi.cs` | Binds named controls to actions and updates displayed values. For example, `Setup_Start` calls `BeginSimpleSetupFlow`. |
-| `MemoryPalaceExperimentController.SceneVrUi.cs` | Instantiates and binds scene-authored VR templates. |
+| `MemoryPalaceExperimentController.SceneVrUi.cs` | Instantiates the general study HUD/Ready prefabs and remaining scene-authored VR templates. |
+| `VrStudyHudView.cs`, `VrStudyStartGateView.cs`, `VrStudyPanelView.cs` | Prefab-owned UI references and runtime action binding for the general HUD, Ready gate, and furniture learning card. |
 | `MemoryPalaceSceneUiBuilder.cs` in `Assets/Editor/` | Bakes the legacy UI specification into the scene and validates control names. |
 
-All runtime filenames in that table are under `Assets/Scripts/Runtime/`. The Canvas hierarchy is editable, but its unique control names act as an interface to code. Rebaking replaces the existing editable UI. See [the scene UI notes](../Assets/Scenes/EditableSceneUI_README.md).
+All runtime filenames in that table are under `Assets/Scripts/Runtime/`. The Canvas hierarchy is editable, but its unique control names act as an interface to code. Rebaking replaces the existing editable UI. See [the scene UI notes](../../Assets/Scenes/EditableSceneUI_README.md).
 
 ### Current VR learning interaction
 
 `MemoryPalaceExperimentController.VrStudyFocus.cs` owns explicit furniture selection and a focused learning card. `IsVrStudyFurnitureEligible()` checks study state, distance, membership, and narrated-route eligibility. `TryEnterVrStudyFocus()` records the selected item and pauses virtual locomotion; native head tracking continues.
 
-`ShouldBlockVrStudyNavigation()` also waits for neutral stick input after the card closes, preventing a movement jump from a held stick. Ray selection respects nearer furniture occlusion. The focused card is created at runtime, so editing an older scene Study Panel template does not necessarily change it.
+`ShouldBlockVrStudyNavigation()` also waits for neutral stick input after the card closes, preventing a movement jump from a held stick. Ray selection respects nearer furniture occlusion. The focused card is instantiated from `Assets/Resources/UI/VrStudyPanel.prefab`. `VrStudyPanelView` owns its serialized content references and button bindings; the controller supplies data and action eligibility through a serialized prefab-view field, with a Resources fallback. It still uses camera-relative presentation. Editing an older scene Study Panel template does not change this prefab.
 
 Comfort behavior is split across `.VrComfort.cs`, `VrPeripheralBlur.cs`, and `VrPeripheralBlurRendererFeature.cs`, with shaders under Resources. The renderer feature integrates peripheral blur with URP; controller code handles the movement-related vignette state.
 
@@ -134,29 +135,29 @@ Comfort behavior is split across `.VrComfort.cs`, `VrPeripheralBlur.cs`, and `Vr
 
 ### Story generation
 
-[OllamaLlmService.cs](../Assets/Scripts/Services/OllamaLlmService.cs) has a historical name: it also routes requests to Claude and OpenAI, and retains Gemini support. The active provider enum exposes `ClaudeHaiku` and `GptLuna`; the controller's `CreateLlmService()` passes the selected backend configuration.
+[OllamaLlmService.cs](../../Assets/Scripts/Services/OllamaLlmService.cs) has a historical name: it also routes requests to Claude and OpenAI, and retains Gemini support. The active provider enum exposes `ClaudeHaiku` and `GptLuna`; the controller's `CreateLlmService()` passes the selected backend configuration.
 
 `GenerateStory()` performs planning, writing, response parsing/validation, and at most one story repair. An incomplete planning response can receive a structural fallback plan, but the resulting participant-facing story still goes through validation. Request failures return through error callbacks. This is asynchronous coroutine work, with status maintained by the controller.
 
-[MnemonicStoryPrompts.cs](../Assets/Scripts/Services/MnemonicStoryPrompts.cs) builds the runtime prompts and JSON output contracts. Its content policy version is `MSF-2.1`. External prompt-design documents are not runtime input; edit this C# file to change generated requests, then run the prompt compatibility checks.
+[MnemonicStoryPrompts.cs](../../Assets/Scripts/Services/MnemonicStoryPrompts.cs) builds the runtime prompts and JSON output contracts. Its content policy version is `MSF-2.1`. External prompt-design documents are not runtime input; edit this C# file to change generated requests, then run the prompt compatibility checks.
 
 ### Participant stories
 
-[ParticipantStoryEnglish.cs](../Assets/Scripts/Services/ParticipantStoryEnglish.cs) matches English meanings and known inflections using the bundled `EnglishInflections.bytes`. It adds Spanish annotations to the study copy and preserves `originalParticipantStory`. This is offline lexical matching; sentence assignment remains participant-confirmed. It is not semantic disambiguation.
+[ParticipantStoryEnglish.cs](../../Assets/Scripts/Services/ParticipantStoryEnglish.cs) matches English meanings and known inflections using the bundled `EnglishInflections.bytes`. It adds Spanish annotations to the study copy and preserves `originalParticipantStory`. This is offline lexical matching; sentence assignment remains participant-confirmed. It is not semantic disambiguation.
 
 ### Pictures and retained generation tooling
 
-[WordImageCatalog.cs](../Assets/Scripts/Services/WordImageCatalog.cs) resolves word images through Resources. The controller falls back to a programmatic blank texture if neither the word image nor placeholder asset is available. A loaded blank texture can satisfy a development readiness check; it does not establish that approved research imagery is present.
+[WordImageCatalog.cs](../../Assets/Scripts/Services/WordImageCatalog.cs) resolves word images through Resources. The controller falls back to a programmatic blank texture if neither the word image nor placeholder asset is available. A loaded blank texture can satisfy a development readiness check; it does not establish that approved research imagery is present.
 
 `PreGeneratedMnemonicCatalog`, `PreGeneratedImageCueCatalog`, `MockMnemonicGenerator`, and image-generation/review code remain available. Their presence does not mean the normal continuous-story flow requires live image generation. That flow loads local word pictures through `LoadWordImagesForCurrentItems`.
 
 ### Speech
 
-[ElevenLabsTextToSpeechService.cs](../Assets/Scripts/Services/ElevenLabsTextToSpeechService.cs) is also historically named. It handles configuration, prepared clips, preload/cache state, web requests, audio playback, seeking, and utterance completion/failure events. The controller calls `Tick()` and uses speech events to advance narration.
+[ElevenLabsTextToSpeechService.cs](../../Assets/Scripts/Services/ElevenLabsTextToSpeechService.cs) is also historically named. It handles configuration, prepared clips, preload/cache state, web requests, audio playback, seeking, and utterance completion/failure events. The controller calls `Tick()` and uses speech events to advance narration.
 
-Narration can use the PC's [local TTS proxy](../Tools/LocalTtsServer/local_tts_server.py), a FastAPI service whose default backend is Azure. It exposes `/health`, `/v1/models`, and `/v1/audio/speech`; Azure credentials remain in the proxy process. Formal word pronunciation uses prepared `Resources/WordAudio` with `localOnly`, so missing clips produce an error instead of automatic synthesis.
+Narration can use the PC's [local TTS proxy](../../Tools/LocalTtsServer/local_tts_server.py), a FastAPI service whose default backend is Azure. It exposes `/health`, `/v1/models`, and `/v1/audio/speech`; Azure credentials remain in the proxy process. Formal word pronunciation uses prepared `Resources/WordAudio` with `localOnly`, so missing clips produce an error instead of automatic synthesis.
 
-The source checkout omits approved word pictures and prepared word audio. See [onboarding](../Onboarding/README.md) and [the asset inventory](THIRD_PARTY_ASSETS.md) before treating a development run as a study-ready installation.
+The shared development snapshot omits approved word pictures and prepared word audio; locally restored or untracked materials still need verification. See [onboarding](README.md) and [the asset inventory](../THIRD_PARTY_ASSETS.md) before treating a development run as a study-ready installation.
 
 ## 8. Data transfer and persistence
 
@@ -184,11 +185,11 @@ A session package carries data and settings. C#, scene, and shader changes requi
 
 ## 9. The delayed-test website
 
-[Tools/DelayedTestWeb/server.py](../Tools/DelayedTestWeb/server.py) is a separate standard-library Python HTTP service. It reads Unity exports, resolves a session ID or the latest session for a participant, creates a test attempt, scores responses, and writes delayed JSON/CSV results. The browser client lives in `web/app.js`, `index.html`, and `styles.css`.
+[Tools/DelayedTestWeb/server.py](../../Tools/DelayedTestWeb/server.py) is a separate standard-library Python HTTP service. It reads Unity exports, resolves a session ID or the latest session for a participant, creates a test attempt, scores responses, and writes delayed JSON/CSV results. The browser client lives in `web/app.js`, `index.html`, and `styles.css`.
 
 The flow is typed English meanings followed by three-choice recognition. Round one does not reveal the answers. The service reports the seven-day schedule but permits early and repeated attempts. Results default to `ExperimentExports/DelayedTests/`; in-progress attempt state is held in the Python process.
 
-The standalone web service defaults to port 8765. When also serving Quest session packages on 8765, launch the delayed test on 8766. See [its README](../Tools/DelayedTestWeb/README.md) and the corrected launch examples in onboarding.
+The standalone web service defaults to port 8765. When also serving Quest session packages on 8765, launch the delayed test on 8766. See [its README](../../Tools/DelayedTestWeb/README.md) and the corrected launch examples in onboarding.
 
 ## 10. Making and checking changes
 
@@ -203,7 +204,7 @@ The standalone web service defaults to port 8765. When also serving Quest sessio
 | Vignette/blur | `.VrComfort.cs`, blur component/renderer/shader | VR Comfort Vignette checks and rendering validation. |
 | Delayed testing | Python server and browser client | Python unit suite and a synthetic-session browser test. |
 
-Use **Tools > Memory Palace > Run Project Checks** outside Play Mode for the existing offline aggregate. It runs furniture, prompts, participant English, Builder deletion and click-to-learn checks. Comfort-vignette and editable-UI validation are separate. Some checks access private controller members through reflection, so a member rename can break them even when ordinary callers compile.
+Use **Tools > Memory Palace > Run Project Checks** outside Play Mode for the existing offline aggregate. It runs furniture, prompts, participant English, Builder deletion, click-to-learn, and general VR study UI checks. Comfort-vignette and editable-UI validation are separate. Some checks access private controller members through reflection, so a member rename can break them even when ordinary callers compile.
 
 Do not call `RunBatch` check entry points inside a normal editing session; they can exit Unity. Offline checks do not verify external API credentials, Azure synthesis, Quest performance, or participant comfort.
 
@@ -239,7 +240,7 @@ After installation, an already-open Editor may need focus and time to import/com
 
 ## 12. Checkout limits and maintenance boundaries
 
-Some old instructions name missing launch/export/Quest-transfer scripts and missing documents. Use [Onboarding/README.md](../Onboarding/README.md) for available alternatives; verify a script exists before recommending it.
+The [setup and study guide](README.md) provides the included service commands and direct PC/Quest transfer workflow. Verify a script exists before recommending it.
 
 Keep authored source in `Assets`, `Packages`, `ProjectSettings`, `Tools` and documentation. Unity's `Library`, `Temp`, logs, IDE projects and package cache are generated. Preserve `.meta` identities, scene references, serialized fields and manually tuned scene values. Keep research outputs and credentials out of shared source; ignored Resources configuration can still ship inside a build.
 

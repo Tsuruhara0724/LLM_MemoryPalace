@@ -21718,8 +21718,8 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 813079672}
   m_HandleRect: {fileID: 813079671}
   m_Direction: 2
-  m_Value: 1
-  m_Size: 0.8756551
+  m_Value: 0.99999994
+  m_Size: 0.49775398
   m_NumberOfSteps: 0
   m_OnValueChanged:
     m_PersistentCalls:
@@ -28362,11 +28362,14 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 83a7fbf9680f46b4ea6a8d5041f61ea5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  vrStudyHudPrefab: {fileID: 726054361649726460, guid: 889f6b80cfb0a534d93d0a8f7e5e515b, type: 3}
+  vrStudyStartGatePrefab: {fileID: 8141914881010316538, guid: 3d29ee617e3a7f64c9ff1f75706752c3, type: 3}
   vrComfortVignetteMode: 1
   vrPeripheralClearRadius: 0.45
   vrPeripheralTransitionWidth: 0.35
   vrPeripheralBlurRadius: 3.5
   vrPeripheralDarkness: 1
+  vrStudyPanelPrefab: {fileID: 2099380655138685264, guid: 9b70149394004884eba601eca91ee022, type: 3}
   selfRoomPhysicalLengthMeters: 2
   selfRoomPhysicalWidthMeters: 1.5
   selfRoomVirtualMetersPerPhysicalMeter: 7.5

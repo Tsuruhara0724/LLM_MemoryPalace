@@ -18818,6 +18818,8 @@ namespace MemPalaceLLM
             vrStudyWordImageAspect = null;
             ResetStableStudyWordImageFocus();
             vrStudyHudSubtitleRoot = null;
+            vrStudyHud = null;
+            vrStudyStartGate = null;
             vrStudyHudProgressRoot = null;
             vrStudyHudLearningControlsRoot = null;
             vrContextInstructionRoot = null;
@@ -25022,231 +25024,8 @@ namespace MemPalaceLLM
 
         private void BuildVrPersistentStudyHud()
         {
-            if (runtimeCamera == null || stage != ExperimentStage.Study || vrStudyHudRoot != null)
-            {
-                return;
-            }
-
-            if (TryBuildVrPersistentHudFromSceneTemplate())
-            {
-                return;
-            }
-
-            var hud = new GameObject("VRStudyPersistentHUD");
-            hud.transform.SetParent(runtimeCamera.transform, false);
-            vrStudyHudRoot = hud;
-
-            var canvas = hud.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.WorldSpace;
-            canvas.worldCamera = runtimeCamera;
-            canvas.sortingOrder = 50;
-
-            var rect = hud.GetComponent<RectTransform>();
-            rect.sizeDelta = new Vector2(1200f, 720f);
-            hud.transform.localPosition = new Vector3(0f, 0f, 1f);
-            hud.transform.localRotation = Quaternion.identity;
-            hud.transform.localScale = Vector3.one * 0.0008f;
-
-            CreateVrPanelBackground(
-                hud.transform,
-                "StudyTimerBackground",
-                new Rect(805f, -92f, 345f, 82f),
-                new Color(0.025f, 0.035f, 0.055f, 0.84f));
-            vrStudyHudTimerText = CreateVrPanelText(
-                hud.transform,
-                "StudyTimer",
-                16,
-                new Rect(821f, -99f, 313f, 66f),
-                Color.white);
-            vrStudyHudTimerText.alignment = TextAnchor.MiddleCenter;
-
-            vrStudyHudLearningControlsRoot = CreateVrHudGroup(hud.transform, "LearningControlsGroup");
-            CreateVrPanelBackground(
-                vrStudyHudLearningControlsRoot.transform,
-                "LearningControlsBackground",
-                new Rect(50f, -92f, 720f, 92f),
-                new Color(0.025f, 0.035f, 0.055f, 0.84f));
-            vrStudyHudLearningPhaseText = CreateVrPanelText(
-                vrStudyHudLearningControlsRoot.transform,
-                "LearningPhaseLabel",
-                16,
-                new Rect(72f, -100f, 654f, 28f),
-                new Color(0.88f, 0.93f, 1f));
-            vrStudyHudLearningPhaseText.alignment = TextAnchor.MiddleLeft;
-            vrStudyHudReplayButton = CreateVrPanelButton(
-                vrStudyHudLearningControlsRoot.transform,
-                "HudReplayVoiceButton",
-                "Replay voice",
-                new Rect(72f, -134f, 196f, 42f),
-                VrPanelButtonAction.ReplayVoice);
-            vrStudyHudRestartButton = CreateVrPanelButton(
-                vrStudyHudLearningControlsRoot.transform,
-                "HudRestartRouteButton",
-                "Restart learning route",
-                new Rect(284f, -134f, 266f, 42f),
-                VrPanelButtonAction.RestartVoiceRoute);
-            vrStudyHudCaptureButton = CreateVrPanelButton(
-                vrStudyHudLearningControlsRoot.transform,
-                "HudCaptureButton",
-                "Look at furniture to capture",
-                new Rect(566f, -134f, 182f, 42f),
-                VrPanelButtonAction.CaptureSnapshot);
-
-            vrStudyHudProgressRoot = CreateVrHudGroup(hud.transform, "ReviewProgressGroup");
-            CreateVrPanelBackground(
-                vrStudyHudProgressRoot.transform,
-                "ReviewProgressBackground",
-                new Rect(50f, -92f, 720f, 110f),
-                new Color(0.025f, 0.035f, 0.055f, 0.84f));
-            vrStudyHudProgressText = CreateVrPanelText(
-                vrStudyHudProgressRoot.transform,
-                "ReviewProgressLabel",
-                16,
-                new Rect(72f, -98f, 480f, 52f),
-                new Color(0.88f, 0.93f, 1f));
-            vrStudyHudProgressText.alignment = TextAnchor.MiddleLeft;
-
-            var trackObject = new GameObject("ReviewProgressTrack");
-            trackObject.transform.SetParent(vrStudyHudProgressRoot.transform, false);
-            var trackImage = trackObject.AddComponent<Image>();
-            trackImage.color = new Color(0.18f, 0.22f, 0.29f, 0.96f);
-            var trackRect = trackObject.GetComponent<RectTransform>();
-            trackRect.anchorMin = new Vector2(0f, 1f);
-            trackRect.anchorMax = new Vector2(0f, 1f);
-            trackRect.pivot = new Vector2(0f, 1f);
-            trackRect.anchoredPosition = new Vector2(72f, -166f);
-            trackRect.sizeDelta = new Vector2(VrStudyHudProgressWidth, 12f);
-
-            var fillObject = new GameObject("ReviewProgressFill");
-            fillObject.transform.SetParent(trackObject.transform, false);
-            vrStudyHudProgressFill = fillObject.AddComponent<Image>();
-            vrStudyHudProgressFill.color = new Color(0.32f, 0.72f, 0.96f, 0.98f);
-            var fillRect = fillObject.GetComponent<RectTransform>();
-            fillRect.anchorMin = new Vector2(0f, 1f);
-            fillRect.anchorMax = new Vector2(0f, 1f);
-            fillRect.pivot = new Vector2(0f, 1f);
-            fillRect.anchoredPosition = Vector2.zero;
-            fillRect.sizeDelta = new Vector2(0f, 12f);
-
-            var segmentCount = Mathf.Max(1, currentItems?.Count ?? 0);
-            for (var i = 1; i < segmentCount; i++)
-            {
-                var separatorObject = new GameObject("ReviewSegmentGap_" + i);
-                separatorObject.transform.SetParent(trackObject.transform, false);
-                var separator = separatorObject.AddComponent<Image>();
-                separator.color = new Color(0.025f, 0.035f, 0.055f, 1f);
-                var separatorRect = separatorObject.GetComponent<RectTransform>();
-                separatorRect.anchorMin = new Vector2(0f, 1f);
-                separatorRect.anchorMax = new Vector2(0f, 1f);
-                separatorRect.pivot = new Vector2(0.5f, 1f);
-                separatorRect.anchoredPosition = new Vector2(VrStudyHudProgressWidth * i / segmentCount, 0f);
-                separatorRect.sizeDelta = new Vector2(4f, 12f);
-            }
-
-            var progressCollider = trackObject.AddComponent<BoxCollider>();
-            progressCollider.center = new Vector3(VrStudyHudProgressWidth * 0.5f, -6f, 0f);
-            progressCollider.size = new Vector3(VrStudyHudProgressWidth, 38f, 18f);
-            vrStudyHudProgressInteractable = trackObject.AddComponent<VrAudioProgressInteractable>();
-            vrStudyHudProgressInteractable.Width = VrStudyHudProgressWidth;
-            vrStudyHudProgressInteractable.Enabled = false;
-
-            vrStudyHudFinishButton = CreateVrPanelButton(
-                vrStudyHudProgressRoot.transform,
-                "FinishLearningButton",
-                "Finish learning",
-                new Rect(570f, -119f, 178f, 58f),
-                VrPanelButtonAction.FinishLearning);
-            if (vrStudyHudFinishButton.Background != null)
-            {
-                vrStudyHudFinishButton.Background.color = new Color(0.08f, 0.48f, 0.52f, 0.98f);
-            }
-
-            vrStudyHudSubtitleRoot = CreateVrHudGroup(hud.transform, "SubtitleGroup");
-            CreateVrPanelBackground(
-                vrStudyHudSubtitleRoot.transform,
-                "SubtitleBackground",
-                new Rect(70f, -960f, 1060f, 70f),
-                new Color(0.015f, 0.02f, 0.03f, 0.86f));
-            vrStudyHudSubtitleText = CreateVrPanelText(
-                vrStudyHudSubtitleRoot.transform,
-                "Subtitle",
-                22,
-                new Rect(94f, -968f, 900f, 52f),
-                Color.white);
-            vrStudyHudSubtitleText.alignment = TextAnchor.MiddleCenter;
-            vrStudyHudAdvanceButton = CreateVrPanelButton(
-                vrStudyHudSubtitleRoot.transform,
-                "SubtitleAdvanceButton",
-                ">",
-                new Rect(1018f, -968f, 88f, 52f),
-                VrPanelButtonAction.AdvanceVoiceRoute);
-
-            BuildVrContextInstructionOverlay(hud.transform);
-            BuildVrStudyWordImageHud();
-            hud.SetActive(true);
-            Debug.Log(
-                $"MemPalaceXR HUD: built {VrRuntimeRevision}; parent='{runtimeCamera.name}', " +
-                $"stage={stage}, awaitingStart={studyAwaitingParticipantStart}, " +
-                $"localPosition={hud.transform.localPosition}, localScale={hud.transform.localScale}.");
-            UpdateVrPersistentStudyHud();
-        }
-
-        private void BuildVrContextInstructionOverlay(Transform hudTransform)
-        {
-            if (hudTransform == null || vrContextInstructionRoot != null)
-            {
-                return;
-            }
-
-            vrContextInstructionRoot = CreateVrHudGroup(hudTransform, "ContextInstructionGroup");
-            vrContextInstructionGroup = vrContextInstructionRoot.AddComponent<CanvasGroup>();
-            vrContextInstructionGroup.alpha = 0f;
-            vrContextInstructionGroup.interactable = false;
-            vrContextInstructionGroup.blocksRaycasts = false;
-
-            var background = CreateVrPanelBackground(
-                vrContextInstructionRoot.transform,
-                "ContextInstructionBackground",
-                new Rect(42f, -210f, 440f, 92f),
-                new Color(0.025f, 0.035f, 0.050f, 0.90f));
-            background.raycastTarget = false;
-            var accent = CreateVrPanelBackground(
-                vrContextInstructionRoot.transform,
-                "ContextInstructionAccent",
-                new Rect(42f, -210f, 5f, 92f),
-                new Color(0.30f, 0.72f, 0.78f, 1f));
-            accent.raycastTarget = false;
-
-            vrContextInstructionIcon = CreateVrPanelText(
-                vrContextInstructionRoot.transform,
-                "ContextInstructionIcon",
-                24,
-                new Rect(58f, -228f, 34f, 54f),
-                new Color(0.72f, 0.91f, 0.96f));
-            vrContextInstructionIcon.text = "i";
-            vrContextInstructionIcon.fontStyle = FontStyle.Bold;
-            vrContextInstructionIcon.alignment = TextAnchor.MiddleCenter;
-            vrContextInstructionIcon.raycastTarget = false;
-
-            vrContextInstructionTitle = CreateVrPanelText(
-                vrContextInstructionRoot.transform,
-                "ContextInstructionTitle",
-                17,
-                new Rect(104f, -219f, 354f, 27f),
-                Color.white);
-            vrContextInstructionTitle.fontStyle = FontStyle.Bold;
-            vrContextInstructionTitle.alignment = TextAnchor.MiddleLeft;
-            vrContextInstructionTitle.raycastTarget = false;
-
-            vrContextInstructionBody = CreateVrPanelText(
-                vrContextInstructionRoot.transform,
-                "ContextInstructionBody",
-                14,
-                new Rect(104f, -249f, 354f, 43f),
-                new Color(0.82f, 0.87f, 0.92f));
-            vrContextInstructionBody.alignment = TextAnchor.UpperLeft;
-            vrContextInstructionBody.raycastTarget = false;
-            vrContextInstructionRoot.SetActive(false);
+            if (runtimeCamera == null || stage != ExperimentStage.Study || vrStudyHudRoot != null) return;
+            TryBuildVrPersistentHudFromPrefab();
         }
 
         private void BuildVrStudyWordImageHud()
@@ -25500,7 +25279,7 @@ namespace MemPalaceLLM
                     ? GetVoiceRouteNormalizedProgress()
                     : Mathf.Clamp01(GetStudyElapsedSeconds() / StudyPhaseTargetSeconds);
                 vrStudyHudProgressFill.rectTransform.sizeDelta = new Vector2(
-                    showReviewProgress ? VrStudyHudProgressWidth * progress : 0f,
+                    showReviewProgress ? (vrStudyHud != null ? vrStudyHud.ProgressWidth : VrStudyHudProgressWidth) * progress : 0f,
                     12f);
             }
 
@@ -25606,17 +25385,7 @@ namespace MemPalaceLLM
                 : new Color(0.10f, 0.12f, 0.16f, 0.78f);
         }
 
-        private static GameObject CreateVrHudGroup(Transform parent, string name)
-        {
-            var group = new GameObject(name, typeof(RectTransform));
-            group.transform.SetParent(parent, false);
-            var rect = group.GetComponent<RectTransform>();
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = Vector2.zero;
-            rect.offsetMax = Vector2.zero;
-            return group;
-        }
+
 
         private static Image CreateVrPanelBackground(Transform parent, string name, Rect rect, Color color)
         {
@@ -25635,61 +25404,8 @@ namespace MemPalaceLLM
 
         private void BuildVrStudyStartGate()
         {
-            if (TryBuildVrStudyStartGateFromSceneTemplate())
-            {
-                return;
-            }
-
-            var gate = new GameObject("VRStudyStartGate");
-            gate.transform.SetParent(vrWorldUiRoot, false);
-            vrStudyStartPanelRoot = gate.transform;
-
-            var canvas = gate.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.WorldSpace;
-            canvas.worldCamera = runtimeCamera;
-            canvas.sortingOrder = 20;
-
-            var rect = gate.GetComponent<RectTransform>();
-            rect.sizeDelta = new Vector2(620f, 270f);
-            gate.transform.localScale = Vector3.one * 0.0017f;
-
-            var background = gate.AddComponent<Image>();
-            background.color = new Color(0.035f, 0.055f, 0.085f, 0.96f);
-
-            CreateVrPanelText(
-                gate.transform,
-                "ReadyTitle",
-                38,
-                new Rect(28f, -30f, 564f, 58f),
-                Color.white).text = "Ready to begin?";
-            CreateVrPanelText(
-                gate.transform,
-                "ReadyInstruction",
-                20,
-                new Rect(38f, -96f, 544f, 52f),
-                new Color(0.78f, 0.86f, 0.96f)).text =
-                $"Press trigger, grip, A/X, or aim at Start for one second.\nPhysical walking is {vrPhysicalWalkingGain:F2}x; comfort vignette is enabled.";
-            vrStartLearningButton = CreateVrPanelButton(
-                gate.transform,
-                "StartLearningButton",
-                "Start learning",
-                new Rect(110f, -174f, 400f, 68f),
-                VrPanelButtonAction.StartLearning);
-            CreateVrPanelText(
-                gate.transform,
-                "RuntimeRevision",
-                12,
-                new Rect(420f, -246f, 172f, 18f),
-                new Color(0.48f, 0.58f, 0.70f, 0.95f)).text = VrRuntimeRevision;
-
-            gate.SetActive(studyAwaitingParticipantStart);
-            if (studyAwaitingParticipantStart && vrStudyPanelRoot != null)
-            {
-                // Keep the setup panel from sitting coplanar behind the ready gate. In the
-                // recording both panels were visible, so their colliders could compete for
-                // the same controller ray even though Start looked highlighted.
-                vrStudyPanelRoot.gameObject.SetActive(false);
-            }
+            if (vrStudyStartPanelRoot != null || vrWorldUiRoot == null || runtimeCamera == null) return;
+            TryBuildVrStudyStartGateFromPrefab();
         }
 
         private void BuildVrRecallPanel()

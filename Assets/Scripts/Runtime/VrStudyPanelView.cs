@@ -1,0 +1,100 @@
+using System;
+using UnityEngine;
+using UnityEngine.UI;
+
+namespace MemPalaceLLM
+{
+    /// <summary>Prefab-owned learning UI. Study state and action eligibility stay in the controller.</summary>
+    [DisallowMultipleComponent, RequireComponent(typeof(Canvas))]
+    public sealed class VrStudyPanelView : MonoBehaviour
+    {
+        [SerializeField] private Text wordText;
+        [SerializeField] private Text meaningText;
+        [SerializeField] private Text storyText;
+        [SerializeField] private Text statusText;
+        [SerializeField] private RawImage wordImage;
+        [SerializeField] private Button replayButton;
+        [SerializeField] private Button pronounceButton;
+        [SerializeField] private Button captureButton;
+        [SerializeField] private Button nextButton;
+
+        public Text WordText => wordText;
+        public Text StoryText => storyText;
+        public RawImage WordImage => wordImage;
+        public VrPanelButtonInteractable Replay { get; private set; }
+        public VrPanelButtonInteractable Pronounce { get; private set; }
+        public VrPanelButtonInteractable Capture { get; private set; }
+        public VrPanelButtonInteractable Next { get; private set; }
+
+        private Action<VrPanelButtonInteractable> onAction;
+        private bool initialized;
+
+        public void Initialize(Camera camera, Action<VrPanelButtonInteractable> actionHandler)
+        {
+            var canvas = GetComponent<Canvas>();
+            canvas.worldCamera = camera;
+            if (camera != null)
+            {
+                canvas.targetDisplay = camera.targetDisplay;
+                canvas.planeDistance = Mathf.Max(1.8f, camera.nearClipPlane + 0.2f);
+            }
+            onAction = actionHandler;
+            if (initialized) return;
+            Replay = Bind(replayButton, VrPanelButtonAction.ReplayVoice);
+            Pronounce = Bind(pronounceButton, VrPanelButtonAction.PronounceWord);
+            Capture = Bind(captureButton, VrPanelButtonAction.CaptureSnapshot);
+            Next = Bind(nextButton, VrPanelButtonAction.AdvanceVoiceRoute);
+            initialized = true;
+        }
+
+        private VrPanelButtonInteractable Bind(Button button, VrPanelButtonAction action)
+        {
+            // Existing Quest pointer selection uses colliders and this runtime adapter.
+            // Keep it runtime-only: its class shares the controller's source file.
+            var interactable = button.GetComponent<VrPanelButtonInteractable>();
+            if (interactable == null) interactable = button.gameObject.AddComponent<VrPanelButtonInteractable>();
+            interactable.Action = action;
+            interactable.Background = button.GetComponent<Image>();
+            interactable.Label = button.GetComponentInChildren<Text>(true);
+            button.onClick.AddListener(() =>
+            {
+                if (interactable.Enabled) onAction?.Invoke(interactable);
+            });
+            return interactable;
+        }
+
+        public void SetContent(string word, string meaning, string story, Texture texture, string status)
+        {
+            wordText.text = word;
+            meaningText.text = meaning;
+            storyText.text = story;
+            statusText.text = status;
+            wordImage.texture = texture;
+            if (texture != null)
+                wordImage.GetComponent<AspectRatioFitter>().aspectRatio = (float)texture.width / Mathf.Max(1, texture.height);
+        }
+
+        public void SetControls(bool canReplay, bool canPronounce, bool canCapture, bool canLeave,
+            bool hasSnapshot, bool advanceRoute)
+        {
+            SetButton(replayButton, Replay, canReplay, "Replay voice");
+            SetButton(pronounceButton, Pronounce, canPronounce, "Play word");
+            SetButton(captureButton, Capture, canCapture, hasSnapshot ? "Replace view" : "Capture view");
+            SetButton(nextButton, Next, canLeave, advanceRoute ? "Next furniture" : "Back to room");
+        }
+
+        private static void SetButton(Button button, VrPanelButtonInteractable adapter, bool enabled, string label)
+        {
+            button.gameObject.SetActive(true);
+            button.interactable = enabled;
+            adapter.Enabled = enabled;
+            adapter.Label.text = label;
+            adapter.Label.color = enabled ? Color.white : new Color(0.72f, 0.76f, 0.82f, 0.92f);
+            adapter.Background.color = enabled
+                ? new Color(0.18f, 0.22f, 0.28f, 0.96f)
+                : new Color(0.11f, 0.14f, 0.18f, 0.85f);
+        }
+
+        private void OnDestroy() => onAction = null;
+    }
+}

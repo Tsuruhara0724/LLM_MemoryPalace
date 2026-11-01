@@ -2,8 +2,9 @@
 
 ## Start here
 
-- Read [Docs/ARCHITECTURE.md](Docs/ARCHITECTURE.md) for the source walkthrough and runtime flow.
-- Use [Onboarding/README.md](Onboarding/README.md) for this checkout's setup limitations and missing helper scripts. The older [developer guide](Docs/DEVELOPER_GUIDE.md) covers study operations and tuning but includes links and commands absent from this snapshot.
+- Read [Docs/Onboarding/ARCHITECTURE.md](Docs/Onboarding/ARCHITECTURE.md) for the source walkthrough and runtime flow.
+- Use the consolidated [setup and study guide](Docs/Onboarding/README.md) for setup limitations, missing helper alternatives, study operations, tuning, and handoff. It replaces the former developer and startup guides.
+- Read [Docs/TO_BE_IMPLEMENTED.md](Docs/TO_BE_IMPLEMENTED.md) before changing VR navigation or UI anchoring. It records physical walking, physical Builder bounds, world-anchored billboard learning panels, controller UI, and headset build/session handoff as planned work; documentation alone does not implement them.
 - Unity version: **6000.3.12f1**, pinned in `ProjectSettings/ProjectVersion.txt`. Entry scene: `Assets/Scenes/SampleScene.unity`.
 - The current study is Self room / Example room × Self story / LLM story, with eight screened target words. Preserve this design unless the task changes it explicitly.
 
@@ -14,7 +15,7 @@
 | Startup | `Assets/Scripts/Runtime/MemoryPalaceBootstrap.cs` |
 | Stages, room Builder, assignment, study, assessment, exports | `Assets/Scripts/Runtime/MemoryPalaceExperimentController.cs` |
 | Desktop UI bindings | Controller's `.SceneUi.cs` partial and `MemoryPalaceSceneUiView.cs` |
-| Scene-authored VR templates | Controller's `.SceneVrUi.cs` partial |
+| General study HUD/Ready prefabs and scene-authored VR templates | Controller's `.SceneVrUi.cs` partial, `VrStudyHudView.cs`, `VrStudyStartGateView.cs` |
 | Click-to-learn and locomotion gating | Controller's `.VrStudyFocus.cs` partial |
 | Vignette and blur | Controller's `.VrComfort.cs` partial and `VrPeripheralBlur*.cs` |
 | JSON contracts, conditions, rooms | `Assets/Scripts/Data/ExperimentModels.cs`, `RoomSpecModels.cs` |
@@ -52,7 +53,7 @@ Discover command names and parameters from the connected Editor. Prefer live com
 ## Validation
 
 - Documentation-only changes: check new links, referenced source symbols, and `git diff --check`; no gameplay test is required.
-- C# changes: wait for Unity compilation, inspect errors, and run relevant checks from **Tools > Memory Palace** outside Play Mode. **Run Project Checks** covers furniture fallback, story prompts, participant English, Builder deletion, and VR click-to-learn. The comfort-vignette and editable-UI checks are separate.
+- C# changes: wait for Unity compilation, inspect errors, and run relevant checks from **Tools > Memory Palace** outside Play Mode. **Run Project Checks** covers furniture fallback, story prompts, participant English, Builder deletion, VR click-to-learn, and general VR study UI. The comfort-vignette and editable-UI checks are separate.
 - Never invoke `RunBatch` methods in the user's interactive Editor: they can call `EditorApplication.Exit`.
 - Delayed-test changes: `python -m unittest discover -s Tools/DelayedTestWeb/tests -p "test_*.py"` using a working Python installation.
 - Run focused manual checks for changed interactions. Offline checks do not establish Quest tracking, performance, comfort, online generation, or speech correctness. State what was actually verified.

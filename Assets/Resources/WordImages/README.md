@@ -1,19 +1,11 @@
 # Word Images
 
-The runtime loads one local image per Spanish target word with:
+The runtime loads local images using `Resources.Load<Texture2D>("WordImages/{word}")`. Keep lowercase Spanish filenames, including accents, such as `estrella.png`. `WordImageCatalog` normalizes case/spacing and invalid filename characters.
 
-`Resources.Load<Texture2D>("WordImages/{word}")`
+If a word image is absent, the loader tries `_placeholder.png`. If that is absent too, the controller uses a programmatic blank image for development. A blank or placeholder is not an approved research stimulus.
 
-Use the lower-case Spanish word as the filename, for example `estrella.png`.
-If a file is missing, `_placeholder.png` is used.
+The original README recorded 10/32 formal-pool images and 22 candidates awaiting addition. That was a historical preparation status, not a verified count for this checkout. The shared development snapshot excludes word-image PNGs; verify locally restored images against the frozen study materials.
 
-Current formal-pool coverage:
+Keep the [source/attribution record](ATTRIBUTION.md) with the assets. It includes OpenMoji attribution and local replacements whose source records are pending. The broader [asset inventory](../../../Docs/THIRD_PARTY_ASSETS.md#gaps-in-word-image-records) preserves the later historical 47-image audit, licensing gaps, and sharing exclusions; the old coverage statements do not establish current provenance.
 
-- 10/32 words in `formal_32_pool`
-- The 22 newly added candidate images are pending manual addition
-
-Most current images are OpenMoji icons downloaded from the internet. Several files
-have since been replaced locally; their source/license status is tracked separately.
-They are initial study assets and may be replaced by dropping a new PNG at the same path.
-
-See `ATTRIBUTION.md` for source URLs and licenses.
+Replacement images must keep their Spanish resource names and update attribution with creator, source page/direct asset URL, license, acquisition details, and local edits. Preserve approved formal stimuli unless an explicit task changes them.
