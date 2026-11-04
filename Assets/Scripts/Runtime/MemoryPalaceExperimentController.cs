@@ -26243,6 +26243,19 @@ namespace MemPalaceLLM
                 hitPoint = rectHitPoint;
             }
 
+            if (closestButton != null && closestButton.GetComponentInParent<VrStudyPanelView>() != null)
+            {
+                foreach (var hit in hits)
+                {
+                    if (hit.distance >= closestDistance) break;
+                    if (hit.collider.isTrigger ||
+                        hit.collider.GetComponentInParent<VrPanelButtonInteractable>() != null ||
+                        hit.collider.GetComponentInParent<VrAudioProgressInteractable>() != null) continue;
+
+                    hitPoint = hit.point;
+                    return null;
+                }
+            }
             return closestButton;
         }
 

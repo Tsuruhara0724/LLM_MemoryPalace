@@ -123,15 +123,23 @@ namespace MemPalaceLLM.Editor
                 Expect(Bool(controller, "IsVrStudyFocusActive") && (int)Get(controller, "voiceRouteIndex") == 0, "Direct legacy advance cannot skip the current focused narration.");
                 Call(controller, "UpdateVrStudyFocusHud");
                 var hud = (GameObject)Get(controller, "vrFocusedStudyHud");
-                Expect(hud != null && hud.activeSelf && hud.GetComponent<Canvas>().renderMode == RenderMode.ScreenSpaceCamera, "Learning uses an independent screen-space-camera canvas, not furniture World UI.");
-                Expect(hud.transform.parent == null && hud.GetComponent<Canvas>().worldCamera == camera, "The XR screen canvas is top-level and bound to the participant camera.");
+                Expect(hud != null && hud.activeSelf && hud.GetComponent<Canvas>().renderMode == RenderMode.WorldSpace, "Learning uses a world-space canvas.");
+                var rect = (RectTransform)hud.transform;
+                var bounds = furniture.GetComponent<Renderer>().bounds;
+                var cardPosition = rect.position;
+                Expect(Mathf.Approximately(cardPosition.x, bounds.center.x) &&
+                       Mathf.Approximately(cardPosition.z, bounds.min.z - 0.5f) &&
+                       Mathf.Approximately(cardPosition.y, 1f),
+                    "The card sits 0.5 m in front of the furniture at a fixed height of 1 m.");
+                var cardRotation = rect.rotation;
+                camera.transform.SetPositionAndRotation(originalPosition + Vector3.right, Quaternion.Euler(0f, 135f, 0f));
+                Call(controller, "UpdateVrStudyFocusHud");
+                Expect(rect.position == cardPosition && Quaternion.Angle(cardRotation, rect.rotation) > 1f,
+                    "The card turns toward the viewer's new position without moving.");
+                camera.transform.SetPositionAndRotation(originalPosition, originalRotation);
                 var view = (VrStudyPanelView)Get(controller, "vrStudyPanel");
                 Expect(view != null && view.WordText.text == first.word && view.StoryText.text.Contains("estrella"), "Prefab view displays the clicked word and story.");
                 Expect(Resources.Load<VrStudyPanelView>("UI/VrStudyPanel") != null, "The bundled prefab supports scenes without a custom Inspector override.");
-                var shader = Shader.Find("MemoryPalace/VR Study Overlay");
-                Expect(shader != null && !ShaderUtil.ShaderHasError(shader), "Foreground UI shader is included and has no reported import errors.");
-                foreach (var graphic in hud.GetComponentsInChildren<Graphic>(true))
-                    Expect(graphic.material.shader == shader, "Every learning graphic uses the non-occluded foreground material.");
                 var next = view.Next;
                 Expect(!next.Enabled && !next.GetComponent<Button>().interactable, "Both ray and UI Next buttons follow narration readiness.");
                 next.GetComponent<Button>().onClick.Invoke();
@@ -139,6 +147,19 @@ namespace MemPalaceLLM.Editor
                 Phase(controller, "WaitingForStoryAdvance");
                 Call(controller, "UpdateVrStudyFocusHud");
                 Expect(next.Enabled && next.Label.text == "Next furniture", "Narration completion enables an explicit next-furniture action.");
+                Physics.SyncTransforms();
+                var nextRect = (RectTransform)next.transform;
+                var nextRay = new Ray(originalPosition, nextRect.TransformPoint(nextRect.rect.center) - originalPosition);
+                Expect(ReferenceEquals(Call(controller, "FindVrPanelButton", new object[] { nextRay, 8f, Vector3.zero }), next),
+                    "The controller ray selects the world-space Next button.");
+                var blocker = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                blocker.transform.SetParent(root.transform);
+                blocker.transform.position = Vector3.Lerp(originalPosition, nextRect.TransformPoint(nextRect.rect.center), 0.5f);
+                blocker.transform.localScale = Vector3.one * 0.2f;
+                Physics.SyncTransforms();
+                Expect(Call(controller, "FindVrPanelButton", new object[] { nextRay, 8f, Vector3.zero }) == null,
+                    "Opaque room geometry blocks the ray to the learning card.");
+                UnityEngine.Object.DestroyImmediate(blocker);
                 if (exportPreview) SavePreview(controller, camera, hud, view.WordImage);
                 Set(controller, "isCapturingSnapshot", true);
                 Expect(!Bool(controller, "CanLeaveVrStudyFocus"), "Snapshot saving cannot race a change to another word.");
@@ -205,6 +226,7 @@ namespace MemPalaceLLM.Editor
             var previousTarget = camera.targetTexture;
             var previousActive = RenderTexture.active;
             var previousTexture = wordImage.texture;
+            var previousRotation = camera.transform.rotation;
             var photo = new Texture2D(target.width, target.height, TextureFormat.RGB24, false);
             var occluder = GameObject.CreatePrimitive(PrimitiveType.Cube);
             var material = new Material(Shader.Find("Unlit/Color"));
@@ -214,7 +236,8 @@ namespace MemPalaceLLM.Editor
                 if (resource != null) wordImage.texture = resource;
                 material.color = new Color(0.8f, 0.82f, 0.84f);
                 occluder.GetComponent<Renderer>().sharedMaterial = material;
-                occluder.transform.position = camera.transform.position + camera.transform.forward * 0.5f;
+                camera.transform.LookAt(hud.transform.position);
+                occluder.transform.position = hud.transform.position + camera.transform.forward;
                 occluder.transform.localScale = new Vector3(10f, 10f, 0.1f);
                 camera.targetTexture = target;
                 camera.aspect = (float)target.width / target.height;
@@ -231,7 +254,7 @@ namespace MemPalaceLLM.Editor
                 var color = photo.GetPixel(Mathf.Clamp((int)(sample.x * target.width), 0, target.width - 1),
                     Mathf.Clamp((int)(sample.y * target.height), 0, target.height - 1));
                 Expect(color.r < 0.3f && color.g < 0.3f && color.b < 0.35f,
-                    "Actual render keeps the dark learning card visible in front of nearer opaque room geometry. Sample=" + color);
+                    "Actual render shows the world-space learning card in front of geometry behind it. Sample=" + color);
                 var path = System.IO.Path.GetFullPath(System.IO.Path.Combine(Application.dataPath, "../../vr-click-study-preview.png"));
                 System.IO.File.WriteAllBytes(path, photo.EncodeToPNG());
                 Debug.Log("VR FOCUS PREVIEW SAVED: " + path);
@@ -240,7 +263,7 @@ namespace MemPalaceLLM.Editor
                 {
                     var cleanPixel = cleanSnapshot.GetPixel((int)(sample.x * target.width), (int)(sample.y * target.height));
                     Expect(cleanPixel.r > 0.45f && cleanPixel.g > 0.45f && cleanPixel.b > 0.45f,
-                        "The actual snapshot renderer omits the new foreground learning card. Sample=" + cleanPixel);
+                        "The actual snapshot renderer omits the world-space learning card. Sample=" + cleanPixel);
                     Expect(hud.activeSelf && hud.GetComponent<Canvas>().enabled,
                         "The learning card is restored after clean snapshot capture.");
                 }
@@ -249,6 +272,7 @@ namespace MemPalaceLLM.Editor
             finally
             {
                 camera.targetTexture = previousTarget;
+                camera.transform.rotation = previousRotation;
                 RenderTexture.active = previousActive;
                 wordImage.texture = previousTexture;
                 UnityEngine.Object.DestroyImmediate(occluder);
@@ -261,7 +285,7 @@ namespace MemPalaceLLM.Editor
         private static FieldInfo Field(string name) => typeof(MemoryPalaceExperimentController).GetField(name, Private);
         private static object Get(object target, string name) => Field(name).GetValue(target);
         private static void Set(object target, string name, object value) => Field(name).SetValue(target, value);
-        private static object Call(object target, string name, params object[] args) => target.GetType().GetMethod(name, Private).Invoke(target, args);
+        private static object Call(object target, string name, params object[] args) => target.GetType().GetMethod(name, Private | BindingFlags.Static).Invoke(target, args);
         private static bool Bool(object target, string name, params object[] args) => (bool)Call(target, name, args);
         private static void Phase(object target, string name) => Set(target, "voiceRoutePhase", Enum.Parse(Field("voiceRoutePhase").FieldType, name));
         private static void DestroyField(object target, string name)

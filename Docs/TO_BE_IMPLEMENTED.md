@@ -1,6 +1,6 @@
 # To be implemented
 
-Recorded and clarified: 2026-10-31. Status: **planned; not implemented**. Source: the researcher's request in this chat, including their adviser's recommendation to replace joystick navigation with physical walking.
+Recorded and clarified: 2026-10-31. Status: **VR-02 placement implemented in source. Quest verification pending.** Source: the researcher's request in this chat, including their adviser's recommendation to replace joystick navigation with physical walking.
 
 This is the persistent backlog for the requested VR interaction changes. The [setup and study guide](Onboarding/README.md) and [architecture walkthrough](Onboarding/ARCHITECTURE.md) describe the current implementation. Update those guides when the changes ship.
 
@@ -9,7 +9,7 @@ This is the persistent backlog for the requested VR interaction changes. The [se
 | ID | Change | Status |
 | --- | --- | --- |
 | VR-01 | Replace joystick navigation with physically walking around the room. | To implement |
-| VR-02 | Keep the method-of-loci learning panel world-anchored at its furniture/locus; allow billboard rotation toward the user without face attachment. | To implement |
+| VR-02 | Keep the method-of-loci learning panel world-anchored at its furniture/locus; allow billboard rotation toward the user without face attachment. | Placement implemented; Quest verification pending |
 | VR-03 | Attach general VR UI to a tracked controller. The furniture learning panel follows VR-02. | To implement |
 | VR-04 | Constrain Self room Builder width and length to the configured physical room dimensions. | To implement |
 | VR-05 | Deliver an installed Quest build; prepare room/story on PC and send the completed session to the headset for physical-walking learning. | To implement |
@@ -41,12 +41,12 @@ Acceptance checks:
 
 **Requirement:** when the participant points at/selects furniture during method-of-loci learning, the panel containing the word and story appears at a stable location in the room associated with that furniture. Its position stays anchored as the participant moves their head or walks. The panel may rotate toward the participant like a billboard so it remains readable; it must not be parented to the face or pinned to screen coordinates. Here, billboard following means orientation following, not moving the panel along with the user's head.
 
-Preparatory refactor: `EnsureVrStudyFocusHud()` instantiates `Resources/UI/VrStudyPanel.prefab` through a serialized `VrStudyPanelView` reference, with a Resources fallback. The view owns UI content and button bindings. The prefab still uses `RenderMode.ScreenSpaceCamera`, so world anchoring and billboard rotation remain to be implemented. Merely changing a Canvas to World Space is insufficient if parenting or pose updates still make it follow the headset.
+The focused learning card uses a world-space Canvas. It opens 0.5 m beyond the participant-facing edge of the furniture bounds at a fixed height of 1 m and rotates about the vertical axis toward the participant.
 
 Implementation work:
 
-- [ ] Position the learning card relative to the selected furniture/locus in world space, with a readable offset and size.
-- [ ] Keep its room position stable after opening; head and controller motion must not drag it around. Allow billboard rotation around that world anchor to face the participant, without camera-relative translation.
+- [x] Position the learning card relative to the selected furniture/locus in world space, with a readable offset and size.
+- [x] Keep its room position stable after opening; head and controller motion must not drag it around. Allow billboard rotation around that world anchor to face the participant, without camera-relative translation.
 - [ ] Preserve the selected word, meaning, image, story segment, audio controls, and route actions.
 - [ ] Preserve selection distance, route eligibility, occlusion, narration completion, replay, snapshot handling, and completion requirements.
 - [ ] Review the existing overlay-style UI material, physics button hit targets, clipping, and ray selection for a world-space panel.

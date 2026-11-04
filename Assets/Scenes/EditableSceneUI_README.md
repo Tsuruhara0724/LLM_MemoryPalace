@@ -17,7 +17,7 @@ Controls bind to experiment logic by unique GameObject names. Positions, sizes, 
 
 The focused click-to-learn card is instantiated from [VrStudyPanel.prefab](../Resources/UI/VrStudyPanel.prefab). Edit its LearningCard children directly in Prefab Mode. [VrStudyPanelView](../Scripts/Runtime/VrStudyPanelView.cs) owns serialized text/image/button references and supports both UI buttons and the existing Quest physics ray. Preserve its assigned references and button colliders when editing.
 
-The controller's **VR Furniture Learning Panel > Vr Study Panel Prefab** field accepts that view component or a customized prefab variant. An unassigned field falls back to Resources/UI/VrStudyPanel. Runtime creates an independent instance and binds study actions; editing the prefab does not require rebaking EditableSceneUI. The card currently retains Screen Space - Camera presentation; the planned world-anchored billboard conversion is separate. See [the setup and study guide](../../Docs/Onboarding/README.md#editable-ui).
+The controller's **VR Furniture Learning Panel > Vr Study Panel Prefab** field accepts that view component or a customized prefab variant. An unassigned field falls back to Resources/UI/VrStudyPanel. Runtime creates an independent instance and binds study actions; editing the prefab does not require rebaking EditableSceneUI. The world-space card opens 0.5 m in front of the selected furniture at a fixed height of 1 m and turns toward the viewer while staying in place. See [the setup and study guide](../../Docs/Onboarding/README.md#editable-ui).
 
 ## General VR study prefabs
 

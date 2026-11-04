@@ -6,6 +6,7 @@ namespace MemPalaceLLM
     public sealed partial class MemoryPalaceExperimentController
     {
         private MnemonicItemData vrFocusedStudyItem;
+        private Vector3 vrFocusedStudyPanelPosition;
         private bool vrStudyNavigationNeedsNeutral;
         private bool vrStudyTriggerWasHeld;
         private bool vrStudyPrimaryWasHeld;
@@ -61,6 +62,7 @@ namespace MemPalaceLLM
             if (!IsVrStudyFurnitureEligible(item)) return false;
 
             vrFocusedStudyItem = item;
+            vrFocusedStudyPanelPosition = GetVrStudyPanelPosition(item);
             vrStudyNavigationNeedsNeutral = true;
             vrSnapTurnReady = false;
             vrControllerMoveInputActive = false;
@@ -69,6 +71,40 @@ namespace MemPalaceLLM
             LogInteraction("vr_study_focus_enter", item.word, item.anchorId,
                 "Participant clicked furniture; virtual locomotion paused, native head tracking retained. " + details);
             return true;
+        }
+
+        private Vector3 GetVrStudyPanelPosition(MnemonicItemData item)
+        {
+            const float clearanceMeters = 0.5f;
+            const float panelHeightMeters = 1f;
+            var bounds = new Bounds(studyItemRevealPoints[item.word], Vector3.zero);
+            if (studyFurnitureRoots.TryGetValue(item.anchorId, out var furniture) && furniture != null)
+            {
+                bounds.center = furniture.position;
+                var hasBounds = false;
+                foreach (var renderer in furniture.GetComponentsInChildren<Renderer>())
+                {
+                    if (!renderer.enabled || (studyFurnitureOutlineRoot != null &&
+                        renderer.transform.IsChildOf(studyFurnitureOutlineRoot.transform))) continue;
+
+                    if (hasBounds) bounds.Encapsulate(renderer.bounds);
+                    else bounds = renderer.bounds;
+                    hasBounds = true;
+                }
+            }
+
+            var towardViewer = Vector3.ProjectOnPlane(runtimeCamera.transform.position - bounds.center, Vector3.up);
+            if (towardViewer.sqrMagnitude < 0.0001f)
+                towardViewer = Vector3.ProjectOnPlane(-runtimeCamera.transform.forward, Vector3.up);
+            if (towardViewer.sqrMagnitude < 0.0001f) towardViewer = Vector3.back;
+            towardViewer.Normalize();
+
+            var outside = bounds.center + towardViewer * (bounds.extents.magnitude + clearanceMeters);
+            var ray = new Ray(outside, -towardViewer);
+            var surface = bounds.IntersectRay(ray, out var distance) ? ray.GetPoint(distance) : bounds.center;
+            var position = surface + towardViewer * clearanceMeters;
+            position.y = panelHeightMeters;
+            return position;
         }
 
         private void EndVrStudyFocus(string reason)
@@ -220,7 +256,7 @@ namespace MemPalaceLLM
 
         private void UpdateVrStudyFocusHud()
         {
-            var visible = IsVrStudyFocusActive() && vrHeadTrackingActive;
+            var visible = IsVrStudyFocusActive() && vrHeadTrackingActive && runtimeCamera != null;
             if (!visible)
             {
                 if (vrFocusedStudyHud != null) vrFocusedStudyHud.SetActive(false);
@@ -228,6 +264,7 @@ namespace MemPalaceLLM
             }
             EnsureVrStudyFocusHud();
             if (vrStudyPanel == null) return;
+            vrStudyPanel.PlaceAt(vrFocusedStudyPanelPosition, runtimeCamera.transform.position);
             if (vrStudyHudRoot != null) vrStudyHudRoot.SetActive(false);
             vrFocusedStudyHud.SetActive(true);
             var item = vrFocusedStudyItem;

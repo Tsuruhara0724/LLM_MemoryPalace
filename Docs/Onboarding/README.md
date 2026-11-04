@@ -2,7 +2,7 @@
 
 Updated: 2026-10-31. This is the consolidated operational guide for this checkout, incorporating the former `Docs/DEVELOPER_GUIDE.md`, `Docs/STARTUP.md`, and onboarding notes. Use the [architecture walkthrough](ARCHITECTURE.md) for the source map and runtime contracts, [asset inventory](../THIRD_PARTY_ASSETS.md) for provenance/sharing details, and [to-be-implemented backlog](../TO_BE_IMPLEMENTED.md) for planned changes.
 
-**Current versus planned:** the current VR flow uses joystick translation and a camera-relative focused learning card. Physical walking, physical room size limits in Builder, world-anchored billboard learning panels, controller-attached general UI, and an installed headset build with PC-to-headset handoff are recorded in the backlog; they are not implemented by this documentation update.
+**Current versus planned:** the VR flow uses joystick translation and a world-space learning card in front of the selected furniture. Physical walking, physical room size limits in Builder, controller-attached general UI, and an installed headset build with PC-to-headset handoff remain in the backlog.
 
 ## 1. Requirements and first launch
 

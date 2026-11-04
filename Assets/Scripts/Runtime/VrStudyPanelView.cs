@@ -33,11 +33,6 @@ namespace MemPalaceLLM
         {
             var canvas = GetComponent<Canvas>();
             canvas.worldCamera = camera;
-            if (camera != null)
-            {
-                canvas.targetDisplay = camera.targetDisplay;
-                canvas.planeDistance = Mathf.Max(1.8f, camera.nearClipPlane + 0.2f);
-            }
             onAction = actionHandler;
             if (initialized) return;
             Replay = Bind(replayButton, VrPanelButtonAction.ReplayVoice);
@@ -45,6 +40,15 @@ namespace MemPalaceLLM
             Capture = Bind(captureButton, VrPanelButtonAction.CaptureSnapshot);
             Next = Bind(nextButton, VrPanelButtonAction.AdvanceVoiceRoute);
             initialized = true;
+        }
+
+        public void PlaceAt(Vector3 position, Vector3 viewerPosition)
+        {
+            transform.position = position;
+            // UGUI's visible side is local -Z. Turn only around the room's vertical axis.
+            var awayFromViewer = Vector3.ProjectOnPlane(position - viewerPosition, Vector3.up);
+            if (awayFromViewer.sqrMagnitude > 0.0001f)
+                transform.rotation = Quaternion.LookRotation(awayFromViewer, Vector3.up);
         }
 
         private VrPanelButtonInteractable Bind(Button button, VrPanelButtonAction action)
