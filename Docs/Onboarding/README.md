@@ -19,7 +19,7 @@ Obtain this private development repository with authorization or a reviewed sour
 3. Outside Play Mode, run **Tools > Memory Palace > Run Project Checks** and read the results.
 4. Enter Play Mode with a test participant ID. **Example room / Self story** can be explored without a story API. Desktop setup, UI, and Builder work can begin before configuring online services.
 
-The scene's `MemoryPalaceExperiment` object owns `MemoryPalaceExperimentController`; `MemoryPalaceBootstrap` creates a missing controller after scene load. Do not add a second controller while troubleshooting.
+The scene's `MemoryPalaceExperiment` object owns `MemoryPalaceExperimentController` and its Inspector settings. If that object is missing, restore it from a known-good copy of the scene.
 
 The shared development snapshot omits approved formal word pictures/audio and uses furniture/image fallbacks. Locally restored or untracked files still need material/version verification. These fallbacks support development, not equivalent research stimuli or a complete formal session. Historical image counts in the asset inventory describe the original workspace.
 
@@ -148,7 +148,9 @@ The factors remain **Self room / Example room × Self story / LLM story**. The a
 3. **Spanish Pre-test:** find eight unknown words from the 32-word pool. Candidate order and random seed are recorded. Fewer than eight blocks progression.
 4. **Story:** Self story is a complete English story. Select **Split Story Into Sentences**, check assignments, and use **Refresh Sentence Split** after edits. LLM story generates candidates for participant selection; furniture positions do not determine the text.
 5. **Assign Words:** click furniture on PC, then choose a word from the 2 × 4 cards. Word/furniture mappings are one-to-one; used words cannot be duplicated. Use **Clear current assignment** to revise. Continue with **Finish Assignment And Enter VR Study**; preserve story order.
-6. **VR Study:** complete Ready / **Start learning**, follow the route, explicitly select furniture to learn, and capture required scene views.
+6. **Study:** after PC preparation, choose **Start in XR** or **Start on PC**. **Start in XR** checks headset tracking before switching cameras and input. In the headset, complete Ready / **Start learning**, follow the route, explicitly select furniture to learn, and capture required scene views. A prepared session opened on Quest goes directly to the headset Ready gate.
+
+PC preparation uses the **Desktop Camera**, keyboard, and mouse even with Quest Link connected. The Meta Camera Building Block renders the headset view after XR is selected.
 7. **Assessment/results:** the current immediate path uses spatial-anchor recognition followed by word-image recognition, then JSON/CSV export. Retained meaning-assessment/questionnaire code is not an additional active block; `ShouldFinishWithoutInAppQuestionnaire()` currently skips the in-app questionnaire. Join any later Google Form with Session ID, not participant names.
 
 Time targets are room 10 minutes, screening 5, story 10, matching 3, and learning 10. They are not universal forced transitions or minimums: screening can continue to obtain eight unknown words, room work can finish early, and immediate assessment has a five-minute timeout. Actual durations are recorded; manage timing under the approved protocol.
@@ -236,7 +238,7 @@ HMD templates live under `EditableWorldSpaceUiTemplates`. The focused card is in
 
 ### Movement, view height, and vignette
 
-Select **MemoryPalaceExperiment > Memory Palace Experiment Controller (Script)**. The **VR Comfort Vignette** heading belongs to this component; the generated `VRComfortVignette` visual object does not expose these settings. If the Inspector shows another selection, unlock its padlock first.
+In `SampleScene`, select **TunnelingEffect** in the Hierarchy to edit the Meta XR vignette's field of view, feathering, and colors. The controller drives its alpha during joystick translation. The controller's opaque and blurred settings apply when its **Meta Comfort Vignette** reference is empty.
 
 | Inspector control | Purpose |
 | --- | --- |

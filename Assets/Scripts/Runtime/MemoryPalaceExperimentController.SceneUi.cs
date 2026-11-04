@@ -194,15 +194,14 @@ namespace MemPalaceLLM
                 BindEditableSceneUiEvents();
             }
 
-            HandleSceneUiKeyboardShortcuts();
-
-            var hideForHeadset = IsVrParticipantViewActive();
-            editableSceneUi.SetInterfaceVisible(!hideForHeadset);
-            if (hideForHeadset)
+            var hideDesktopInterface = IsVrParticipantViewActive() || IsDesktopStudyReadyVisible();
+            editableSceneUi.SetInterfaceVisible(!hideDesktopInterface);
+            if (hideDesktopInterface)
             {
                 return;
             }
 
+            HandleSceneUiKeyboardShortcuts();
             editableSceneUi.ShowOnlyStage("Stage_" + stage);
             editableSceneUi.ApplyLegacyStageTheme(stage);
             editableSceneUi.SetText("Common_Title", GetSceneUiHeaderTitle());
@@ -628,7 +627,7 @@ namespace MemPalaceLLM
             editableSceneUi.SetInteractable("Assignment_EnterStudy", canEnter && !isPreparingVoiceAudioBeforeStudy);
             editableSceneUi.SetText("Assignment_EnterLabel", isPreparingVoiceAudioBeforeStudy
                 ? "Preparing Voice Audio..."
-                : "Finish Assignment And Enter VR Study");
+                : "Finish Assignment And Prepare Study");
             editableSceneUi.SetText(
                 "Assignment_Status",
                 isPreparingVoiceAudioBeforeStudy ? preStudyVoiceStatus

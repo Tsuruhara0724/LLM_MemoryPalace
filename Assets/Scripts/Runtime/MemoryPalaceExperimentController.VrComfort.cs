@@ -1,3 +1,4 @@
+using Oculus.Interaction;
 using UnityEngine;
 
 namespace MemPalaceLLM
@@ -13,6 +14,10 @@ namespace MemPalaceLLM
         }
 
         [Header("VR Comfort Vignette")]
+        [Tooltip("When assigned, this scene instance supplies the comfort vignette.")]
+        [SerializeField]
+        private TunnelingEffect metaComfortVignette;
+
         [Tooltip("Opaque keeps the original black mask unchanged. Blurred preserves the sharp center and softly blurs and darkens the periphery. Both activate only during joystick translation.")]
         [InspectorName("Vignette Mode")]
         [SerializeField]
@@ -39,6 +44,16 @@ namespace MemPalaceLLM
         private float vrPeripheralDarkness = 1f;
 
         private VrPeripheralBlur vrPeripheralBlur;
+
+        private void UpdateMetaComfortVignette(bool isMoving)
+        {
+            vrComfortVignetteAlpha = isMoving
+                ? Mathf.MoveTowards(vrComfortVignetteAlpha, VrComfortVignetteMaxAlpha,
+                    Time.unscaledDeltaTime / Mathf.Max(0.001f, VrComfortVignetteFadeInSeconds))
+                : 0f;
+            metaComfortVignette.AlphaStrength = vrComfortVignetteAlpha;
+            metaComfortVignette.gameObject.SetActive(isMoving);
+        }
 
         private bool UpdateVrPeripheralBlur(bool isMoving)
         {

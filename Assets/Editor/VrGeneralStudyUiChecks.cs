@@ -4,6 +4,7 @@ using System.Reflection;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.UI;
+using Utility;
 
 namespace MemPalaceLLM.Editor
 {
@@ -25,8 +26,12 @@ namespace MemPalaceLLM.Editor
                 cameraRoot.transform.SetParent(root.transform);
                 var camera = cameraRoot.GetComponent<Camera>();
                 camera.enabled = false;
+                var hand = new GameObject("Tracked left controller").transform;
+                hand.SetParent(root.transform);
+                hand.position = new Vector3(-0.25f, -0.35f, 0.55f);
                 controller = root.AddComponent<MemoryPalaceExperimentController>();
                 Set(controller, "runtimeCamera", camera);
+                Set(controller, "vrLeftControllerAnchor", hand);
                 Set(controller, "vrWorldUiRoot", root.transform);
                 Set(controller, "stage", ExperimentStage.Study);
                 Set(controller, "enableVrStudyMode", true);
@@ -43,8 +48,38 @@ namespace MemPalaceLLM.Editor
                 var hud = (VrStudyHudView)Get(controller, "vrStudyHud");
                 var gate = (VrStudyStartGateView)Get(controller, "vrStudyStartGate");
                 Expect(hud != null && gate != null, "Default Resources prefabs work without scene templates or Inspector assignments.");
-                Expect(hud.transform.parent == camera.transform && hud.GetComponent<Canvas>().worldCamera == camera,
-                    "HUD keeps the existing camera-relative pose and camera binding.");
+                Expect(hud.transform.parent == hand && gate.transform.parent == hand &&
+                    hud.GetComponent<Canvas>().worldCamera == camera,
+                    "HUD and Ready gate share the left controller while using the XR camera.");
+                var oldGatePosition = gate.transform.position;
+                var handMotion = new Vector3(0.05f, 0.03f, 0.04f);
+                hand.position += handMotion;
+                Expect(Vector3.Distance(gate.transform.position, oldGatePosition + handMotion) < 0.0001f,
+                    "Ready position follows the hand.");
+                var anchoredPosition = gate.transform.position;
+                camera.transform.position += Vector3.right * 0.2f;
+                gate.GetComponent<FaceCamera>().UpdateFacing();
+                Expect(Vector3.Distance(gate.transform.position, anchoredPosition) < 0.0001f &&
+                    Vector3.Dot(gate.transform.forward, (anchoredPosition - camera.transform.position).normalized) > 0.999f,
+                    "Head motion changes facing without translating the panel.");
+                var floatNearHand = gate.GetComponent<FloatNearHand>();
+                camera.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+                hand.rotation = Quaternion.Euler(40f, 65f, 30f);
+                floatNearHand.UpdatePosition();
+                var handOffset = (Vector3)Get(controller, "vrGeneralUiHandOffset");
+                var expectedPosition = hand.position + Vector3.back * handOffset.x +
+                    Vector3.up * handOffset.y + Vector3.right * handOffset.z;
+                Expect(Vector3.Distance(gate.transform.position, expectedPosition) < 0.0001f,
+                    "The offset follows head yaw and ignores grip rotation.");
+                var wordImageHud = (GameObject)Get(controller, "vrStudyWordImageHudRoot");
+                Expect(wordImageHud.transform.parent == hand &&
+                    wordImageHud.GetComponent<Canvas>().renderMode == RenderMode.WorldSpace,
+                    "The legacy word image is a world-space hand panel.");
+                hand.gameObject.SetActive(false);
+                Expect(gate.gameObject.activeSelf && !gate.gameObject.activeInHierarchy,
+                    "Tracking loss hides the gate without clearing Ready state.");
+                hand.gameObject.SetActive(true);
+                Expect(gate.gameObject.activeInHierarchy, "Tracking recovery shows the same gate.");
                 Expect(gate.gameObject.activeSelf && !hud.gameObject.activeSelf, "Ready is visible and the study HUD is hidden before Start.");
                 Expect(gate.StartButton.Action == VrPanelButtonAction.StartLearning, "Ready button maps to the existing start action.");
                 Call(controller, "BuildVrPersistentStudyHud");
@@ -81,6 +116,8 @@ namespace MemPalaceLLM.Editor
                 Expect(hud.Finish.Action == VrPanelButtonAction.CaptureSnapshot && !hud.Finish.Enabled,
                     "Missing snapshots still prevent finishing without a selected target.");
                 Expect(hud.Progress.transform.childCount == 2, "A two-word test route has one fill and one dynamic separator, not baked eight-word gaps.");
+                hud.GetComponent<FloatNearHand>().UpdatePosition();
+                hud.GetComponent<FaceCamera>().UpdateFacing();
                 Canvas.ForceUpdateCanvases();
                 Physics.SyncTransforms();
                 var track = (RectTransform)hud.Progress.transform;

@@ -92,7 +92,6 @@ namespace MemPalaceLLM
         private const float StudyWordImageHudMaxHeight = 240f;
         private const float VrStudyWordImagePanelWidth = 190f;
         private const float VrStudyWordImagePanelHeight = 156f;
-        private const float VrStudyWordImageHudCenterY = 0.41f;
         private const float StudyWordImageLookAwayGraceSeconds = 0.40f;
         private const float StudyFurnitureOutlineScale = 1.045f;
         private const int SceneSnapshotWidth = 640;
@@ -299,7 +298,10 @@ namespace MemPalaceLLM
         private bool playSessionActive;
         private ExperimentCondition playSessionCondition;
         private LlmProviderMode providerMode = LlmProviderMode.ClaudeHaiku;
-        private Camera runtimeCamera;
+        [SerializeField] private Camera runtimeCamera;
+        [SerializeField] private Camera desktopCamera;
+        [SerializeField] private OVRCameraRig metaCameraRig;
+        private Camera xrStudyCamera;
         private Light runtimeLight;
         private Transform roomRoot;
         private Transform vrRigRoot;
@@ -556,7 +558,7 @@ namespace MemPalaceLLM
         private string imageGenerationEndpoint = "http://127.0.0.1:7860/sdapi/v1/txt2img";
         private string imageGenerationCheckpoint = string.Empty;
         private string imageCueValidationModel = "gemma3:12b";
-        private bool enableVrStudyMode = true;
+        private bool enableVrStudyMode;
         private bool enableVoiceGuidance = true;
         private string elevenLabsApiKey = string.Empty;
         private string elevenLabsVoiceId = "JBFqnCBsd6RMkjVDRZzb";
@@ -749,6 +751,12 @@ namespace MemPalaceLLM
                 "The HMD word-image HUD is created after entering Study with an active XR session.");
             LoadDemoLibrary();
             EnsureSceneScaffold();
+            if (metaCameraRig == null)
+            {
+                metaCameraRig = runtimeCamera.GetComponentInParent<OVRCameraRig>();
+            }
+            xrStudyCamera = runtimeCamera;
+            SetStudyNavigationMode(false);
             elevenLabsApiKey = ReadLocalEnvironmentSetting("ELEVENLABS_API_KEY");
             if (string.IsNullOrWhiteSpace(elevenLabsApiKey))
             {
@@ -898,27 +906,15 @@ namespace MemPalaceLLM
                 if (enableVrStudyMode)
                 {
                     HandleVrStudyRuntime();
-                    if (vrHeadTrackingActive)
-                    {
-                        return;
-                    }
+                    return;
                 }
 
-                HandleStudyControls();
+                if (!studyAwaitingParticipantStart) HandleStudyControls();
                 return;
             }
 
             if (stage == ExperimentStage.SelfAuthoring)
             {
-                if (enableVrStudyMode)
-                {
-                    HandleVrStudyRuntime();
-                    if (vrHeadTrackingActive)
-                    {
-                        return;
-                    }
-                }
-
                 HandleStudyControls();
                 return;
             }
@@ -975,6 +971,7 @@ namespace MemPalaceLLM
         private void OnDestroy()
         {
             ClearVrStudyFocusRuntime();
+            if (metaComfortVignette != null) UpdateMetaComfortVignette(false);
             ReleaseVrPeripheralBlur();
             DismissVrSnapshotPreviewImmediately();
             DisposeVrTrackingActions();
@@ -1002,6 +999,12 @@ namespace MemPalaceLLM
             // XR is active places the same large panels in the participant's headset view.
             if (IsVrParticipantViewActive())
             {
+                return;
+            }
+
+            if (IsDesktopStudyReadyVisible())
+            {
+                DrawDesktopStudyReady();
                 return;
             }
 
@@ -1080,18 +1083,9 @@ namespace MemPalaceLLM
 
         private bool IsVrParticipantViewActive()
         {
-            if (!enableVrStudyMode)
-            {
-                return false;
-            }
-
-            var participantStage = stage == ExperimentStage.SelfAuthoring ||
-                                   stage == ExperimentStage.Study ||
-                                   stage == ExperimentStage.Recall ||
-                                   stage == ExperimentStage.Result;
-            // A pose sample can disappear for one frame while the XR compositor remains
-            // active. Never render desktop IMGUI into an eye texture during that gap.
-            return participantStage && (vrHeadTrackingActive || IsXrDisplayRunning());
+            return enableVrStudyMode && (stage == ExperimentStage.Study ||
+                                         stage == ExperimentStage.Recall ||
+                                         stage == ExperimentStage.Result);
         }
 
         private void LoadDemoLibrary()
@@ -1906,7 +1900,7 @@ namespace MemPalaceLLM
                 {
                     key = "assignment_finish";
                     title = "Furniture mapping complete";
-                    body = "Choose Finish Assignment And Enter VR Study.";
+                    body = "Choose Finish Assignment And Prepare Study.";
                     return true;
                 }
 
@@ -2434,9 +2428,6 @@ namespace MemPalaceLLM
 
         private void BeginSimpleSetupFlow(bool reuseLoadedRoom)
         {
-            // The simple experiment flow always culminates in an HMD study. Keep VR enabled
-            // even after entering Play Mode resets non-serialized researcher settings.
-            enableVrStudyMode = true;
             EnsureFormalWordSetForSimpleSetup();
             if (!CanStartOrResumePlaySession(condition, out var resumeExistingSession))
             {
@@ -2911,7 +2902,6 @@ namespace MemPalaceLLM
                 }
                 GUILayout.Label("Voice route: hear the next anchor, inspect its word image, then hear that story segment.", mutedStyle);
             }
-            enableVrStudyMode = GUILayout.Toggle(enableVrStudyMode, "Use VR study runtime after entering the room");
             GUILayout.EndVertical();
 
             GUILayout.BeginVertical(sectionStyle);
@@ -7376,7 +7366,7 @@ namespace MemPalaceLLM
             GUI.enabled = canEnter && !isPreparingVoiceAudioBeforeStudy;
             var buttonLabel = isPreparingVoiceAudioBeforeStudy
                 ? "Preparing Voice Audio..."
-                : "Finish Assignment And Enter VR Study";
+                : "Finish Assignment And Prepare Study";
             if (GUILayout.Button(buttonLabel, buttonStyle))
             {
                 FinalizeSelfChoiceAndEnterStudy();
@@ -8553,7 +8543,6 @@ namespace MemPalaceLLM
                 return;
             }
 
-            enableVrStudyMode = true;
             if (!CanEnterStudyAfterAssignment())
             {
                 remoteSessionPackageStatus = GetAssignmentCompletionHint();
@@ -8668,7 +8657,6 @@ namespace MemPalaceLLM
                 return;
             }
 
-            enableVrStudyMode = package.enableVrStudyMode;
             enableVoiceGuidance = package.enableVoiceGuidance;
             useLocalUnlimitedTts = package.useLocalUnlimitedTts;
             if (!string.IsNullOrWhiteSpace(package.localTtsEndpoint))
@@ -12291,11 +12279,6 @@ namespace MemPalaceLLM
 
         private void FinalizeSelfChoiceAndEnterStudy(bool skipVoiceAudioForDebug = false)
         {
-            if (skipVoiceAudioForDebug)
-            {
-                enableVrStudyMode = true;
-            }
-
             if (skipVoiceAudioForDebug && isPreparingVoiceAudioBeforeStudy)
             {
                 CancelPreStudyVoiceAudioPreparation("Voice preparation skipped for VR debugging.");
@@ -12491,23 +12474,18 @@ namespace MemPalaceLLM
             }
 
             BuildStudyRoom();
+            SetStudyNavigationMode(hasLoadedRemoteSessionPackage && Application.platform == RuntimePlatform.Android);
             stage = ExperimentStage.Study;
             studyStartTime = 0f;
             studyDurationSeconds = 0f;
             studyRoomReadyTime = Time.unscaledTime;
-            studyAwaitingParticipantStart = enableVrStudyMode;
+            studyAwaitingParticipantStart = true;
             selectedStudyItem = null;
             viewedWords.Clear();
             ResetCameraForStudy();
             SetupVrStudyRuntime();
-            statusMessage = studyAwaitingParticipantStart
-                ? $"{RoomSpecCatalog.RoomName} is ready. Press Start learning in VR when the participant is prepared."
-                : $"Study phase started in {RoomSpecCatalog.RoomName}.";
-
-            if (!studyAwaitingParticipantStart)
-            {
-                BeginLearningAfterParticipantReady();
-            }
+            if (!enableVrStudyMode)
+                statusMessage = $"{RoomSpecCatalog.RoomName} is ready. Choose where to start learning.";
         }
 
         private void BeginLearningAfterParticipantReady()
@@ -13937,9 +13915,6 @@ namespace MemPalaceLLM
                     Debug.LogError("MemPalaceRemote: " + statusMessage);
                 }
 
-                // Keep the terminal save receipt at the same head-locked post-test pose so
-                // the HMD can verify completion without returning to the PC.
-                UpdateVrStudyPanelPose();
                 UpdateVrRecallPanelText();
             }
             else
@@ -14189,10 +14164,11 @@ namespace MemPalaceLLM
                 yield break;
             }
 
-            // Flash only after the clean scene has been captured. OnGUI effects are not
-            // guaranteed to reach both XR eyes, so the HMD receives its own top-layer flash.
-            flashOverlayAlpha = 0.90f;
-            if (enableVrStudyMode)
+            // Flash only after the clean scene has been captured.
+            var useHandFeedback = enableVrStudyMode && vrLeftControllerAnchor != null;
+            var desktopFlashAlpha = useHandFeedback ? 0f : 0.90f;
+            flashOverlayAlpha = desktopFlashAlpha;
+            if (useHandFeedback)
             {
                 ShowVrSnapshotFlash();
             }
@@ -14202,7 +14178,7 @@ namespace MemPalaceLLM
             {
                 for (var elapsed = 0f; elapsed < 0.3f; elapsed += Time.unscaledDeltaTime)
                 {
-                    flashOverlayAlpha = Mathf.Lerp(0.90f, 0f, elapsed / 0.3f);
+                    flashOverlayAlpha = Mathf.Lerp(desktopFlashAlpha, 0f, elapsed / 0.3f);
                     yield return null;
                 }
                 flashOverlayAlpha = 0f;
@@ -14230,7 +14206,7 @@ namespace MemPalaceLLM
 
             for (var elapsed = 0f; elapsed < 0.3f; elapsed += Time.unscaledDeltaTime)
             {
-                flashOverlayAlpha = Mathf.Lerp(0.90f, 0f, elapsed / 0.3f);
+                flashOverlayAlpha = Mathf.Lerp(desktopFlashAlpha, 0f, elapsed / 0.3f);
                 yield return null;
             }
 
@@ -14238,7 +14214,7 @@ namespace MemPalaceLLM
             isCapturingSnapshot = false;
             // Saving the texture already proves that the capture succeeded. Do not suppress
             // the confirmation card because OpenXR briefly withheld a pose on this frame.
-            if (enableVrStudyMode)
+            if (useHandFeedback)
             {
                 ShowVrSnapshotPreview(texture, item.word);
             }
@@ -14257,7 +14233,7 @@ namespace MemPalaceLLM
 
         private void ShowVrSnapshotPreview(Texture2D texture, string word)
         {
-            if (texture == null || runtimeCamera == null)
+            if (texture == null || runtimeCamera == null || vrLeftControllerAnchor == null)
             {
                 return;
             }
@@ -14268,26 +14244,15 @@ namespace MemPalaceLLM
                 "VRSnapshotPreview",
                 typeof(RectTransform),
                 typeof(Canvas),
-                typeof(CanvasScaler),
                 typeof(CanvasGroup));
-            // Screen-space camera canvases must remain top-level. Parenting one under the
-            // tracked camera can produce a valid desktop Game view while disappearing from
-            // one or both XR eyes.
-            root.transform.SetParent(null, false);
             vrSnapshotPreviewRoot = root;
 
             var canvas = root.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceCamera;
-            canvas.worldCamera = runtimeCamera;
-            canvas.targetDisplay = runtimeCamera.targetDisplay;
-            canvas.planeDistance = Mathf.Max(0.20f, runtimeCamera.nearClipPlane + 0.09f);
             canvas.overrideSorting = true;
             canvas.sortingOrder = 1100;
-
-            var scaler = root.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1200f, 720f);
-            scaler.matchWidthOrHeight = 0.5f;
+            var rect = (RectTransform)root.transform;
+            rect.sizeDelta = new Vector2(300f, 218f);
+            MountVrGeneralPanel(rect, 0.24f, 0.20f);
 
             var canvasGroup = root.GetComponent<CanvasGroup>();
             canvasGroup.alpha = 0f;
@@ -14302,11 +14267,8 @@ namespace MemPalaceLLM
                 typeof(Shadow));
             card.transform.SetParent(root.transform, false);
             var cardRect = card.GetComponent<RectTransform>();
-            cardRect.anchorMin = new Vector2(1f, 0.5f);
-            cardRect.anchorMax = new Vector2(1f, 0.5f);
-            cardRect.pivot = new Vector2(1f, 0.5f);
+            cardRect.anchorMin = cardRect.anchorMax = cardRect.pivot = new Vector2(0.5f, 0.5f);
             cardRect.sizeDelta = new Vector2(300f, 218f);
-            cardRect.anchoredPosition = new Vector2(340f, -18f);
 
             var background = card.GetComponent<Image>();
             background.color = new Color(0.035f, 0.045f, 0.060f, 0.96f);
@@ -14361,8 +14323,7 @@ namespace MemPalaceLLM
             RectTransform cardRect,
             CanvasGroup canvasGroup)
         {
-            const float offscreenX = 340f;
-            const float onscreenX = -100f;
+            const float slideOffset = 36f;
 
             for (var elapsed = 0f; elapsed < VrSnapshotPreviewSlideInSeconds; elapsed += Time.unscaledDeltaTime)
             {
@@ -14373,14 +14334,14 @@ namespace MemPalaceLLM
 
                 var t = Mathf.Clamp01(elapsed / VrSnapshotPreviewSlideInSeconds);
                 var eased = 1f - Mathf.Pow(1f - t, 3f);
-                cardRect.anchoredPosition = new Vector2(Mathf.Lerp(offscreenX, onscreenX, eased), -18f);
+                cardRect.anchoredPosition = new Vector2(Mathf.Lerp(slideOffset, 0f, eased), 0f);
                 canvasGroup.alpha = Mathf.SmoothStep(0f, 1f, t);
                 yield return null;
             }
 
             if (cardRect != null && canvasGroup != null)
             {
-                cardRect.anchoredPosition = new Vector2(onscreenX, -18f);
+                cardRect.anchoredPosition = Vector2.zero;
                 canvasGroup.alpha = 1f;
             }
 
@@ -14398,7 +14359,7 @@ namespace MemPalaceLLM
 
                 var t = Mathf.Clamp01(elapsed / VrSnapshotPreviewSlideOutSeconds);
                 var eased = t * t * t;
-                cardRect.anchoredPosition = new Vector2(Mathf.Lerp(onscreenX, offscreenX, eased), -18f);
+                cardRect.anchoredPosition = new Vector2(Mathf.Lerp(0f, slideOffset, eased), 0f);
                 canvasGroup.alpha = 1f - Mathf.SmoothStep(0.72f, 1f, t);
                 yield return null;
             }
@@ -14416,7 +14377,7 @@ namespace MemPalaceLLM
 
         private void ShowVrSnapshotFlash()
         {
-            if (runtimeCamera == null)
+            if (runtimeCamera == null || vrLeftControllerAnchor == null)
             {
                 return;
             }
@@ -14426,22 +14387,15 @@ namespace MemPalaceLLM
                 "VRSnapshotFlash",
                 typeof(RectTransform),
                 typeof(Canvas),
-                typeof(CanvasScaler),
                 typeof(CanvasGroup));
             vrSnapshotFlashRoot = root;
 
             var canvas = root.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceCamera;
-            canvas.worldCamera = runtimeCamera;
-            canvas.targetDisplay = runtimeCamera.targetDisplay;
-            canvas.planeDistance = Mathf.Max(0.14f, runtimeCamera.nearClipPlane + 0.05f);
             canvas.overrideSorting = true;
             canvas.sortingOrder = 1200;
-
-            var scaler = root.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1200f, 720f);
-            scaler.matchWidthOrHeight = 0.5f;
+            var rect = (RectTransform)root.transform;
+            rect.sizeDelta = new Vector2(300f, 218f);
+            MountVrGeneralPanel(rect, 0.24f, 0.20f);
 
             var group = root.GetComponent<CanvasGroup>();
             group.alpha = 0.72f;
@@ -18322,8 +18276,8 @@ namespace MemPalaceLLM
                 direction.Normalize();
             }
 
-            runtimeCamera.transform.position = anchor.position - direction * 1.8f + Vector3.up * 1.1f;
-            runtimeCamera.transform.LookAt(anchor.position + anchor.mnemonicOffset * 0.35f);
+            var cameraPosition = anchor.position - direction * 1.8f + Vector3.up * 1.1f;
+            SetRuntimeCameraPose(cameraPosition, Quaternion.LookRotation(anchor.position + anchor.mnemonicOffset * 0.35f - cameraPosition));
             cameraYaw = runtimeCamera.transform.eulerAngles.y;
             cameraPitch = runtimeCamera.transform.eulerAngles.x;
             selectedStudyItem = item;
@@ -18659,6 +18613,8 @@ namespace MemPalaceLLM
 
         private void ResetSessionState()
         {
+            ClearVrStudyRuntime();
+            SetStudyNavigationMode(false);
             StopAllCoroutines();
             isGenerating = false;
             generationError = string.Empty;
@@ -18782,6 +18738,7 @@ namespace MemPalaceLLM
         {
             StopVoiceRoute("Voice route stopped.", true);
             ClearVrStudyRuntime();
+            SetStudyNavigationMode(false);
             studyItemTargets.Clear();
             studyItemRevealPoints.Clear();
             studyFurnitureRoots.Clear();
@@ -18846,6 +18803,13 @@ namespace MemPalaceLLM
 
             DisposeVrControllerTrackingActions();
 
+            if (metaCameraRig != null && vrRigRoot == metaCameraRig.trackingSpace)
+            {
+                if (vrLeftControllerAnchor != null) Destroy(vrLeftControllerAnchor.gameObject);
+                if (vrRightControllerAnchor != null) Destroy(vrRightControllerAnchor.gameObject);
+                vrRigRoot = null;
+            }
+
             if (runtimeCamera != null && vrRigRoot != null && runtimeCamera.transform.IsChildOf(vrRigRoot))
             {
                 runtimeCamera.transform.SetParent(null, true);
@@ -18877,6 +18841,7 @@ namespace MemPalaceLLM
                 vrComfortVignetteRoot = null;
             }
             vrComfortVignetteGroup = null;
+            if (metaComfortVignette != null) UpdateMetaComfortVignette(false);
             ReleaseVrPeripheralBlur();
             if (vrComfortVignetteTexture != null)
             {
@@ -22303,8 +22268,8 @@ namespace MemPalaceLLM
 
             runtimeCamera.orthographic = false;
             var target = anchor.position + Vector3.up * 0.7f;
-            runtimeCamera.transform.position = target + new Vector3(0f, 1.0f, -3.2f);
-            runtimeCamera.transform.LookAt(target);
+            var cameraPosition = target + new Vector3(0f, 1.0f, -3.2f);
+            SetRuntimeCameraPose(cameraPosition, Quaternion.LookRotation(target - cameraPosition));
             var euler = runtimeCamera.transform.rotation.eulerAngles;
             cameraYaw = euler.y;
             cameraPitch = euler.x > 180f ? euler.x - 360f : euler.x;
@@ -23215,7 +23180,7 @@ namespace MemPalaceLLM
 
         private void MaintainXrTrackingSafety()
         {
-            if (!IsXrDisplayRunning())
+            if (!IsVrParticipantViewActive() || !IsXrDisplayRunning())
             {
                 vrTrackingOriginLogged = false;
                 return;
@@ -23366,6 +23331,7 @@ namespace MemPalaceLLM
             }
             UpdateVrFurnitureFocusMode();
             UpdateVrPersistentStudyHud();
+            UpdateVrGeneralPanelRayTargets();
             HandleVrPointer();
             UpdateVrStudyFocusHud();
             if (stage == ExperimentStage.Recall || stage == ExperimentStage.Result)
@@ -23396,7 +23362,12 @@ namespace MemPalaceLLM
                 // TrackedPoseDriver updates again immediately before rendering. This avoids
                 // the visible latency and transform contention caused by driving an XR camera
                 // manually from Update(). Keep this fallback for the first connection frame.
-                if (vrTrackedPoseDriver == null || !vrTrackedPoseDriver.enabled)
+                if (metaCameraRig != null)
+                {
+                    headLocalPosition = runtimeCamera.transform.localPosition;
+                    headLocalRotation = runtimeCamera.transform.localRotation;
+                }
+                else if (vrTrackedPoseDriver == null || !vrTrackedPoseDriver.enabled)
                 {
                     runtimeCamera.transform.localPosition = headLocalPosition;
                     runtimeCamera.transform.localRotation = headLocalRotation;
@@ -23411,8 +23382,8 @@ namespace MemPalaceLLM
                 // tracking-origin transition. Keep the before-render pose driver authoritative
                 // while the XR display is still running instead of falling back to a desktop
                 // camera for one nausea-inducing frame.
-                vrHeadTrackingActive = vrTrackedPoseDriver != null &&
-                                       vrTrackedPoseDriver.enabled &&
+                vrHeadTrackingActive = (metaCameraRig != null ||
+                                       (vrTrackedPoseDriver != null && vrTrackedPoseDriver.enabled)) &&
                                        IsXrDisplayRunning();
             }
         }
@@ -24228,7 +24199,13 @@ namespace MemPalaceLLM
             }
 
             var cameraPose = runtimeCamera.transform;
-            vrRigRoot = new GameObject("VRStudyRig").transform;
+            if (metaCameraRig != null)
+            {
+                headLocalPosition = cameraPose.localPosition;
+                headLocalRotation = cameraPose.localRotation;
+            }
+            vrRigRoot = metaCameraRig != null ? metaCameraRig.trackingSpace : new GameObject("VRStudyRig").transform;
+            if (vrRigRoot == null) return false;
             var desiredCameraPosition = cameraPose.position;
             var trackedEyeHeight = headLocalPosition.y;
             desiredCameraPosition.y = ResolveVrEntryEyeHeight(trackedEyeHeight);
@@ -24237,15 +24214,18 @@ namespace MemPalaceLLM
             var currentHeadYaw = headLocalRotation.eulerAngles.y;
             vrRigRoot.rotation = Quaternion.Euler(0f, desiredYaw - currentHeadYaw, 0f);
             vrRigRoot.position = desiredCameraPosition - vrRigRoot.rotation * headLocalPosition;
-            runtimeCamera.transform.SetParent(vrRigRoot, false);
-            runtimeCamera.transform.localPosition = headLocalPosition;
-            runtimeCamera.transform.localRotation = headLocalRotation;
+            if (metaCameraRig == null)
+            {
+                runtimeCamera.transform.SetParent(vrRigRoot, false);
+                runtimeCamera.transform.localPosition = headLocalPosition;
+                runtimeCamera.transform.localRotation = headLocalRotation;
+                EnsureVrTrackedPoseDriver();
+            }
             vrPreviousPhysicalHeadLocalPosition = headLocalPosition;
             vrPreviousPhysicalHeadLocalRotation = headLocalRotation;
             vrPhysicalWalkingInitialized = stage == ExperimentStage.Study || stage == ExperimentStage.SelfAuthoring;
             vrPhysicalWalkingFrame = Time.frameCount;
             runtimeCamera.nearClipPlane = Mathf.Min(runtimeCamera.nearClipPlane, 0.08f);
-            EnsureVrTrackedPoseDriver();
             EnsureVrLocomotionActions();
             EnsureVrControllerTracking();
             vrHeadTrackingActive = true;
@@ -24645,6 +24625,13 @@ namespace MemPalaceLLM
 
         private void BuildVrComfortVignette()
         {
+            if (metaComfortVignette != null)
+            {
+                metaComfortVignette.InjectCenterEyeCamera(runtimeCamera);
+                UpdateMetaComfortVignette(false);
+                return;
+            }
+
             if (runtimeCamera == null || vrWorldUiRoot == null)
             {
                 return;
@@ -24892,6 +24879,12 @@ namespace MemPalaceLLM
 
         private void UpdateVrComfortVignette(bool isMoving)
         {
+            if (metaComfortVignette != null)
+            {
+                UpdateMetaComfortVignette(isMoving);
+                return;
+            }
+
             if (vrComfortVignetteGroup == null)
             {
                 return;
@@ -25043,26 +25036,12 @@ namespace MemPalaceLLM
             var root = new GameObject(
                 "VRStudyWordImageHUD",
                 typeof(RectTransform),
-                typeof(Canvas),
-                typeof(CanvasScaler));
+                typeof(Canvas));
             vrStudyWordImageHudRoot = root;
 
             var canvas = root.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceCamera;
-            canvas.worldCamera = runtimeCamera;
-            canvas.targetDisplay = runtimeCamera.targetDisplay;
-            canvas.pixelPerfect = true;
-            // Keep binocular convergence close to the furniture distance instead of
-            // presenting the picture like a near-face overlay.
-            canvas.planeDistance = Mathf.Max(1.80f, runtimeCamera.nearClipPlane + 0.20f);
             canvas.overrideSorting = true;
             canvas.sortingOrder = 900;
-
-            var scaler = root.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = new Vector2(1200f, 720f);
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            scaler.matchWidthOrHeight = 0.5f;
 
             var panelObject = new GameObject(
                 "StableWordImagePanel",
@@ -25074,9 +25053,6 @@ namespace MemPalaceLLM
             vrStudyWordImagePanel.anchorMax = new Vector2(0.5f, 0.5f);
             vrStudyWordImagePanel.pivot = new Vector2(0.5f, 0.5f);
             vrStudyWordImagePanel.sizeDelta = new Vector2(VrStudyWordImagePanelWidth, VrStudyWordImagePanelHeight);
-            vrStudyWordImagePanel.anchoredPosition = new Vector2(
-                0f,
-                (VrStudyWordImageHudCenterY - 0.5f) * 720f);
 
             var panelBackground = panelObject.GetComponent<Image>();
             panelBackground.color = new Color(0.015f, 0.025f, 0.045f, 0.94f);
@@ -25133,8 +25109,8 @@ namespace MemPalaceLLM
             vrStudyWordImageAspect.aspectMode = AspectRatioFitter.AspectMode.FitInParent;
             vrStudyWordImageAspect.aspectRatio = 1f;
 
+            MountVrWordImageHud(root);
             root.SetActive(false);
-            Debug.Log($"MemPalaceXR word-image HUD: built {VrRuntimeRevision}; screen-space top layer ready.");
         }
 
         private void EnsureVrPersistentStudyHud()
@@ -25427,7 +25403,7 @@ namespace MemPalaceLLM
 
             var rect = panel.GetComponent<RectTransform>();
             rect.sizeDelta = new Vector2(1200f, 680f);
-            panel.transform.localScale = Vector3.one * 0.00135f;
+            vrRecallPanelFacing = MountVrGeneralPanel(rect, 0.55f);
 
             var background = panel.AddComponent<Image>();
             background.color = new Color(0.035f, 0.05f, 0.075f, 0.96f);
@@ -25462,7 +25438,6 @@ namespace MemPalaceLLM
             vrCaptureButton = null;
             vrReplayVoiceButton = null;
             vrRestartVoiceButton = null;
-            UpdateVrStudyPanelPose();
         }
 
         private void CreateVrRecognitionOption(Transform parent, int index, float x)
@@ -25781,21 +25756,6 @@ namespace MemPalaceLLM
         {
             if (vrWorldUiRoot == null || runtimeCamera == null)
             {
-                return;
-            }
-
-            if (stage == ExperimentStage.Recall || stage == ExperimentStage.Result)
-            {
-                // The post-test must remain available as the participant turns their head.
-                // Parenting the world-space canvas to the HMD preserves its physics colliders
-                // for the controller ray while making its pose follow the current view.
-                if (vrWorldUiRoot.parent != runtimeCamera.transform)
-                {
-                    vrWorldUiRoot.SetParent(runtimeCamera.transform, false);
-                }
-
-                vrWorldUiRoot.localPosition = new Vector3(0f, -0.04f, 1.75f);
-                vrWorldUiRoot.localRotation = Quaternion.identity;
                 return;
             }
 
@@ -26540,11 +26500,6 @@ namespace MemPalaceLLM
                 CanPlayStudyWordPronunciation(item),
                 "Play");
 
-            // Keep the word and picture at the exact centre of view. Furniture overlap is
-            // intentional; a single fixed position is more comfortable than a moving solver.
-            vrStudyWordImagePanel.anchoredPosition = new Vector2(
-                0f,
-                (VrStudyWordImageHudCenterY - 0.5f) * 720f);
         }
 
         private void UpdateStudyFurnitureGazeHighlight(MnemonicItemData item)
@@ -27134,6 +27089,84 @@ namespace MemPalaceLLM
             return !IsLookingAtStudyRevealTarget(selectedStudyItem, targetPosition);
         }
 
+        private void SetStudyNavigationMode(bool useXr)
+        {
+            enableVrStudyMode = useXr;
+            if (desktopCamera == null || xrStudyCamera == null) return;
+
+            if (metaCameraRig != null) metaCameraRig.disableEyeAnchorCameras = !useXr;
+            desktopCamera.enabled = !useXr;
+            xrStudyCamera.enabled = useXr;
+            if (desktopCamera.TryGetComponent<AudioListener>(out var desktopListener))
+                desktopListener.enabled = !useXr;
+            if (xrStudyCamera.TryGetComponent<AudioListener>(out var xrListener))
+                xrListener.enabled = useXr;
+            runtimeCamera = useXr ? xrStudyCamera : desktopCamera;
+        }
+
+        private bool IsDesktopStudyReadyVisible()
+        {
+            return stage == ExperimentStage.Study && studyAwaitingParticipantStart && !enableVrStudyMode;
+        }
+
+        private void DrawDesktopStudyReady()
+        {
+            EnsureStyles();
+            var width = Mathf.Min(500f, Screen.width - 32f);
+            var panel = new Rect((Screen.width - width) * 0.5f, 72f, width, 245f);
+            GUILayout.BeginArea(panel, GUI.skin.box);
+            GUILayout.Label("Study is ready", titleStyle);
+            GUILayout.Label(statusMessage, labelStyle);
+            if (GUILayout.Button("Start in XR", buttonStyle))
+                StartStudyInXr();
+            if (GUILayout.Button("Start on PC", buttonStyle))
+                BeginLearningAfterParticipantReady();
+            if (GUILayout.Button("Back to setup", buttonStyle))
+                LeaveStudyToSetupFromSceneUi();
+            GUILayout.EndArea();
+        }
+
+        private void StartStudyInXr()
+        {
+            if (!IsDesktopStudyReadyVisible()) return;
+
+            if (IsXrDisplayRunning() && TryGetXrNodePose(XRNode.Head, out _, out _))
+            {
+                SetStudyNavigationMode(true);
+                ResetCameraForStudy();
+                SetupVrStudyRuntime();
+                if (vrWorldUiRoot != null) return;
+
+                ClearVrStudyRuntime();
+                SetStudyNavigationMode(false);
+            }
+
+            statusMessage = "XR tracking is unavailable. Connect Quest Link and try Start in XR again.";
+        }
+
+        private void MoveRuntimeCamera(Vector3 displacement)
+        {
+            var origin = enableVrStudyMode && metaCameraRig != null ? metaCameraRig.trackingSpace : runtimeCamera.transform;
+            if (origin != null) origin.position += displacement;
+        }
+
+        private void SetRuntimeCameraPose(Vector3 position, Quaternion rotation)
+        {
+            var cameraTransform = runtimeCamera.transform;
+            var origin = enableVrStudyMode && metaCameraRig != null ? metaCameraRig.trackingSpace : null;
+            if (origin == null)
+            {
+                cameraTransform.SetPositionAndRotation(position, rotation);
+                return;
+            }
+
+            // Meta owns the eye's local pose. Apply the requested world-space pose
+            // by moving the tracking space around the eye.
+            var rotationDelta = rotation * Quaternion.Inverse(cameraTransform.rotation);
+            var originOffset = origin.position - cameraTransform.position;
+            origin.SetPositionAndRotation(position + rotationDelta * originOffset, rotationDelta * origin.rotation);
+        }
+
         private void ResetCameraForStudy()
         {
             if (runtimeCamera == null)
@@ -27152,10 +27185,9 @@ namespace MemPalaceLLM
             if (!enableVrStudyMode)
             {
                 var studyCamera = RoomSpecCatalog.CurrentRoom.studyCamera;
-                runtimeCamera.transform.position = studyCamera.position;
                 cameraYaw = studyCamera.eulerAngles.y;
                 cameraPitch = studyCamera.eulerAngles.x;
-                runtimeCamera.transform.rotation = Quaternion.Euler(studyCamera.eulerAngles);
+                SetRuntimeCameraPose(studyCamera.position, Quaternion.Euler(studyCamera.eulerAngles));
                 return;
             }
 
@@ -27181,7 +27213,7 @@ namespace MemPalaceLLM
 
             cameraYaw = Quaternion.LookRotation(inwardDirection, Vector3.up).eulerAngles.y;
             cameraPitch = 0f;
-            runtimeCamera.transform.SetPositionAndRotation(
+            SetRuntimeCameraPose(
                 spawnPosition,
                 Quaternion.Euler(0f, cameraYaw, 0f));
         }
@@ -27212,8 +27244,7 @@ namespace MemPalaceLLM
 
             runtimeCamera.orthographic = false;
             runtimeCamera.fieldOfView = 62f;
-            runtimeCamera.transform.position = cameraPosition;
-            runtimeCamera.transform.LookAt(lookTarget);
+            SetRuntimeCameraPose(cameraPosition, Quaternion.LookRotation(lookTarget - cameraPosition));
 
             var euler = runtimeCamera.transform.rotation.eulerAngles;
             cameraYaw = euler.y;
@@ -27248,8 +27279,7 @@ namespace MemPalaceLLM
 
             var overviewCamera = RoomSpecCatalog.CurrentRoom.overviewCamera;
             runtimeCamera.orthographic = false;
-            runtimeCamera.transform.position = overviewCamera.position;
-            runtimeCamera.transform.rotation = Quaternion.Euler(overviewCamera.eulerAngles);
+            SetRuntimeCameraPose(overviewCamera.position, Quaternion.Euler(overviewCamera.eulerAngles));
         }
 
         private void MoveCameraToPlanView()
@@ -27262,8 +27292,8 @@ namespace MemPalaceLLM
             GetCurrentRoomFootprint(out var roomWidth, out var roomDepth);
             runtimeCamera.orthographic = true;
             runtimeCamera.orthographicSize = Mathf.Clamp(Mathf.Max(roomWidth, roomDepth) * 0.58f, 4.8f, 8.4f);
-            runtimeCamera.transform.position = new Vector3(roomWidth * 0.46f, Mathf.Max(7.2f, roomDepth * 0.9f), -roomDepth * 0.68f);
-            runtimeCamera.transform.rotation = Quaternion.Euler(58f, -35f, 0f);
+            var cameraPosition = new Vector3(roomWidth * 0.46f, Mathf.Max(7.2f, roomDepth * 0.9f), -roomDepth * 0.68f);
+            SetRuntimeCameraPose(cameraPosition, Quaternion.Euler(58f, -35f, 0f));
             cameraYaw = runtimeCamera.transform.rotation.eulerAngles.y;
             cameraPitch = 58f;
         }
@@ -27300,8 +27330,7 @@ namespace MemPalaceLLM
 
             runtimeCamera.orthographic = false;
             runtimeCamera.fieldOfView = 60f;
-            runtimeCamera.transform.position = cameraPosition;
-            runtimeCamera.transform.LookAt(lookTarget);
+            SetRuntimeCameraPose(cameraPosition, Quaternion.LookRotation(lookTarget - cameraPosition));
 
             var euler = runtimeCamera.transform.rotation.eulerAngles;
             cameraYaw = euler.y;
@@ -27333,7 +27362,7 @@ namespace MemPalaceLLM
             if (keyboard.qKey.isPressed) move -= Vector3.up;
 
             move.y = keyboard.eKey.isPressed || keyboard.qKey.isPressed ? move.y : 0f;
-            runtimeCamera.transform.position += move.normalized * moveSpeed * deltaTime;
+            MoveRuntimeCamera(move.normalized * moveSpeed * deltaTime);
 
             var rightDragCanLook = mouse.rightButton.isPressed &&
                                    (stage == ExperimentStage.Study || !IsPointerOverGui());
@@ -27342,7 +27371,7 @@ namespace MemPalaceLLM
                 var delta = mouse.delta.ReadValue();
                 cameraYaw += delta.x * StudyLookSpeed;
                 cameraPitch = Mathf.Clamp(cameraPitch - delta.y * StudyLookSpeed, -70f, 70f);
-                runtimeCamera.transform.rotation = Quaternion.Euler(cameraPitch, cameraYaw, 0f);
+                SetRuntimeCameraPose(runtimeCamera.transform.position, Quaternion.Euler(cameraPitch, cameraYaw, 0f));
                 Cursor.visible = false;
                 Cursor.lockState = CursorLockMode.Locked;
             }
@@ -27394,12 +27423,12 @@ namespace MemPalaceLLM
                 if (keyboard.eKey.isPressed) move += Vector3.up;
                 if (keyboard.qKey.isPressed) move -= Vector3.up;
 
-                runtimeCamera.transform.position += move.normalized * moveSpeed * deltaTime;
+                MoveRuntimeCamera(move.normalized * moveSpeed * deltaTime);
 
                 var delta = mouse.delta.ReadValue();
                 cameraYaw += delta.x * StudyLookSpeed;
                 cameraPitch = Mathf.Clamp(cameraPitch - delta.y * StudyLookSpeed, -70f, 70f);
-                runtimeCamera.transform.rotation = Quaternion.Euler(cameraPitch, cameraYaw, 0f);
+                SetRuntimeCameraPose(runtimeCamera.transform.position, Quaternion.Euler(cameraPitch, cameraYaw, 0f));
                 Cursor.visible = false;
                 Cursor.lockState = CursorLockMode.Locked;
             }
@@ -27861,7 +27890,7 @@ namespace MemPalaceLLM
 
             if (move.sqrMagnitude > 0.001f)
             {
-                runtimeCamera.transform.position += move.normalized * moveSpeed * deltaTime;
+                MoveRuntimeCamera(move.normalized * moveSpeed * deltaTime);
             }
 
             if (!cameraLookActive || mouse == null)
@@ -27877,7 +27906,7 @@ namespace MemPalaceLLM
             var delta = mouse.delta.ReadValue();
             cameraYaw += delta.x * StudyLookSpeed;
             cameraPitch = Mathf.Clamp(cameraPitch - delta.y * StudyLookSpeed, -70f, 70f);
-            runtimeCamera.transform.rotation = Quaternion.Euler(cameraPitch, cameraYaw, 0f);
+            SetRuntimeCameraPose(runtimeCamera.transform.position, Quaternion.Euler(cameraPitch, cameraYaw, 0f));
             Cursor.visible = false;
             Cursor.lockState = CursorLockMode.Locked;
         }
@@ -27898,7 +27927,7 @@ namespace MemPalaceLLM
                 return;
             }
 
-            runtimeCamera.transform.position += runtimeCamera.transform.forward * amount;
+            MoveRuntimeCamera(runtimeCamera.transform.forward * amount);
         }
 
         private void PaintGridFloorCell(Vector2Int cell)

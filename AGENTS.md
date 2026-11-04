@@ -12,7 +12,7 @@
 
 | Area | Start with |
 | --- | --- |
-| Startup | `Assets/Scripts/Runtime/MemoryPalaceBootstrap.cs` |
+| Startup | `Awake` in `Assets/Scripts/Runtime/MemoryPalaceExperimentController.cs` |
 | Stages, room Builder, assignment, study, assessment, exports | `Assets/Scripts/Runtime/MemoryPalaceExperimentController.cs` |
 | Desktop UI bindings | Controller's `.SceneUi.cs` partial and `MemoryPalaceSceneUiView.cs` |
 | General study HUD/Ready prefabs and scene-authored VR templates | Controller's `.SceneVrUi.cs` partial, `VrStudyHudView.cs`, `VrStudyStartGateView.cs` |

@@ -24,7 +24,6 @@ The runtime uses namespace `MemPalaceLLM`. Most orchestration lives in one large
 ```mermaid
 flowchart TD
     Scene[SampleScene] --> Controller[MemoryPalaceExperimentController]
-    Boot[MemoryPalaceBootstrap: fallback creation] --> Controller
     View[MemoryPalaceSceneUiView + Canvas] <--> Controller
     Controller <--> Models[ExperimentModels + RoomSpecCatalog]
     Controller --> LLM[OllamaLlmService + MnemonicStoryPrompts]
@@ -45,7 +44,7 @@ The service classes are called directly by the controller. Network operations us
 ## 3. Read the source in this order
 
 1. [ExperimentModels.cs](../../Assets/Scripts/Data/ExperimentModels.cs): conditions, stages, words, stories, packages, results.
-2. [MemoryPalaceBootstrap.cs](../../Assets/Scripts/Runtime/MemoryPalaceBootstrap.cs): the small fallback entry point.
+2. [SampleScene.unity](../../Assets/Scenes/SampleScene.unity): the entry scene and its configured `MemoryPalaceExperimentController`.
 3. [MemoryPalaceExperimentController.cs](../../Assets/Scripts/Runtime/MemoryPalaceExperimentController.cs): search for `Awake`, `Update`, and `BeginSimpleSetupFlow`, then follow the workflow table below. Reading this roughly 30,000-line file straight through is less useful than following one path.
 4. [RoomSpecModels.cs](../../Assets/Scripts/Data/RoomSpecModels.cs): how rooms and furniture anchors are represented.
 5. [Controller.SceneUi.cs](../../Assets/Scripts/Runtime/MemoryPalaceExperimentController.SceneUi.cs) and [MemoryPalaceSceneUiView.cs](../../Assets/Scripts/Runtime/MemoryPalaceSceneUiView.cs): how buttons invoke controller actions and state reaches the Canvas.
@@ -56,7 +55,7 @@ Search by method name; line numbers shift as this large controller changes.
 
 ## 4. Startup and the frame loop
 
-`MemoryPalaceBootstrap.Initialize()` runs after scene load. If a controller already exists, it returns. Otherwise it creates `MemoryPalaceExperiment`, marks that object `DontDestroyOnLoad`, and adds the controller. The persistence call applies to this fallback-created object.
+`SampleScene` starts the experiment through the `MemoryPalaceExperimentController` attached to its `MemoryPalaceExperiment` object.
 
 `MemoryPalaceExperimentController.Awake()` loads demo data, ensures the scene scaffold, reads environment/local configuration and saved preferences, initializes services and scene UI, and schedules local-package loading/remote fetching for an Android player. Inspector references and values from the saved scene also matter; changing a C# initializer alone may not change them.
 
