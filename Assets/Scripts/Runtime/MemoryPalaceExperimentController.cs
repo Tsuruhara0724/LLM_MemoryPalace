@@ -1002,12 +1002,6 @@ namespace MemPalaceLLM
                 return;
             }
 
-            if (IsDesktopStudyReadyVisible())
-            {
-                DrawDesktopStudyReady();
-                return;
-            }
-
             if (IsEditableSceneUiActive())
             {
                 return;
@@ -1900,7 +1894,7 @@ namespace MemPalaceLLM
                 {
                     key = "assignment_finish";
                     title = "Furniture mapping complete";
-                    body = "Choose Finish Assignment And Prepare Study.";
+                    body = "Choose Finish Assignment and Enter VR Study.";
                     return true;
                 }
 
@@ -7366,7 +7360,7 @@ namespace MemPalaceLLM
             GUI.enabled = canEnter && !isPreparingVoiceAudioBeforeStudy;
             var buttonLabel = isPreparingVoiceAudioBeforeStudy
                 ? "Preparing Voice Audio..."
-                : "Finish Assignment And Prepare Study";
+                : "Finish Assignment and Enter VR Study";
             if (GUILayout.Button(buttonLabel, buttonStyle))
             {
                 FinalizeSelfChoiceAndEnterStudy();
@@ -12474,7 +12468,7 @@ namespace MemPalaceLLM
             }
 
             BuildStudyRoom();
-            SetStudyNavigationMode(hasLoadedRemoteSessionPackage && Application.platform == RuntimePlatform.Android);
+            SetStudyNavigationMode(true);
             stage = ExperimentStage.Study;
             studyStartTime = 0f;
             studyDurationSeconds = 0f;
@@ -12484,8 +12478,6 @@ namespace MemPalaceLLM
             viewedWords.Clear();
             ResetCameraForStudy();
             SetupVrStudyRuntime();
-            if (!enableVrStudyMode)
-                statusMessage = $"{RoomSpecCatalog.RoomName} is ready. Choose where to start learning.";
         }
 
         private void BeginLearningAfterParticipantReady()
@@ -24421,7 +24413,6 @@ namespace MemPalaceLLM
                     "QuestProLeftController",
                     "<XRController>{LeftHand}/devicePosition",
                     "<XRController>{LeftHand}/deviceRotation",
-                    new Color(0.20f, 0.72f, 1f, 1f),
                     out vrLeftControllerPoseDriver,
                     out vrLeftControllerPositionAction,
                     out vrLeftControllerRotationAction);
@@ -24433,7 +24424,6 @@ namespace MemPalaceLLM
                     "QuestProRightController",
                     "<XRController>{RightHand}/devicePosition",
                     "<XRController>{RightHand}/deviceRotation",
-                    new Color(1f, 0.48f, 0.24f, 1f),
                     out vrRightControllerPoseDriver,
                     out vrRightControllerPositionAction,
                     out vrRightControllerRotationAction);
@@ -24446,7 +24436,6 @@ namespace MemPalaceLLM
             string objectName,
             string positionBinding,
             string rotationBinding,
-            Color color,
             out InputTrackedPoseDriver poseDriver,
             out InputAction positionAction,
             out InputAction rotationAction)
@@ -24454,21 +24443,6 @@ namespace MemPalaceLLM
             var anchorObject = new GameObject(objectName);
             var anchor = anchorObject.transform;
             anchor.SetParent(vrRigRoot, false);
-
-            CreateVrControllerVisualPart(
-                anchor,
-                "Grip",
-                PrimitiveType.Cube,
-                new Vector3(0f, -0.018f, 0.018f),
-                new Vector3(0.062f, 0.042f, 0.115f),
-                color);
-            CreateVrControllerVisualPart(
-                anchor,
-                "TrackingRing",
-                PrimitiveType.Sphere,
-                new Vector3(0f, 0.022f, 0.072f),
-                new Vector3(0.072f, 0.030f, 0.072f),
-                Color.Lerp(color, Color.white, 0.35f));
 
             poseDriver = anchorObject.AddComponent<InputTrackedPoseDriver>();
             poseDriver.enabled = false;
@@ -24489,28 +24463,6 @@ namespace MemPalaceLLM
             poseDriver.ignoreTrackingState = false;
             poseDriver.enabled = true;
             return anchor;
-        }
-
-        private void CreateVrControllerVisualPart(
-            Transform parent,
-            string partName,
-            PrimitiveType primitiveType,
-            Vector3 localPosition,
-            Vector3 localScale,
-            Color color)
-        {
-            var part = GameObject.CreatePrimitive(primitiveType);
-            part.name = partName;
-            part.transform.SetParent(parent, false);
-            part.transform.localPosition = localPosition;
-            part.transform.localRotation = Quaternion.identity;
-            part.transform.localScale = localScale;
-            SetObjectMaterial(part, color);
-            var collider = part.GetComponent<Collider>();
-            if (collider != null)
-            {
-                Destroy(collider);
-            }
         }
 
         private void UpdateVrControllerTrackingVisibility()
@@ -27102,46 +27054,6 @@ namespace MemPalaceLLM
             if (xrStudyCamera.TryGetComponent<AudioListener>(out var xrListener))
                 xrListener.enabled = useXr;
             runtimeCamera = useXr ? xrStudyCamera : desktopCamera;
-        }
-
-        private bool IsDesktopStudyReadyVisible()
-        {
-            return stage == ExperimentStage.Study && studyAwaitingParticipantStart && !enableVrStudyMode;
-        }
-
-        private void DrawDesktopStudyReady()
-        {
-            EnsureStyles();
-            var width = Mathf.Min(500f, Screen.width - 32f);
-            var panel = new Rect((Screen.width - width) * 0.5f, 72f, width, 245f);
-            GUILayout.BeginArea(panel, GUI.skin.box);
-            GUILayout.Label("Study is ready", titleStyle);
-            GUILayout.Label(statusMessage, labelStyle);
-            if (GUILayout.Button("Start in XR", buttonStyle))
-                StartStudyInXr();
-            if (GUILayout.Button("Start on PC", buttonStyle))
-                BeginLearningAfterParticipantReady();
-            if (GUILayout.Button("Back to setup", buttonStyle))
-                LeaveStudyToSetupFromSceneUi();
-            GUILayout.EndArea();
-        }
-
-        private void StartStudyInXr()
-        {
-            if (!IsDesktopStudyReadyVisible()) return;
-
-            if (IsXrDisplayRunning() && TryGetXrNodePose(XRNode.Head, out _, out _))
-            {
-                SetStudyNavigationMode(true);
-                ResetCameraForStudy();
-                SetupVrStudyRuntime();
-                if (vrWorldUiRoot != null) return;
-
-                ClearVrStudyRuntime();
-                SetStudyNavigationMode(false);
-            }
-
-            statusMessage = "XR tracking is unavailable. Connect Quest Link and try Start in XR again.";
         }
 
         private void MoveRuntimeCamera(Vector3 displacement)

@@ -194,7 +194,7 @@ namespace MemPalaceLLM
                 BindEditableSceneUiEvents();
             }
 
-            var hideDesktopInterface = IsVrParticipantViewActive() || IsDesktopStudyReadyVisible();
+            var hideDesktopInterface = IsVrParticipantViewActive();
             editableSceneUi.SetInterfaceVisible(!hideDesktopInterface);
             if (hideDesktopInterface)
             {
@@ -627,7 +627,7 @@ namespace MemPalaceLLM
             editableSceneUi.SetInteractable("Assignment_EnterStudy", canEnter && !isPreparingVoiceAudioBeforeStudy);
             editableSceneUi.SetText("Assignment_EnterLabel", isPreparingVoiceAudioBeforeStudy
                 ? "Preparing Voice Audio..."
-                : "Finish Assignment And Prepare Study");
+                : "Finish Assignment and Enter VR Study");
             editableSceneUi.SetText(
                 "Assignment_Status",
                 isPreparingVoiceAudioBeforeStudy ? preStudyVoiceStatus
