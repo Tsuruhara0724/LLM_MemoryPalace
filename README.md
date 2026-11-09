@@ -16,6 +16,7 @@ Desktop UI and Builder work can begin before online services are configured. A c
 
 | Document | Purpose |
 | --- | --- |
+| [Regression tests](Docs/REGRESSION_TESTS.md) | One-command checks against the original-source-code baseline and the manual Quest acceptance checklist. |
 | [To be implemented](Docs/TO_BE_IMPLEMENTED.md) | Planned physical walking, physical Builder bounds, world-anchored billboard panels, controller UI, and headset build/session handoff; these changes have not shipped. |
 | [Setup and study guide](Docs/Onboarding/README.md) | Consolidated onboarding, service startup, credentials, participant flow, PC/Quest transfer, tuning, testing, builds, and handoff. |
 | [Architecture walkthrough](Docs/Onboarding/ARCHITECTURE.md) | Current runtime flow, source navigation, services, data contracts, and Unity CLI. |

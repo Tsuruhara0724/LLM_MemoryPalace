@@ -53,7 +53,7 @@ Discover command names and parameters from the connected Editor. Prefer live com
 ## Validation
 
 - Documentation-only changes: check new links, referenced source symbols, and `git diff --check`; no gameplay test is required.
-- C# changes: wait for Unity compilation, inspect errors, and run relevant checks from **Tools > Memory Palace** outside Play Mode. **Run Project Checks** covers furniture fallback, story prompts, participant English, Builder deletion, VR click-to-learn, and general VR study UI. The comfort-vignette and editable-UI checks are separate.
+- C# changes: wait for Unity compilation, inspect errors, and run relevant checks from **Tools > Memory Palace** outside Play Mode. Use [the regression guide](Docs/REGRESSION_TESTS.md) for the complete runner, coverage, and manual Quest checklist. **Run Project Checks** includes the original-source regression baseline, existing interaction/UI checks, and comfort-vignette checks; editable-UI validation remains separate.
 - Never invoke `RunBatch` methods in the user's interactive Editor: they can call `EditorApplication.Exit`.
 - Delayed-test changes: `python -m unittest discover -s Tools/DelayedTestWeb/tests -p "test_*.py"` using a working Python installation.
 - Run focused manual checks for changed interactions. Offline checks do not establish Quest tracking, performance, comfort, online generation, or speech correctness. State what was actually verified.

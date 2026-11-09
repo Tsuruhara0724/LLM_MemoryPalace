@@ -279,9 +279,9 @@ Prompt edits require compatibility checks, preserved order/output contracts/budg
 
 After successful compilation, run relevant **Tools > Memory Palace** menus outside Play Mode:
 
-- **Run Project Checks**: aggregate furniture fallback, story prompt, participant English, Builder deletion, VR click-to-learn, and general VR study UI checks.
+- **Run Project Checks**: aggregate original-source regressions, furniture fallback, story prompt, participant English, Builder deletion, VR click-to-learn, general VR study UI, and comfort-vignette checks. See the [regression guide](../REGRESSION_TESTS.md) for the complete PowerShell runner and coverage.
 - Individual equivalents: **Check Furniture Prefab Fallback**, **Check Story Prompt Compatibility**, **Check Participant Story English**, **Check Builder Delete Shortcut**, **Check VR Click-to-Learn**.
-- Separate checks: **Check VR Comfort Vignette** and **Validate Editable Scene UI**.
+- **Check VR Comfort Vignette** can also run individually; **Validate Editable Scene UI** remains separate.
 
 Read Console results; invocation alone is not a pass. Never invoke `RunBatch` in the interactive Editor; it may exit Unity. Some rendering checks need a graphics device and cannot use `-nographics`. Some private members are accessed through reflection: lack of direct callers is not proof that a serialized/reflected/menu/Resources member can be removed. Preserve shared controller partial state and scene references when refactoring.
 

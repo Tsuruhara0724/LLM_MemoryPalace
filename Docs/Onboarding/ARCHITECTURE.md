@@ -203,7 +203,7 @@ The standalone web service defaults to port 8765. When also serving Quest sessio
 | Vignette/blur | `.VrComfort.cs`, blur component/renderer/shader | VR Comfort Vignette checks and rendering validation. |
 | Delayed testing | Python server and browser client | Python unit suite and a synthetic-session browser test. |
 
-Use **Tools > Memory Palace > Run Project Checks** outside Play Mode for the existing offline aggregate. It runs furniture, prompts, participant English, Builder deletion, click-to-learn, and general VR study UI checks. Comfort-vignette and editable-UI validation are separate. Some checks access private controller members through reflection, so a member rename can break them even when ordinary callers compile.
+Use **Tools > Memory Palace > Run Project Checks** outside Play Mode for the offline aggregate. It includes the original-source regression baseline, furniture, prompts, participant English, Builder deletion, click-to-learn, general VR study UI, and comfort-vignette checks. Editable-UI validation remains separate. See the [regression guide](../REGRESSION_TESTS.md) for the complete runner and coverage. Some checks access private controller members through reflection, so a member rename can break them even when ordinary callers compile.
 
 Do not call `RunBatch` check entry points inside a normal editing session; they can exit Unity. Offline checks do not verify external API credentials, Azure synthesis, Quest performance, or participant comfort.
 
