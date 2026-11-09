@@ -34475,7 +34475,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   vrStudyHudPrefab: {fileID: 726054361649726460, guid: 889f6b80cfb0a534d93d0a8f7e5e515b, type: 3}
   vrStudyStartGatePrefab: {fileID: 8141914881010316538, guid: 3d29ee617e3a7f64c9ff1f75706752c3, type: 3}
-  vrGeneralUiHandOffset: {x: 0, y: 0.18, z: 0.06}
+  vrGeneralUiHandOffset: {x: 0, y: 0.18, z: 0.16}
   metaComfortVignette: {fileID: 915720003}
   vrComfortVignetteMode: 1
   vrPeripheralClearRadius: 0.45

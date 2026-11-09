@@ -236,6 +236,10 @@ Select `EditableSceneUI` and use **Memory Palace Scene UI View > Stage Preview**
 
 HMD templates live under `EditableWorldSpaceUiTemplates`. The focused card is instantiated by `.VrStudyFocus.cs` from `Assets/Resources/UI/VrStudyPanel.prefab`, with content/button references owned by `VrStudyPanelView`. Edit that prefab or assign a view-prefab variant under the controller's **VR Furniture Learning Panel** heading; editing an older Study Panel template alone does not change it. **Bake Legacy UI Into SampleScene** replaces the entire `EditableSceneUI`, including manual edits; use only for intentional rebuilding after backup. See the [scene UI notes](../../Assets/Scenes/EditableSceneUI_README.md).
 
+The furniture panel maintains at least 0.25 m of horizontal clearance from the headset. It stays at its furniture anchor outside that clearance area and moves only enough to preserve the minimum when approached. Joystick navigation and configured walking gain remain available while it is open; narration and Next readiness rules still apply.
+
+General HandUI placement uses the controller's `vrGeneralUiHandOffset`: X is sideways, Y is upward, and Z is forward along head yaw. `SampleScene` uses `(0, 0.18, 0.16)` metres, moving the UI 10 cm forward from its previous position. Newly created controllers default to `(-0.02, 0.20, 0.30)` metres; scene overrides take precedence.
+
 ### Movement, view height, and vignette
 
 In `SampleScene`, select **TunnelingEffect** in the Hierarchy to edit the Meta XR vignette's field of view, feathering, and colors. The controller drives its alpha during joystick translation. The controller's opaque and blurred settings apply when its **Meta Comfort Vignette** reference is empty.

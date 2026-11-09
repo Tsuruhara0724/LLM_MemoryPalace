@@ -20,7 +20,7 @@ The existing **Self room / Example room × Self story / LLM story** design and e
 
 **Requirement:** participants navigate by physically walking around the room instead of using the joystick to translate through it, particularly during method-of-loci learning.
 
-Current implementation supports joystick translation in `HandleVrLocomotion()` and physical tracking with optional amplification in `ApplyVrPhysicalWalkingGain()`. The focused learning card currently blocks virtual locomotion and amplified walking, while retaining native head tracking. These paths need to be considered together.
+Current implementation supports joystick translation in `HandleVrLocomotion()` and physical tracking with optional amplification in `ApplyVrPhysicalWalkingGain()`. These remain available while a focused learning card is open, alongside native head tracking. Replacing joystick navigation with physical-only walking remains separate planned work.
 
 Implementation work:
 
@@ -41,7 +41,7 @@ Acceptance checks:
 
 **Requirement:** when the participant points at/selects furniture during method-of-loci learning, the panel containing the word and story appears at a stable location in the room associated with that furniture. Its position stays anchored as the participant moves their head or walks. The panel may rotate toward the participant like a billboard so it remains readable; it must not be parented to the face or pinned to screen coordinates. Here, billboard following means orientation following, not moving the panel along with the user's head.
 
-The focused learning card uses a world-space Canvas. It opens 0.5 m beyond the participant-facing edge of the furniture bounds at a fixed height of 1 m and rotates about the vertical axis toward the participant.
+The focused learning card uses a world-space Canvas. Its anchor is 0.5 m beyond the participant-facing edge of the furniture bounds at a fixed height of 1 m, and it rotates about the vertical axis toward the participant. A minimum-clearance adjustment keeps the panel plane at least 0.25 m horizontally from the headset when approached; stepping away restores its anchor position.
 
 Implementation work:
 
@@ -149,7 +149,7 @@ These are open design details, not decisions already made by the researcher:
 ## Implementation entry points and validation
 
 - [Controller](../Assets/Scripts/Runtime/MemoryPalaceExperimentController.cs): `HandleVrLocomotion`, `ApplyVrPhysicalWalkingGain`, `UpdateVrStudyPanelPose`, `vrLeftControllerAnchor`, and `vrRightControllerAnchor`.
-- [Study focus partial](../Assets/Scripts/Runtime/MemoryPalaceExperimentController.VrStudyFocus.cs): `TryEnterVrStudyFocus`, `ShouldBlockVrStudyNavigation`, `EnsureVrStudyFocusHud`, and `UpdateVrStudyFocusHud`.
+- [Study focus partial](../Assets/Scripts/Runtime/MemoryPalaceExperimentController.VrStudyFocus.cs): `TryEnterVrStudyFocus`, `EnsureVrStudyFocusHud`, and `UpdateVrStudyFocusHud`; [panel view](../Assets/Scripts/Runtime/VrStudyPanelView.cs): `PlaceAt` maintains headset clearance.
 - [Scene VR UI partial](../Assets/Scripts/Runtime/MemoryPalaceExperimentController.SceneVrUi.cs), [comfort partial](../Assets/Scripts/Runtime/MemoryPalaceExperimentController.VrComfort.cs), and [scene UI notes](../Assets/Scenes/EditableSceneUI_README.md).
 - [Package contracts](../Assets/Scripts/Data/ExperimentModels.cs): `VRSessionPackage`; controller export/load methods provide the existing transfer foundation.
 - [Entry scene](../Assets/Scenes/SampleScene.unity) and [room models](../Assets/Scripts/Data/RoomSpecModels.cs): saved Inspector tuning, templates, and room geometry.

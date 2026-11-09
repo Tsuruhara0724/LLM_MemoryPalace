@@ -9,7 +9,7 @@ namespace MemPalaceLLM
         [Header("VR General Study UI")]
         [SerializeField] private VrStudyHudView vrStudyHudPrefab;
         [SerializeField] private VrStudyStartGateView vrStudyStartGatePrefab;
-        [SerializeField] private Vector3 vrGeneralUiHandOffset = new Vector3(-0.02f, 0.20f, 0.20f);
+        [SerializeField] private Vector3 vrGeneralUiHandOffset = new Vector3(-0.02f, 0.20f, 0.30f);
         private VrStudyHudView vrStudyHud;
         private VrStudyStartGateView vrStudyStartGate;
         private FaceCamera vrStudyHudFacing;

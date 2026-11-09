@@ -23424,9 +23424,7 @@ namespace MemPalaceLLM
                 return;
             }
 
-            // During learning retain native 1:1 head tracking, without amplified walking.
-            // Previous tracking samples were already updated above, so unlocking cannot accumulate a jump.
-            if (IsVrStudyFocusActive() || physicalDelta.sqrMagnitude < 0.0000001f)
+            if (physicalDelta.sqrMagnitude < 0.0000001f)
             {
                 return;
             }
@@ -23480,14 +23478,6 @@ namespace MemPalaceLLM
             if (!hasTurnAxis && rightHand.isValid)
             {
                 hasTurnAxis = rightHand.TryGetFeatureValue(XRCommonUsages.primary2DAxis, out turnAxis);
-            }
-
-            if (ShouldBlockVrStudyNavigation(axis, turnAxis))
-            {
-                vrControllerMoveInputActive = false;
-                vrMovementActiveThisFrame = false;
-                UpdateVrComfortVignette(false);
-                return;
             }
 
             var hasTranslationInput = hasMoveAxis && axis.sqrMagnitude >= 0.04f;

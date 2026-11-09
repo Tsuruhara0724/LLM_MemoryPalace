@@ -3,6 +3,8 @@ using System.Collections.Generic;
 using System.Reflection;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.InputSystem.XR;
 using UnityEngine.UI;
 
@@ -101,7 +103,8 @@ namespace MemPalaceLLM.Editor
                 Call(controller, "SelectStudyItem", first, "Offline click check");
                 Expect(Bool(controller, "IsVrStudyFocusItem", first) && ReferenceEquals(Get(controller, "selectedStudyItem"), first), "Explicit selection pins the clicked target.");
                 Expect(camera.transform.position == originalPosition && camera.transform.rotation == originalRotation && poseDriver.enabled, "Entering learning does not move/rotate the camera or disable native pose tracking.");
-                Expect(Bool(controller, "ShouldBlockVrStudyNavigation", Vector2.up, Vector2.right), "Both translation and artificial turning are blocked in learning.");
+                CheckJoystickNavigation(controller);
+                rig.transform.position = Vector3.zero;
                 Call(controller, "SelectStudyItem", second, "Must be ignored");
                 camera.transform.rotation = Quaternion.Euler(0f, 135f, 0f);
                 Call(controller, "UpdateStudyItemMarkerVisibility");
@@ -114,8 +117,9 @@ namespace MemPalaceLLM.Editor
                 Set(controller, "vrPhysicalWalkingFrame", -1);
                 var rigPosition = rig.transform.position;
                 Call(controller, "ApplyVrPhysicalWalkingGain", camera.transform.localPosition + new Vector3(0.1f, 0f, 0.1f), Quaternion.Euler(0f, 10f, 0f));
-                Expect(rig.transform.position == rigPosition && poseDriver.enabled, "Learning suppresses amplified walking without freezing natural head motion.");
-                Expect((Vector3)Get(controller, "vrPreviousPhysicalHeadLocalPosition") == camera.transform.localPosition + new Vector3(0.1f, 0f, 0.1f), "Physical samples keep updating to prevent a displacement jump after release.");
+                Expect(Vector3.Distance(rig.transform.position, rigPosition) > 0.01f && poseDriver.enabled, "Configured walking gain remains active during furniture learning without disabling native tracking.");
+                Expect((Vector3)Get(controller, "vrPreviousPhysicalHeadLocalPosition") == camera.transform.localPosition + new Vector3(0.1f, 0f, 0.1f), "Walking continues updating its physical tracking samples.");
+                rig.transform.position = rigPosition;
 
                 Phase(controller, "PlayingStorySegment");
                 Expect(!Bool(controller, "CanLeaveVrStudyFocus"), "Next remains disabled during narration.");
@@ -136,7 +140,19 @@ namespace MemPalaceLLM.Editor
                 Call(controller, "UpdateVrStudyFocusHud");
                 Expect(rect.position == cardPosition && Quaternion.Angle(cardRotation, rect.rotation) > 1f,
                     "The card turns toward the viewer's new position without moving.");
+                foreach (var approach in new[] { Vector3.back * 0.1f, Vector3.right * 0.1f, Vector3.forward * 0.05f, Vector3.zero })
+                {
+                    camera.transform.position = cardPosition + approach;
+                    Call(controller, "UpdateVrStudyFocusHud");
+                    var planeDistance = Mathf.Abs(Vector3.Dot(camera.transform.position - rect.position, rect.forward));
+                    Expect(planeDistance >= 0.2499f && Mathf.Approximately(rect.position.y, cardPosition.y),
+                        "The panel plane stays at least 0.25 m from the headset, including overlap and crossing its anchor.");
+                    Expect((Vector3)Get(controller, "vrFocusedStudyPanelPosition") == cardPosition,
+                        "Clearance adjustments do not overwrite the furniture anchor.");
+                }
                 camera.transform.SetPositionAndRotation(originalPosition, originalRotation);
+                Call(controller, "UpdateVrStudyFocusHud");
+                Expect(rect.position == cardPosition, "Stepping away restores the original furniture-anchored position.");
                 var view = (VrStudyPanelView)Get(controller, "vrStudyPanel");
                 Expect(view != null && view.WordText.text == first.word && view.StoryText.text.Contains("estrella"), "Prefab view displays the clicked word and story.");
                 Expect(Resources.Load<VrStudyPanelView>("UI/VrStudyPanel") != null, "The bundled prefab supports scenes without a custom Inspector override.");
@@ -178,9 +194,8 @@ namespace MemPalaceLLM.Editor
 
                 next.GetComponent<Button>().onClick.Invoke();
                 Expect(!Bool(controller, "IsVrStudyFocusActive") && !hud.activeSelf && (int)Get(controller, "voiceRouteIndex") == 1, "Next releases the card and advances to the next furniture.");
-                Expect(Bool(controller, "ShouldBlockVrStudyNavigation", Vector2.up, Vector2.right), "A stick held through card closing cannot cause an immediate movement burst.");
-                Expect(!Bool(controller, "ShouldBlockVrStudyNavigation", Vector2.zero, Vector2.zero) &&
-                       !Bool(controller, "ShouldBlockVrStudyNavigation", Vector2.up, Vector2.zero), "Recentering restores normal room navigation.");
+                CheckJoystickNavigation(controller);
+                rig.transform.position = rigPosition;
                 Set(controller, "enableVoiceGuidance", false);
                 Phase(controller, "Disabled");
                 Call(controller, "SelectStudyItem", second, "No-voice check");
@@ -215,6 +230,39 @@ namespace MemPalaceLLM.Editor
                 UnityEngine.Object.DestroyImmediate(rig);
                 UnityEngine.Object.DestroyImmediate(image);
                 RoomSpecCatalog.SetCurrentRoom(originalRoom);
+            }
+        }
+
+        private static void CheckJoystickNavigation(MemoryPalaceExperimentController controller)
+        {
+            var originalGamepad = Gamepad.current;
+            var originalAction = Get(controller, "vrMoveAction");
+            var inputManager = typeof(InputSystem).GetField("s_Manager", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+            var editModeUpdates = inputManager.GetType().GetProperty("runPlayerUpdatesInEditMode");
+            var originalEditModeUpdates = (bool)editModeUpdates.GetValue(inputManager);
+            var gamepad = InputSystem.AddDevice<Gamepad>();
+            using var moveAction = new InputAction("Regression movement", InputActionType.Value, gamepad.leftStick.path, expectedControlType: "Vector2");
+            try
+            {
+                editModeUpdates.SetValue(inputManager, true);
+                moveAction.Enable();
+                Set(controller, "vrMoveAction", moveAction);
+                InputSystem.QueueStateEvent(gamepad, new GamepadState { leftStick = Vector2.up });
+                InputSystem.Update();
+                Expect(moveAction.ReadValue<Vector2>().y > 0.9f, "The simulated joystick supplies forward movement.");
+                Call(controller, "HandleVrLocomotion");
+                Expect((bool)Get(controller, "vrControllerMoveInputActive"),
+                    "Joystick navigation remains available during furniture focus and after closing it.");
+            }
+            finally
+            {
+                Set(controller, "vrMoveAction", originalAction);
+                moveAction.Disable();
+                InputSystem.RemoveDevice(gamepad);
+                originalGamepad?.MakeCurrent();
+                editModeUpdates.SetValue(inputManager, originalEditModeUpdates);
+                typeof(InputSystem).GetMethod("Update", BindingFlags.Static | BindingFlags.NonPublic,
+                    null, new[] { typeof(InputUpdateType) }, null).Invoke(null, new object[] { InputUpdateType.Editor });
             }
         }
 

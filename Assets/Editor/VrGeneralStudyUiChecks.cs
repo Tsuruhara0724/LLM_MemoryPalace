@@ -67,6 +67,7 @@ namespace MemPalaceLLM.Editor
                 hand.rotation = Quaternion.Euler(40f, 65f, 30f);
                 floatNearHand.UpdatePosition();
                 var handOffset = (Vector3)Get(controller, "vrGeneralUiHandOffset");
+                Expect(Mathf.Approximately(handOffset.z, 0.30f), "New controller instances place HandUI 10 cm farther forward.");
                 var expectedPosition = hand.position + Vector3.back * handOffset.x +
                     Vector3.up * handOffset.y + Vector3.right * handOffset.z;
                 Expect(Vector3.Distance(gate.transform.position, expectedPosition) < 0.0001f,

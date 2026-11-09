@@ -8,6 +8,7 @@ namespace MemPalaceLLM
     [DisallowMultipleComponent, RequireComponent(typeof(Canvas))]
     public sealed class VrStudyPanelView : MonoBehaviour
     {
+        private const float MinimumViewerClearanceMeters = 0.25f;
         [SerializeField] private Text wordText;
         [SerializeField] private Text meaningText;
         [SerializeField] private Text storyText;
@@ -44,11 +45,22 @@ namespace MemPalaceLLM
 
         public void PlaceAt(Vector3 position, Vector3 viewerPosition)
         {
-            transform.position = position;
             // UGUI's visible side is local -Z. Turn only around the room's vertical axis.
             var awayFromViewer = Vector3.ProjectOnPlane(position - viewerPosition, Vector3.up);
-            if (awayFromViewer.sqrMagnitude > 0.0001f)
-                transform.rotation = Quaternion.LookRotation(awayFromViewer, Vector3.up);
+            if (awayFromViewer.sqrMagnitude < MinimumViewerClearanceMeters * MinimumViewerClearanceMeters)
+            {
+                // Keep the vertical panel plane clear of the headset, including when the
+                // participant walks into or through its anchor. Re-evaluate from the original
+                // furniture anchor each frame so the panel returns when they step away.
+                if (awayFromViewer.sqrMagnitude < 0.000001f)
+                    awayFromViewer = Vector3.ProjectOnPlane(transform.forward, Vector3.up);
+                if (awayFromViewer.sqrMagnitude < 0.000001f) awayFromViewer = Vector3.forward;
+                awayFromViewer.Normalize();
+                position.x = viewerPosition.x + awayFromViewer.x * MinimumViewerClearanceMeters;
+                position.z = viewerPosition.z + awayFromViewer.z * MinimumViewerClearanceMeters;
+            }
+            transform.position = position;
+            transform.rotation = Quaternion.LookRotation(awayFromViewer, Vector3.up);
         }
 
         private VrPanelButtonInteractable Bind(Button button, VrPanelButtonAction action)

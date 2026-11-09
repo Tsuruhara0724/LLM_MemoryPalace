@@ -7,7 +7,6 @@ namespace MemPalaceLLM
     {
         private MnemonicItemData vrFocusedStudyItem;
         private Vector3 vrFocusedStudyPanelPosition;
-        private bool vrStudyNavigationNeedsNeutral;
         private bool vrStudyTriggerWasHeld;
         private bool vrStudyPrimaryWasHeld;
         private bool vrStudyGripWasHeld;
@@ -63,13 +62,8 @@ namespace MemPalaceLLM
 
             vrFocusedStudyItem = item;
             vrFocusedStudyPanelPosition = GetVrStudyPanelPosition(item);
-            vrStudyNavigationNeedsNeutral = true;
-            vrSnapTurnReady = false;
-            vrControllerMoveInputActive = false;
-            vrMovementActiveThisFrame = false;
-            UpdateVrComfortVignette(false);
             LogInteraction("vr_study_focus_enter", item.word, item.anchorId,
-                "Participant clicked furniture; virtual locomotion paused, native head tracking retained. " + details);
+                "Participant clicked furniture; movement and native head tracking remain available. " + details);
             return true;
         }
 
@@ -114,28 +108,12 @@ namespace MemPalaceLLM
             if (vrFocusedStudyHud != null) vrFocusedStudyHud.SetActive(false);
             if (item == null) return;
 
-            // Do not let a held stick cause a movement/turn jump when the learning card closes.
-            vrStudyNavigationNeedsNeutral = true;
-            vrSnapTurnReady = false;
             selectedStudyItem = null;
             vrFurnitureImageFocusVisible = false;
             vrFurnitureFocusModeActive = false;
             ResetStableStudyWordImageFocus();
             UpdateVrStudyWordImageHud(null, false);
             LogInteraction("vr_study_focus_exit", item.word, item.anchorId, reason);
-        }
-
-        private bool ShouldBlockVrStudyNavigation(Vector2 moveAxis, Vector2 turnAxis)
-        {
-            if (IsVrStudyFocusActive())
-            {
-                vrStudyNavigationNeedsNeutral = true;
-                return true;
-            }
-            if (!vrStudyNavigationNeedsNeutral) return false;
-            if (moveAxis.sqrMagnitude >= 0.04f || Mathf.Abs(turnAxis.x) > 0.25f) return true;
-            vrStudyNavigationNeedsNeutral = false;
-            return false;
         }
 
         private void ReadVrStudyClickEdges(ref bool trigger, ref bool primary, ref bool grip)
@@ -284,7 +262,6 @@ namespace MemPalaceLLM
         private void ClearVrStudyFocusRuntime()
         {
             EndVrStudyFocus("VR study runtime cleared.");
-            vrStudyNavigationNeedsNeutral = false;
             vrStudyTriggerWasHeld = vrStudyPrimaryWasHeld = vrStudyGripWasHeld = false;
             if (vrFocusedStudyHud != null) Destroy(vrFocusedStudyHud);
             vrFocusedStudyHud = null;
