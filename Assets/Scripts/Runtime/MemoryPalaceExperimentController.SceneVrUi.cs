@@ -1,10 +1,64 @@
 using UnityEngine;
 using UnityEngine.UI;
+using Utility;
 
 namespace MemPalaceLLM
 {
     public sealed partial class MemoryPalaceExperimentController
     {
+        [Header("VR General Study UI")]
+        [SerializeField] private VrStudyHudView vrStudyHudPrefab;
+        [SerializeField] private VrStudyStartGateView vrStudyStartGatePrefab;
+        [SerializeField] private Vector3 vrGeneralUiHandOffset = new Vector3(-0.02f, 0.20f, 0.30f);
+        private VrStudyHudView vrStudyHud;
+        private VrStudyStartGateView vrStudyStartGate;
+        private FaceCamera vrStudyHudFacing;
+        private FaceCamera vrStudyStartGateFacing;
+        private FaceCamera vrRecallPanelFacing;
+        private FaceCamera vrWordImageFacing;
+
+        private FaceCamera MountVrGeneralPanel(RectTransform panel, float widthMeters, float extraHeight = 0f)
+        {
+            var canvas = panel.GetComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            canvas.worldCamera = runtimeCamera;
+            var anchor = panel.gameObject.AddComponent<FloatNearHand>();
+            anchor.Attach(vrLeftControllerAnchor, runtimeCamera, vrGeneralUiHandOffset + Vector3.up * extraHeight);
+            panel.localScale = Vector3.one * (widthMeters / panel.rect.width);
+            var facing = panel.gameObject.AddComponent<FaceCamera>();
+            facing.SetCamera(runtimeCamera);
+            return facing;
+        }
+
+        private void UpdateVrGeneralPanelRayTargets()
+        {
+            var facing = stage == ExperimentStage.Recall || stage == ExperimentStage.Result
+                ? vrRecallPanelFacing
+                : studyAwaitingParticipantStart ? vrStudyStartGateFacing : vrStudyHudFacing;
+            var generalPanelMoved = UpdateVrHandPanelPose(facing);
+            var wordImageMoved = UpdateVrHandPanelPose(vrWordImageFacing);
+            if (generalPanelMoved || wordImageMoved)
+                Physics.SyncTransforms();
+        }
+
+        private static bool UpdateVrHandPanelPose(FaceCamera facing)
+        {
+            if (facing == null || !facing.isActiveAndEnabled) return false;
+            facing.GetComponent<FloatNearHand>().UpdatePosition();
+            facing.UpdateFacing();
+            return true;
+        }
+
+        private void MountVrWordImageHud(GameObject root)
+        {
+            if (vrStudyWordImagePanel == null) return;
+            var rect = (RectTransform)root.transform;
+            root.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
+            rect.sizeDelta = vrStudyWordImagePanel.rect.size;
+            vrStudyWordImagePanel.anchoredPosition = Vector2.zero;
+            vrWordImageFacing = MountVrGeneralPanel(rect, 0.22f, 0.19f);
+        }
+
         private bool TryBuildVrStudyPanelFromSceneTemplate()
         {
             var template = editableSceneUi != null ? editableSceneUi.VrStudyPanelTemplate : null;
@@ -50,76 +104,64 @@ namespace MemPalaceLLM
             return true;
         }
 
-        private bool TryBuildVrStudyStartGateFromSceneTemplate()
+        private bool TryBuildVrStudyStartGateFromPrefab()
         {
-            var template = editableSceneUi != null ? editableSceneUi.VrStudyStartGateTemplate : null;
-            if (template == null || vrWorldUiRoot == null || runtimeCamera == null)
+            var prefab = vrStudyStartGatePrefab != null ? vrStudyStartGatePrefab
+                : Resources.Load<VrStudyStartGateView>("UI/VrStudyStartGate");
+            if (prefab == null)
             {
+                Debug.LogError("Missing study Ready prefab: Resources/UI/VrStudyStartGate.");
                 return false;
             }
-
-            var gate = Instantiate(template, vrWorldUiRoot, false);
-            gate.name = "VRStudyStartGate";
-            vrStudyStartPanelRoot = gate.transform;
-            SetTemplateCanvasCamera(gate, runtimeCamera);
-            vrStartLearningButton = FindTemplateComponent<VrPanelButtonInteractable>(gate, "StartLearningButton");
-            var instruction = FindTemplateComponent<Text>(gate, "ReadyInstruction");
-            if (instruction != null)
-            {
-                instruction.text =
-                    $"Press trigger, grip, A/X, or aim at Start for one second.\n" +
-                    $"Physical walking is {vrPhysicalWalkingGain:F2}x; comfort vignette is enabled.";
-            }
-            var revision = FindTemplateComponent<Text>(gate, "RuntimeRevision");
-            if (revision != null)
-            {
-                revision.text = VrRuntimeRevision;
-            }
-
-            gate.SetActive(studyAwaitingParticipantStart);
+            vrStudyStartGate = Instantiate(prefab, vrWorldUiRoot, false);
+            vrStudyStartGate.name = "VRStudyStartGate";
+            vrStudyStartPanelRoot = vrStudyStartGate.transform;
+            vrStudyStartGateFacing = MountVrGeneralPanel((RectTransform)vrStudyStartPanelRoot, 0.42f);
+            vrStudyStartGate.Initialize(runtimeCamera,
+                "Point at Start and press A, or aim at Start for one second.\n" + VrStudyMovementInstructions,
+                VrRuntimeRevision, HandleVrPanelButtonPress);
+            vrStartLearningButton = vrStudyStartGate.StartButton;
+            vrStudyStartGate.gameObject.SetActive(studyAwaitingParticipantStart);
             if (studyAwaitingParticipantStart && vrStudyPanelRoot != null)
-            {
                 vrStudyPanelRoot.gameObject.SetActive(false);
-            }
             return true;
         }
 
-        private bool TryBuildVrPersistentHudFromSceneTemplate()
+        private bool TryBuildVrPersistentHudFromPrefab()
         {
-            var template = editableSceneUi != null ? editableSceneUi.VrStudyHudTemplate : null;
-            if (template == null || runtimeCamera == null || stage != ExperimentStage.Study)
+            var prefab = vrStudyHudPrefab != null ? vrStudyHudPrefab
+                : Resources.Load<VrStudyHudView>("UI/VrStudyHud");
+            if (prefab == null)
             {
+                Debug.LogError("Missing persistent study HUD prefab: Resources/UI/VrStudyHud.");
                 return false;
             }
-
-            var hud = Instantiate(template, runtimeCamera.transform, false);
-            hud.name = "VRStudyPersistentHUD";
-            vrStudyHudRoot = hud;
-            SetTemplateCanvasCamera(hud, runtimeCamera);
-            vrStudyHudTimerText = FindTemplateComponent<Text>(hud, "StudyTimer");
-            vrStudyHudLearningControlsRoot = FindTemplateObject(hud, "LearningControlsGroup");
-            vrStudyHudLearningPhaseText = FindTemplateComponent<Text>(hud, "LearningPhaseLabel");
-            vrStudyHudReplayButton = FindTemplateComponent<VrPanelButtonInteractable>(hud, "HudReplayVoiceButton");
-            vrStudyHudRestartButton = FindTemplateComponent<VrPanelButtonInteractable>(hud, "HudRestartRouteButton");
-            vrStudyHudCaptureButton = FindTemplateComponent<VrPanelButtonInteractable>(hud, "HudCaptureButton");
-            vrStudyHudProgressRoot = FindTemplateObject(hud, "ReviewProgressGroup");
-            vrStudyHudProgressText = FindTemplateComponent<Text>(hud, "ReviewProgressLabel");
-            vrStudyHudProgressFill = FindTemplateComponent<Image>(hud, "ReviewProgressFill");
-            vrStudyHudProgressInteractable = FindTemplateComponent<VrAudioProgressInteractable>(hud, "ReviewProgressTrack");
-            vrStudyHudFinishButton = FindTemplateComponent<VrPanelButtonInteractable>(hud, "FinishLearningButton");
-            vrStudyHudSubtitleRoot = FindTemplateObject(hud, "SubtitleGroup");
-            vrStudyHudSubtitleText = FindTemplateComponent<Text>(hud, "Subtitle");
-            vrStudyHudAdvanceButton = FindTemplateComponent<VrPanelButtonInteractable>(hud, "SubtitleAdvanceButton");
-            vrContextInstructionRoot = FindTemplateObject(hud, "ContextInstructionGroup");
-            vrContextInstructionGroup = FindTemplateComponent<CanvasGroup>(hud, "ContextInstructionGroup");
-            vrContextInstructionIcon = FindTemplateComponent<Text>(hud, "ContextInstructionIcon");
-            vrContextInstructionTitle = FindTemplateComponent<Text>(hud, "ContextInstructionTitle");
-            vrContextInstructionBody = FindTemplateComponent<Text>(hud, "ContextInstructionBody");
-
-            hud.SetActive(true);
+            vrStudyHud = Instantiate(prefab, vrWorldUiRoot, false);
+            vrStudyHud.name = "VRStudyPersistentHUD";
+            vrStudyHudRoot = vrStudyHud.gameObject;
+            vrStudyHudFacing = MountVrGeneralPanel((RectTransform)vrStudyHud.transform, 0.52f);
+            vrStudyHud.Initialize(runtimeCamera, currentItems?.Count ?? 0, HandleVrPanelButtonPress);
+            vrStudyHudTimerText = vrStudyHud.TimerText;
+            vrStudyHudLearningControlsRoot = vrStudyHud.LearningControls;
+            vrStudyHudLearningPhaseText = vrStudyHud.LearningPhaseText;
+            vrStudyHudReplayButton = vrStudyHud.Replay;
+            vrStudyHudRestartButton = vrStudyHud.Restart;
+            vrStudyHudCaptureButton = vrStudyHud.Capture;
+            vrStudyHudProgressRoot = vrStudyHud.ReviewProgress;
+            vrStudyHudProgressText = vrStudyHud.ProgressText;
+            vrStudyHudProgressFill = vrStudyHud.ProgressFill;
+            vrStudyHudProgressInteractable = vrStudyHud.Progress;
+            vrStudyHudFinishButton = vrStudyHud.Finish;
+            vrStudyHudSubtitleRoot = vrStudyHud.SubtitleGroup;
+            vrStudyHudSubtitleText = vrStudyHud.SubtitleText;
+            vrStudyHudAdvanceButton = vrStudyHud.Advance;
+            vrContextInstructionRoot = vrStudyHud.InstructionGroup.gameObject;
+            vrContextInstructionGroup = vrStudyHud.InstructionGroup;
+            vrContextInstructionIcon = vrStudyHud.InstructionIcon;
+            vrContextInstructionTitle = vrStudyHud.InstructionTitle;
+            vrContextInstructionBody = vrStudyHud.InstructionBody;
             BuildVrStudyWordImageHud();
             UpdateVrPersistentStudyHud();
-            Debug.Log("Memory Palace VR: using the Scene-authored persistent HUD template.");
             return true;
         }
 
@@ -134,19 +176,12 @@ namespace MemPalaceLLM
             var root = Instantiate(template);
             root.name = "VRStudyWordImageHUD";
             vrStudyWordImageHudRoot = root;
-            var canvas = root.GetComponent<Canvas>();
-            if (canvas != null)
-            {
-                canvas.worldCamera = runtimeCamera;
-                canvas.targetDisplay = runtimeCamera.targetDisplay;
-                canvas.planeDistance = Mathf.Max(1.80f, runtimeCamera.nearClipPlane + 0.20f);
-            }
-
             vrStudyWordImagePanel = FindTemplateComponent<RectTransform>(root, "StableWordImagePanel");
             vrStudyWordImage = FindTemplateComponent<RawImage>(root, "WordImage");
             vrStudyWordImageLabel = FindTemplateComponent<Text>(root, "WordAndMeaning");
             vrStudyWordPronunciationButton = FindTemplateComponent<VrPanelButtonInteractable>(root, "PronounceWordButton");
             vrStudyWordImageAspect = FindTemplateComponent<AspectRatioFitter>(root, "WordImage");
+            MountVrWordImageHud(root);
             root.SetActive(false);
             Debug.Log("Memory Palace VR: using the Scene-authored word-image HUD template.");
             return true;
@@ -165,6 +200,7 @@ namespace MemPalaceLLM
             panel.name = "VRImmediatePostTestPanel";
             vrStudyPanelRoot = panel.transform;
             SetTemplateCanvasCamera(panel, runtimeCamera);
+            vrRecallPanelFacing = MountVrGeneralPanel((RectTransform)panel.transform, 0.55f);
             vrProgressText = FindTemplateComponent<Text>(panel, "RecallProgress");
             vrTitleText = FindTemplateComponent<Text>(panel, "RecallTarget");
             vrMeaningText = FindTemplateComponent<Text>(panel, "RecallInstruction");
@@ -198,7 +234,6 @@ namespace MemPalaceLLM
             vrReplayVoiceButton = null;
             vrRestartVoiceButton = null;
             panel.SetActive(true);
-            UpdateVrStudyPanelPose();
             Debug.Log("Memory Palace VR: using the Scene-authored recall panel template.");
             return true;
         }

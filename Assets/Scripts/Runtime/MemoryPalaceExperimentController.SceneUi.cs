@@ -12,6 +12,8 @@ namespace MemPalaceLLM
     {
         private readonly List<MemoryPalaceSentenceAssignmentRow> sceneUiSentenceRows = new();
         private bool sceneUiEventsBound;
+        private Button sceneUiStudyMovementButton;
+        private Text sceneUiStudyMovementLabel;
 
         private bool IsEditableSceneUiActive()
         {
@@ -106,6 +108,7 @@ namespace MemPalaceLLM
             BindButton("Story_Back", ReturnToSetupFromSceneUi);
 
             BindButton("Assignment_Clear", ClearSelectedFurnitureAssignment);
+            AddSceneUiStudyMovementChoice();
             BindButton("Assignment_EnterStudy", () => FinalizeSelfChoiceAndEnterStudy());
             BindButton("Assignment_Leave", LeaveFurnitureAssignmentFromSceneUi);
             for (var i = 0; i < RandomAdvancedWordCount; i++)
@@ -159,6 +162,44 @@ namespace MemPalaceLLM
             }
         }
 
+        private void AddSceneUiStudyMovementChoice()
+        {
+            var entry = editableSceneUi.Get<Button>("Assignment_EnterStudy");
+            if (entry == null)
+            {
+                return;
+            }
+
+            // Reuse the existing operator UI's sizing and style without rebaking the scene.
+            sceneUiStudyMovementButton = Instantiate(entry, entry.transform.parent);
+            sceneUiStudyMovementButton.name = "Assignment_StudyMovement";
+            sceneUiStudyMovementButton.transform.SetSiblingIndex(entry.transform.GetSiblingIndex());
+            sceneUiStudyMovementLabel = sceneUiStudyMovementButton.GetComponentInChildren<Text>(true);
+            if (sceneUiStudyMovementLabel != null)
+            {
+                sceneUiStudyMovementLabel.name = "Assignment_StudyMovementLabel";
+            }
+            sceneUiStudyMovementButton.onClick = new Button.ButtonClickedEvent();
+            sceneUiStudyMovementButton.onClick.AddListener(() =>
+            {
+                vrStudyMovement = UsesStandingVrStudy ? VrStudyMovement.ControllerSeated : VrStudyMovement.PhysicalStanding;
+                RefreshSceneUiStudyMovementChoice();
+            });
+            RefreshSceneUiStudyMovementChoice();
+        }
+
+        private void RefreshSceneUiStudyMovementChoice()
+        {
+            if (sceneUiStudyMovementButton != null)
+            {
+                sceneUiStudyMovementButton.interactable = !isPreparingVoiceAudioBeforeStudy;
+            }
+            if (sceneUiStudyMovementLabel != null)
+            {
+                sceneUiStudyMovementLabel.text = VrStudyMovementLabel + "\n(Click to change)";
+            }
+        }
+
         private void BindInput(string objectName, Action<string> callback)
         {
             var input = editableSceneUi.Get<InputField>(objectName);
@@ -194,15 +235,14 @@ namespace MemPalaceLLM
                 BindEditableSceneUiEvents();
             }
 
-            HandleSceneUiKeyboardShortcuts();
-
-            var hideForHeadset = IsVrParticipantViewActive();
-            editableSceneUi.SetInterfaceVisible(!hideForHeadset);
-            if (hideForHeadset)
+            var hideDesktopInterface = IsVrParticipantViewActive();
+            editableSceneUi.SetInterfaceVisible(!hideDesktopInterface);
+            if (hideDesktopInterface)
             {
                 return;
             }
 
+            HandleSceneUiKeyboardShortcuts();
             editableSceneUi.ShowOnlyStage("Stage_" + stage);
             editableSceneUi.ApplyLegacyStageTheme(stage);
             editableSceneUi.SetText("Common_Title", GetSceneUiHeaderTitle());
@@ -625,10 +665,11 @@ namespace MemPalaceLLM
                 "Assignment_Image",
                 assigned != null && mnemonicImageCues.TryGetValue(assigned.word, out var texture) ? texture : null);
             var canEnter = CanEnterStudyAfterAssignment();
+            RefreshSceneUiStudyMovementChoice();
             editableSceneUi.SetInteractable("Assignment_EnterStudy", canEnter && !isPreparingVoiceAudioBeforeStudy);
             editableSceneUi.SetText("Assignment_EnterLabel", isPreparingVoiceAudioBeforeStudy
                 ? "Preparing Voice Audio..."
-                : "Finish Assignment And Enter VR Study");
+                : "Finish Assignment and Enter VR Study");
             editableSceneUi.SetText(
                 "Assignment_Status",
                 isPreparingVoiceAudioBeforeStudy ? preStudyVoiceStatus

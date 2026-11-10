@@ -32,6 +32,10 @@ Thumbs.db
 ExperimentExports/
 GeneratedRooms/
 
+# Locally prepared word pronunciation assets
+Assets/Resources/WordAudio/
+Assets/Resources/WordAudio.meta
+
 # Local build/debug artifacts
 .*_tmp/
 .utmp/

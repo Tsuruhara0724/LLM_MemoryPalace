@@ -13,8 +13,11 @@ namespace MemPalaceLLM.Editor
             FurniturePrefabAvailabilityChecks.Run();
             MnemonicStoryPromptChecks.Run();
             ParticipantStoryEnglishChecks.Run();
+            ExperimentRegressionChecks.Run();
             BuilderDeleteShortcutChecks.Run();
             VrStudyFocusChecks.Run();
+            VrGeneralStudyUiChecks.Run();
+            VrComfortVignetteChecks.Run();
             Debug.Log("PROJECT CHECKS PASSED: offline compatibility and interaction checks only.");
         }
 
