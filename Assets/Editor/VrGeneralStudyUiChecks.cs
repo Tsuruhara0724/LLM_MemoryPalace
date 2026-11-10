@@ -94,7 +94,8 @@ namespace MemPalaceLLM.Editor
                     "Learning shows route controls and hides review controls.");
                 Expect(hud.TimerText.text.Contains("Unlearned 2") && hud.TimerText.text.Contains("Snapshots 0"),
                     "Timer and counts reflect the current session.");
-                Expect(!hud.Replay.Enabled && !hud.Capture.Enabled, "No-voice/no-selection state disables unavailable actions.");
+                Expect(!hud.Replay.Enabled && !hud.Capture.Enabled && !hud.Capture.GetComponent<Button>().interactable,
+                    "No-voice/no-selection state disables unavailable actions, including both paths to the Grip hint.");
 
                 Set(controller, "enableVoiceGuidance", true);
                 Set(controller, "currentVoiceSubtitle", "Walk to the next furniture.");
@@ -127,6 +128,11 @@ namespace MemPalaceLLM.Editor
                 Expect(ReferenceEquals(Call(controller, "FindVrAudioProgress", ray, 8f, Vector3.zero), hud.Progress), "Controller ray can select the prefab progress track.");
 
                 var item = ((List<MnemonicItemData>)Get(controller, "currentItems"))[0];
+                Set(controller, "selectedStudyItem", item);
+                Call(controller, "UpdateVrPersistentStudyHud");
+                Expect(!hud.Finish.Enabled && !hud.Finish.GetComponent<Button>().interactable && hud.Finish.Label.text.Contains("Grip"),
+                    "Even with a selected item, the missing-snapshot review prompt is Grip-only.");
+                Set(controller, "selectedStudyItem", null);
                 Set(controller, "vrFocusedStudyItem", item);
                 Call(controller, "UpdateVrPersistentStudyHud");
                 Expect(!hud.gameObject.activeSelf && !hud.Progress.Enabled, "Furniture focus hides general UI and disables its progress interaction.");
@@ -138,10 +144,11 @@ namespace MemPalaceLLM.Editor
                 var lastAction = VrPanelButtonAction.StartLearning;
                 hud.Initialize(camera, 2, button => { actions++; lastAction = button.Action; });
                 hud.Initialize(camera, 2, button => { actions++; lastAction = button.Action; });
+                hud.Finish.Action = VrPanelButtonAction.FinishLearning;
                 hud.Finish.Enabled = true;
                 hud.Finish.GetComponent<Button>().onClick.Invoke();
-                Expect(actions == 1 && lastAction == VrPanelButtonAction.CaptureSnapshot,
-                    "Rebinding does not duplicate listeners and uses the current Finish/Capture action.");
+                Expect(actions == 1 && lastAction == VrPanelButtonAction.FinishLearning,
+                    "Rebinding does not duplicate listeners and uses the current Finish action.");
                 hud.Finish.Enabled = false;
                 hud.Finish.GetComponent<Button>().onClick.Invoke();
                 Expect(actions == 1, "Disabled UI action does not dispatch.");

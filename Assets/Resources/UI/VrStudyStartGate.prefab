@@ -300,7 +300,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: Press trigger, grip, A/X, or aim at Start for one second.
+  m_Text: Point at Start and press A, or aim at Start for one second.
 --- !u!1 &7081129764664200108
 GameObject:
   m_ObjectHideFlags: 0

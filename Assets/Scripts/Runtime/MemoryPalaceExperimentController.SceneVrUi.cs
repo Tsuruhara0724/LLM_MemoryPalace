@@ -118,8 +118,7 @@ namespace MemPalaceLLM
             vrStudyStartPanelRoot = vrStudyStartGate.transform;
             vrStudyStartGateFacing = MountVrGeneralPanel((RectTransform)vrStudyStartPanelRoot, 0.42f);
             vrStudyStartGate.Initialize(runtimeCamera,
-                $"Press trigger, grip, A/X, or aim at Start for one second.\n" +
-                $"Physical walking is {vrPhysicalWalkingGain:F2}x; comfort vignette is enabled.",
+                "Point at Start and press A, or aim at Start for one second.\n" + VrStudyMovementInstructions,
                 VrRuntimeRevision, HandleVrPanelButtonPress);
             vrStartLearningButton = vrStudyStartGate.StartButton;
             vrStudyStartGate.gameObject.SetActive(studyAwaitingParticipantStart);

@@ -328,6 +328,7 @@ namespace MemPalaceLLM
         public string participantId;
         public string sourcePcHost;
         public int condition;
+        public int vrStudyMovement;
         public string wordSetId;
         public string wordSetName;
         public float roomPhaseDurationSeconds;

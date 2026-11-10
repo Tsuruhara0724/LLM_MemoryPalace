@@ -2179,7 +2179,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: Look at furniture to capture
+  m_Text: Select furniture with A
 --- !u!1 &8662730494605745319
 GameObject:
   m_ObjectHideFlags: 0

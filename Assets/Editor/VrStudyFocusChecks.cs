@@ -4,6 +4,7 @@ using System.Reflection;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.Controls;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.InputSystem.XR;
 using UnityEngine.UI;
@@ -52,7 +53,8 @@ namespace MemPalaceLLM.Editor
                     anchors = new List<AnchorDefinition>
                     {
                         new AnchorDefinition { id = first.anchorId, label = "Desk", position = new Vector3(0f, 0f, 1.5f), scale = Vector3.one },
-                        new AnchorDefinition { id = second.anchorId, label = "Chair", position = new Vector3(1.5f, 0f, 1.5f), scale = Vector3.one }
+                        new AnchorDefinition { id = second.anchorId, label = "Chair", position = new Vector3(1.5f, 0f, 1.5f), scale = Vector3.one },
+                        new AnchorDefinition { id = "focus_wall_unit", label = "Cooling unit", modelKey = "air_conditioner", position = new Vector3(0f, 2.25f, 1.5f), scale = Vector3.one }
                     }
                 });
                 var points = (Dictionary<string, Vector3>)Get(controller, "studyItemRevealPoints");
@@ -100,7 +102,7 @@ namespace MemPalaceLLM.Editor
 
                 var originalPosition = camera.transform.position;
                 var originalRotation = camera.transform.rotation;
-                Call(controller, "SelectStudyItem", first, "Offline click check");
+                CheckVirtualControllerRouting(controller, false);
                 Expect(Bool(controller, "IsVrStudyFocusItem", first) && ReferenceEquals(Get(controller, "selectedStudyItem"), first), "Explicit selection pins the clicked target.");
                 Expect(camera.transform.position == originalPosition && camera.transform.rotation == originalRotation && poseDriver.enabled, "Entering learning does not move/rotate the camera or disable native pose tracking.");
                 CheckJoystickNavigation(controller);
@@ -135,6 +137,14 @@ namespace MemPalaceLLM.Editor
                        Mathf.Approximately(cardPosition.z, bounds.min.z - 0.5f) &&
                        Mathf.Approximately(cardPosition.y, 1f),
                     "The card sits 0.5 m in front of the furniture at a fixed height of 1 m.");
+                var airConditionerItem = new MnemonicItemData { word = "burbuja", anchorId = "focus_wall_unit" };
+                points[airConditionerItem.word] = points[first.word];
+                furnitureRoots[airConditionerItem.anchorId] = furniture.transform;
+                var airConditionerCardPosition = (Vector3)Call(controller, "GetVrStudyPanelPosition", airConditionerItem);
+                Expect(Vector3.Distance(airConditionerCardPosition, cardPosition + Vector3.up * 0.20f) < 0.0001f,
+                    "Only the air conditioner card is lifted by 0.20 m, without moving its horizontal position.");
+                furnitureRoots.Remove(airConditionerItem.anchorId);
+                points.Remove(airConditionerItem.word);
                 var cardRotation = rect.rotation;
                 camera.transform.SetPositionAndRotation(originalPosition + Vector3.right, Quaternion.Euler(0f, 135f, 0f));
                 Call(controller, "UpdateVrStudyFocusHud");
@@ -156,6 +166,12 @@ namespace MemPalaceLLM.Editor
                 var view = (VrStudyPanelView)Get(controller, "vrStudyPanel");
                 Expect(view != null && view.WordText.text == first.word && view.StoryText.text.Contains("estrella"), "Prefab view displays the clicked word and story.");
                 Expect(Resources.Load<VrStudyPanelView>("UI/VrStudyPanel") != null, "The bundled prefab supports scenes without a custom Inspector override.");
+                var capture = view.Capture.GetComponent<Button>();
+                Expect(!view.Capture.Enabled && !capture.interactable && view.Capture.Label.text.Contains("Grip"),
+                    "The world-anchored capture slot is an inert Grip hint for both ray and Unity UI input.");
+                capture.onClick.Invoke();
+                Call(controller, "HandleVrPanelButtonPress", view.Capture);
+                Expect(!(bool)Get(controller, "isCapturingSnapshot"), "The capture hint cannot start a snapshot.");
                 var next = view.Next;
                 Expect(!next.Enabled && !next.GetComponent<Button>().interactable, "Both ray and UI Next buttons follow narration readiness.");
                 next.GetComponent<Button>().onClick.Invoke();
@@ -190,9 +206,13 @@ namespace MemPalaceLLM.Editor
                 Call(controller, "ReadVrStudyClickEdges", new object[] { false, false, false });
                 clicks = new object[] { true, true, true };
                 Call(controller, "ReadVrStudyClickEdges", clicks);
-                Expect((bool)clicks[0] && (bool)clicks[1] && (bool)clicks[2], "Released trigger/A-X/grip can be pressed again.");
+                Expect((bool)clicks[0] && (bool)clicks[1] && (bool)clicks[2], "Released trigger/A/grip can be pressed again.");
+                clicks = new object[] { true, true, true };
+                Call(controller, "ReadVrStudyClickEdges", clicks);
+                Expect(!(bool)clicks[0] && !(bool)clicks[1] && !(bool)clicks[2], "No held controller input repeats.");
+                CheckPointerPressMapping();
 
-                next.GetComponent<Button>().onClick.Invoke();
+                CheckVirtualControllerRouting(controller, true);
                 Expect(!Bool(controller, "IsVrStudyFocusActive") && !hud.activeSelf && (int)Get(controller, "voiceRouteIndex") == 1, "Next releases the card and advances to the next furniture.");
                 CheckJoystickNavigation(controller);
                 rig.transform.position = rigPosition;
@@ -230,6 +250,108 @@ namespace MemPalaceLLM.Editor
                 UnityEngine.Object.DestroyImmediate(rig);
                 UnityEngine.Object.DestroyImmediate(image);
                 RoomSpecCatalog.SetCurrentRoom(originalRoom);
+            }
+        }
+
+        private static void CheckPointerPressMapping()
+        {
+            var method = typeof(MemoryPalaceExperimentController).GetMethod("ResolveVrPointerPress", Private | BindingFlags.Static);
+            for (var mask = 0; mask < 16; mask++)
+            {
+                var trigger = (mask & 1) != 0;
+                var primary = (mask & 2) != 0;
+                var grip = (mask & 4) != 0;
+                var editorSelect = (mask & 8) != 0;
+                var expected = grip ? "Capture" : trigger ? "Next" : primary || editorSelect ? "Select" : "None";
+                Expect(method.Invoke(null, new object[] { trigger, primary, grip, editorSelect }).ToString() == expected,
+                    "Selection, capture and Next stay exclusive for press combination " + mask);
+            }
+        }
+
+        private static void CheckVirtualControllerRouting(MemoryPalaceExperimentController controller, bool checkNext)
+        {
+            var inputManager = typeof(InputSystem).GetField("s_Manager", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
+            var editModeUpdates = inputManager.GetType().GetProperty("runPlayerUpdatesInEditMode");
+            var previousUpdates = (bool)editModeUpdates.GetValue(inputManager);
+            var right = InputSystem.AddDevice("OculusTouchController");
+            var left = InputSystem.AddDevice("OculusTouchController");
+            try
+            {
+                editModeUpdates.SetValue(inputManager, true);
+                InputSystem.SetDeviceUsage(right, UnityEngine.InputSystem.CommonUsages.RightHand);
+                InputSystem.SetDeviceUsage(left, UnityEngine.InputSystem.CommonUsages.LeftHand);
+                var read = typeof(MemoryPalaceExperimentController).GetMethod("ReadInputSystemQuestButtons", Private | BindingFlags.Static);
+                void Button(UnityEngine.InputSystem.InputDevice device, string control, float value)
+                {
+                    using (StateEvent.From(device, out var inputEvent))
+                    {
+                        device.GetChildControl<AxisControl>(control).WriteValueIntoEvent(value, inputEvent);
+                        InputSystem.QueueEvent(inputEvent);
+                    }
+                    InputSystem.Update();
+                }
+                void CheckButtons(bool trigger, bool primary, bool grip, string message)
+                {
+                    var values = new object[] { false, false, false };
+                    read.Invoke(null, values);
+                    Expect((bool)values[0] == trigger && (bool)values[1] == primary && (bool)values[2] == grip, message);
+                }
+                void Handle() => Call(controller, "HandleVrPointer");
+                Call(controller, "ReadVrStudyClickEdges", new object[] { false, false, false });
+                Set(controller, "nextVrActionTime", 0f);
+                if (checkNext)
+                {
+                    Call(controller, "UpdateVrFurnitureFocusMode");
+                    Phase(controller, "PlayingStorySegment");
+                    Button(right, "trigger", 1f);
+                    Handle();
+                    Expect((int)Get(controller, "voiceRouteIndex") == 0, "The main trigger cannot interrupt narration.");
+                    Phase(controller, "WaitingForStoryAdvance");
+                    Handle();
+                    Expect((int)Get(controller, "voiceRouteIndex") == 0, "A held trigger cannot auto-advance when narration ends.");
+                    Button(right, "trigger", 0f);
+                    Handle();
+                    Button(left, "trigger", 1f);
+                    Handle();
+                    return;
+                }
+
+                Button(left, "primaryButton", 1f);
+                CheckButtons(false, false, false, "Left X does not select or capture.");
+                Handle();
+                Expect(!Bool(controller, "IsVrStudyFocusActive"), "X cannot open nearby furniture.");
+                Button(left, "primaryButton", 0f);
+                Handle();
+                foreach (var device in new[] { left, right })
+                {
+                    Button(device, "trigger", 1f);
+                    CheckButtons(true, false, false, "Either trigger supplies only Next.");
+                    Handle();
+                    Expect(!Bool(controller, "IsVrStudyFocusActive"), "Trigger cannot select furniture while searching.");
+                    Button(device, "trigger", 0f);
+                    Handle();
+                    Button(device, "grip", 1f);
+                    CheckButtons(false, false, true, "Either Grip supplies only capture.");
+                    Handle();
+                    Expect(!Bool(controller, "IsVrStudyFocusActive") && !(bool)Get(controller, "isCapturingSnapshot"),
+                        "Grip without a selected word does not select or capture.");
+                    Button(device, "grip", 0f);
+                    Handle();
+                }
+                Button(right, "primaryButton", 1f);
+                CheckButtons(false, true, false, "Right A supplies only selection.");
+                Handle();
+                Expect(Bool(controller, "IsVrStudyFocusActive") && !(bool)Get(controller, "isCapturingSnapshot"),
+                    "A opens nearby furniture via the actual pointer handler without capturing.");
+            }
+            finally
+            {
+                InputSystem.RemoveDevice(right);
+                InputSystem.RemoveDevice(left);
+                editModeUpdates.SetValue(inputManager, previousUpdates);
+                typeof(InputSystem).GetMethod("Update", BindingFlags.Static | BindingFlags.NonPublic,
+                    null, new[] { typeof(InputUpdateType) }, null).Invoke(null, new object[] { InputUpdateType.Editor });
+                Call(controller, "ReadVrStudyClickEdges", new object[] { false, false, false });
             }
         }
 

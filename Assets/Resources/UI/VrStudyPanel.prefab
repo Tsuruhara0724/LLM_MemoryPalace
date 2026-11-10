@@ -1059,7 +1059,7 @@ MonoBehaviour:
     m_HorizontalOverflow: 0
     m_VerticalOverflow: 0
     m_LineSpacing: 1
-  m_Text: Capture view
+  m_Text: 'Grip: capture view'
 --- !u!1 &8229511978762066222
 GameObject:
   m_ObjectHideFlags: 0

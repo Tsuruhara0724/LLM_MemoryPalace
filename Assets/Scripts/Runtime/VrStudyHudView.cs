@@ -57,6 +57,8 @@ namespace MemPalaceLLM
             Replay = VrStudyUiBindings.Bind(replayButton, VrPanelButtonAction.ReplayVoice, Dispatch);
             Restart = VrStudyUiBindings.Bind(restartButton, VrPanelButtonAction.RestartVoiceRoute, Dispatch);
             Capture = VrStudyUiBindings.Bind(captureButton, VrPanelButtonAction.CaptureSnapshot, Dispatch);
+            Capture.Enabled = false;
+            captureButton.interactable = false;
             Finish = VrStudyUiBindings.Bind(finishButton, VrPanelButtonAction.FinishLearning, Dispatch);
             Advance = VrStudyUiBindings.Bind(advanceButton, VrPanelButtonAction.AdvanceVoiceRoute, Dispatch);
             Progress = progressTrack.gameObject.AddComponent<VrAudioProgressInteractable>();

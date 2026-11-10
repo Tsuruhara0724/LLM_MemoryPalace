@@ -39,6 +39,7 @@ namespace MemPalaceLLM
             Replay = Bind(replayButton, VrPanelButtonAction.ReplayVoice);
             Pronounce = Bind(pronounceButton, VrPanelButtonAction.PronounceWord);
             Capture = Bind(captureButton, VrPanelButtonAction.CaptureSnapshot);
+            SetButton(captureButton, Capture, false, "Grip: capture view");
             Next = Bind(nextButton, VrPanelButtonAction.AdvanceVoiceRoute);
             initialized = true;
         }
@@ -90,12 +91,13 @@ namespace MemPalaceLLM
                 wordImage.GetComponent<AspectRatioFitter>().aspectRatio = (float)texture.width / Mathf.Max(1, texture.height);
         }
 
-        public void SetControls(bool canReplay, bool canPronounce, bool canCapture, bool canLeave,
+        public void SetControls(bool canReplay, bool canPronounce, bool isCapturing, bool canLeave,
             bool hasSnapshot, bool advanceRoute)
         {
             SetButton(replayButton, Replay, canReplay, "Replay voice");
             SetButton(pronounceButton, Pronounce, canPronounce, "Play word");
-            SetButton(captureButton, Capture, canCapture, hasSnapshot ? "Replace view" : "Capture view");
+            SetButton(captureButton, Capture, false, isCapturing ? "Saving view..."
+                : hasSnapshot ? "Grip: replace view" : "Grip: capture view");
             SetButton(nextButton, Next, canLeave, advanceRoute ? "Next furniture" : "Back to room");
         }
 

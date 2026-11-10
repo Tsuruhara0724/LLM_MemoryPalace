@@ -57,6 +57,11 @@ namespace MemPalaceLLM
         private const float VrMinimumEyeHeight = 0.90f;
         private const float VrMaximumEyeHeight = 1.65f;
 
+        // Zero is reserved for packages written before movement selection was supported.
+        private enum VrStudyMovement { ControllerSeated = 1, PhysicalStanding = 2 }
+        private static readonly string[] VrStudyMovementLabels =
+            { "Controller Movement (Seated)", "Physical Walking (Standing)" };
+
         private const float VrStartButtonDwellSeconds = 0.85f;
         private const float VrStartButtonHoverGraceSeconds = 0.20f;
         private const float VrSnapshotPreviewHoldSeconds = 1.5f;
@@ -123,7 +128,7 @@ namespace MemPalaceLLM
         private bool showSelfRoomBuildAreaBoundary = true;
 
         [Header("VR Physical Walking")]
-        [Tooltip("Horizontal virtual displacement produced by one meter of real tracked walking. This is independent of the yellow construction boundary.")]
+        [Tooltip("Horizontal tracked walking gain. Physical Walking (Standing) always uses 1x. Independent of the yellow construction boundary.")]
         [SerializeField, Range(1.0f, 12.0f)]
         private float vrPhysicalWalkingGain = 1.0f;
 
@@ -132,11 +137,26 @@ namespace MemPalaceLLM
         [SerializeField, Range(0.1f, 5.0f)]
         private float vrJoystickMoveSpeed = 1.0f;
 
-        [Header("VR View Height (Temporary Tuning)")]
+        [Header("VR View Height")]
+        [Tooltip("Starting eye height above the virtual floor in meters, shared by seated and standing VR study modes.")]
+        [InspectorName("VR Study Entry Eye Height (m)")]
+        [SerializeField, Range(0.9f, 2.0f)]
+        private float vrStudyEntryEyeHeight = 1.60f;
+
         [Tooltip("Temporary tuning control, in meters. Negative lowers the view; positive raises it. Applies on VR entry and live in Play Mode by shifting the entire tracking rig, preserving head/controller tracking. Stop Play and save the Scene to retain the chosen value.")]
         [InspectorName("VR View Height Offset (m)")]
         [SerializeField, Range(-1.0f, 1.0f)]
-        private float vrViewHeightOffset = -0.35f;
+        private float vrViewHeightOffset;
+        private VrStudyMovement vrStudyMovement = VrStudyMovement.ControllerSeated;
+        private Vector3 vrStudyEntryPosition;
+
+        private bool UsesStandingVrStudy => vrStudyMovement == VrStudyMovement.PhysicalStanding;
+        private float ActiveVrPhysicalWalkingGain =>
+            stage == ExperimentStage.Study && UsesStandingVrStudy ? 1f : vrPhysicalWalkingGain;
+        private string VrStudyMovementLabel => VrStudyMovementLabels[UsesStandingVrStudy ? 1 : 0];
+        private string VrStudyMovementInstructions => UsesStandingVrStudy
+            ? "Walk and turn physically (1:1)."
+            : "Stay seated. Use the left stick to move and the right stick to turn.";
 
         [Header("Editable Scene UI")]
         [Tooltip("Use the UGUI hierarchy stored in the Scene. Disable this to restore the legacy code-drawn operator UI immediately.")]
@@ -315,7 +335,6 @@ namespace MemPalaceLLM
         private InputAction vrRightTriggerAction;
         private InputAction vrLeftTriggerValueAction;
         private InputAction vrRightTriggerValueAction;
-        private InputAction vrLeftPrimaryAction;
         private InputAction vrRightPrimaryAction;
         private InputAction vrRightPointerPositionAction;
         private InputAction vrRightPointerRotationAction;
@@ -970,6 +989,7 @@ namespace MemPalaceLLM
 
         private void OnDestroy()
         {
+            ClearVrStudyTrackingCalibration();
             ClearVrStudyFocusRuntime();
             if (metaComfortVignette != null) UpdateMetaComfortVignette(false);
             ReleaseVrPeripheralBlur();
@@ -1957,7 +1977,7 @@ namespace MemPalaceLLM
                         key = "study_find_" + routeKeySuffix;
                         title = "Find " + routeItem.anchorLabel;
                         body = UsesVrClickToStudy()
-                            ? "Approach the highlighted furniture, point at it and press the trigger to learn."
+                            ? "Approach the highlighted furniture, point at it and press A to learn."
                             : "Bring the furniture into the centre of view and hold your gaze steady.";
                         return true;
                     case VoiceRoutePhase.PlayingStorySegment:
@@ -1966,13 +1986,13 @@ namespace MemPalaceLLM
                         key = "study_listen_" + routeKeySuffix;
                         title = "Word image ready";
                         body = UsesVrClickToStudy()
-                            ? "Movement is paused. Listen to the word and story; A/X saves this furniture view."
+                            ? "Listen to the word and story. Press Grip to save this furniture view."
                             : "Keep the furniture and fixed word image in view while listening.";
                         return true;
                     case VoiceRoutePhase.WaitingForStoryAdvance:
                         key = "study_continue_" + routeKeySuffix;
                         title = "Continue";
-                        body = "Press either trigger, or the arrow beside the subtitle, for the next memory.";
+                        body = "Press either trigger for Next, or point at the Next button and press A.";
                         return true;
                 }
             }
@@ -2908,6 +2928,7 @@ namespace MemPalaceLLM
             GUILayout.Label("Remote HMD Session", smallTitleStyle);
             GUILayout.Label("PC writes a session package for Quest. Quest first checks its local app files, then can pull the latest package over Wi-Fi if you enter a URL.", mutedStyle);
             GUILayout.Label("ADB path: write the package here, then run Tools/Push-VRSessionPackageToQuest.cmd before launching the Quest app.", mutedStyle);
+            DrawVrStudyMovementChoice();
             GUI.enabled = CanBuildVRSessionPackage(out _);
             if (GUILayout.Button("Write Quest Session Package", buttonStyle))
             {
@@ -7356,6 +7377,7 @@ namespace MemPalaceLLM
 
         private void DrawStudyEntryButton()
         {
+            DrawVrStudyMovementChoice();
             var canEnter = CanEnterStudyAfterAssignment();
             GUI.enabled = canEnter && !isPreparingVoiceAudioBeforeStudy;
             var buttonLabel = isPreparingVoiceAudioBeforeStudy
@@ -7379,6 +7401,16 @@ namespace MemPalaceLLM
             {
                 GUILayout.Label(preStudyVoiceStatus, mutedStyle);
             }
+        }
+
+        private void DrawVrStudyMovementChoice()
+        {
+            GUILayout.Label("VR movement", mutedStyle);
+            var previousEnabled = GUI.enabled;
+            GUI.enabled = previousEnabled && !isPreparingVoiceAudioBeforeStudy && !isFetchingRemoteSessionPackage;
+            var selected = GUILayout.Toolbar(UsesStandingVrStudy ? 1 : 0, VrStudyMovementLabels);
+            vrStudyMovement = selected == 1 ? VrStudyMovement.PhysicalStanding : VrStudyMovement.ControllerSeated;
+            GUI.enabled = previousEnabled;
         }
 
         private void DrawFurnitureAssignmentView()
@@ -7879,6 +7911,7 @@ namespace MemPalaceLLM
                 participantId = string.IsNullOrWhiteSpace(participantId) ? "P001" : participantId.Trim(),
                 sourcePcHost = packageHost,
                 condition = (int)condition,
+                vrStudyMovement = (int)vrStudyMovement,
                 wordSetId = activeWordSet?.setId ?? string.Empty,
                 wordSetName = activeWordSet?.displayName ?? string.Empty,
                 roomPhaseDurationSeconds = roomPhaseDurationSeconds,
@@ -8646,6 +8679,11 @@ namespace MemPalaceLLM
 
         private void ApplyRuntimeSettingsFromPackage(VRSessionPackage package)
         {
+            if (package?.vrStudyMovement == (int)VrStudyMovement.ControllerSeated ||
+                package?.vrStudyMovement == (int)VrStudyMovement.PhysicalStanding)
+            {
+                vrStudyMovement = (VrStudyMovement)package.vrStudyMovement;
+            }
             if (package == null || !package.hasRuntimeSettings)
             {
                 return;
@@ -18747,6 +18785,7 @@ namespace MemPalaceLLM
 
         private void ClearVrStudyRuntime()
         {
+            ClearVrStudyTrackingCalibration();
             ClearVrStudyFocusRuntime();
             DismissVrSnapshotPreviewImmediately();
             DismissVrSnapshotFlashImmediately();
@@ -23175,6 +23214,7 @@ namespace MemPalaceLLM
             if (!IsVrParticipantViewActive() || !IsXrDisplayRunning())
             {
                 vrTrackingOriginLogged = false;
+                vrStudyEntryStableSince = -1f;
                 return;
             }
 
@@ -23233,9 +23273,10 @@ namespace MemPalaceLLM
                 return;
             }
 
+            HideVrStudyUntilCalibrated();
             if (!TryActivateVrRuntimeForCurrentStage())
             {
-                statusMessage = "Waiting for the XR headset. You may enter Meta Quest Link now; VR will attach automatically.";
+                statusMessage = "Waiting for stable headset tracking. Put on the headset in the selected posture; VR will attach automatically.";
                 nextVrInitializationAttemptTime = Time.unscaledTime + VrInitializationRetrySeconds;
                 return;
             }
@@ -23269,7 +23310,7 @@ namespace MemPalaceLLM
 
             if (vrWorldUiRoot == null)
             {
-                if (Time.unscaledTime < nextVrInitializationAttemptTime)
+                if (vrRigRoot == null && Time.unscaledTime < nextVrInitializationAttemptTime)
                 {
                     return;
                 }
@@ -23277,7 +23318,9 @@ namespace MemPalaceLLM
                 nextVrInitializationAttemptTime = Time.unscaledTime + VrInitializationRetrySeconds;
                 if (!TryActivateVrRuntimeForCurrentStage())
                 {
-                    statusMessage = "No XR tracking yet. Connect Quest Link before entering Play; if Link was started late, stop and restart Play once.";
+                    statusMessage = stage == ExperimentStage.Study
+                        ? "Waiting for stable headset tracking. Put on the headset in the selected posture."
+                        : "Waiting for XR tracking. Check the headset connection.";
                     return;
                 }
             }
@@ -23364,6 +23407,8 @@ namespace MemPalaceLLM
                     runtimeCamera.transform.localPosition = headLocalPosition;
                     runtimeCamera.transform.localRotation = headLocalRotation;
                 }
+                if (stage == ExperimentStage.Study && metaCameraRig == null)
+                    BeforeVrStudyRender();
                 ApplyVrPhysicalWalkingGain(headLocalPosition, headLocalRotation);
                 vrHeadTrackingActive = true;
                 UpdateVrControllerTrackingVisibility();
@@ -23446,10 +23491,9 @@ namespace MemPalaceLLM
             }
 
             // The OpenXR pose already contributes 1x movement. Add only the remaining
-            // horizontal displacement required by the configured walking gain, while vertical
-            // head motion and all head rotation remain native 1:1 tracking.
+            // horizontal displacement. Height changes and rotation always remain native.
             var extraWorldDelta = vrRigRoot.TransformVector(physicalDelta) *
-                                  (vrPhysicalWalkingGain - 1f);
+                                  (ActiveVrPhysicalWalkingGain - 1f);
             extraWorldDelta.y = 0f;
             var currentWorldHead = vrRigRoot.TransformPoint(headLocalPosition);
             var targetWorldHead = ResolveVrHeadMovement(currentWorldHead, currentWorldHead + extraWorldDelta);
@@ -23458,7 +23502,8 @@ namespace MemPalaceLLM
 
         private void HandleVrLocomotion()
         {
-            if (vrRigRoot == null || runtimeCamera == null)
+            if (vrRigRoot == null || runtimeCamera == null ||
+                (stage == ExperimentStage.Study && UsesStandingVrStudy))
             {
                 UpdateVrComfortVignette(false);
                 return;
@@ -23707,13 +23752,15 @@ namespace MemPalaceLLM
             if (stage == ExperimentStage.Recall || stage == ExperimentStage.Result)
             {
                 UpdateVrRecallPanelText();
-                statusMessage = "VR immediate post-test ready. Point at an image and press either trigger.";
+                statusMessage = "VR immediate post-test ready. Point at an image and press A.";
             }
             else
             {
                 UpdateVrStudyPanelText();
-                statusMessage = stage == ExperimentStage.Study && studyAwaitingParticipantStart
-                    ? $"VR room ready. Press either trigger/A/X, or aim at Start for one second. Physical walking is {vrPhysicalWalkingGain:F2}x."
+                statusMessage = stage == ExperimentStage.Study
+                    ? (studyAwaitingParticipantStart
+                        ? $"VR room ready. {VrStudyMovementLabel}. Point at Start and press A, or aim at Start for one second."
+                        : VrStudyMovementInstructions)
                     : $"VR ready. Physical walking is {vrPhysicalWalkingGain:F2}x; left stick translates in all directions; stop moving before using right-stick snap turns.";
             }
 
@@ -23727,7 +23774,7 @@ namespace MemPalaceLLM
                 return;
             }
 
-            var ray = BuildVrPointerRay(out var hasControllerRay);
+            var ray = BuildVrPointerRay(out _);
             var itemHitPoint = ray.origin + ray.direction * VrPointerDistance;
             StudyInteractable pointedInteractable = null;
             MnemonicItemData pointedFurniture = null;
@@ -23775,9 +23822,7 @@ namespace MemPalaceLLM
                 directTriggerPressed;
             var primaryPressed =
                 GetXrButton(rightHand, XRCommonUsages.primaryButton) ||
-                GetXrButton(leftHand, XRCommonUsages.primaryButton) ||
                 (vrRightPrimaryAction != null && vrRightPrimaryAction.IsPressed()) ||
-                (vrLeftPrimaryAction != null && vrLeftPrimaryAction.IsPressed()) ||
                 directPrimaryPressed;
             var gripPressed =
                 GetXrButton(rightHand, XRCommonUsages.gripButton) ||
@@ -23785,14 +23830,13 @@ namespace MemPalaceLLM
                 GetXrButton(leftHand, XRCommonUsages.gripButton) ||
                 GetXrAxisPressed(leftHand, XRCommonUsages.grip) ||
                 directGripPressed;
-            if (UsesVrClickToStudy())
-                ReadVrStudyClickEdges(ref triggerPressed, ref primaryPressed, ref gripPressed);
+            ReadVrStudyClickEdges(ref triggerPressed, ref primaryPressed, ref gripPressed);
             var editorMousePressed = Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
             var editorKeyPressed = Keyboard.current != null &&
                                    (Keyboard.current.enterKey.wasPressedThisFrame ||
                                     Keyboard.current.spaceKey.wasPressedThisFrame);
-            var selectPressed = triggerPressed || primaryPressed || gripPressed || editorMousePressed || editorKeyPressed;
-            var capturePressed = primaryPressed || gripPressed;
+            var press = ResolveVrPointerPress(triggerPressed, primaryPressed, gripPressed,
+                editorMousePressed || editorKeyPressed);
 
             if (stage == ExperimentStage.Study && studyAwaitingParticipantStart)
             {
@@ -23823,32 +23867,46 @@ namespace MemPalaceLLM
                     return;
                 }
 
-                if (!selectPressed)
+                if (press != VrPointerPress.Select || !pointingAtStart)
                 {
                     return;
                 }
 
-                // The ready gate is intentionally global. Trigger, grip, A/X, mouse, or
-                // keyboard all start immediately, even if Quest registered the controller
-                // after this panel was created. Gaze dwell remains a no-button fallback.
                 BeginLearningAfterParticipantReady();
                 nextVrActionTime = Time.unscaledTime + VrActionCooldownSeconds;
                 return;
             }
 
-            // A/X or grip is a dedicated snapshot shortcut once a learning card is open,
-            // even if the pointer happens to be over a different screen button.
-            if (IsVrStudyFocusActive() && capturePressed)
+            if (Time.unscaledTime < nextVrActionTime) return;
+
+            // Grip never clicks the current target. It uses the existing clean capture
+            // and hand-mounted feedback for the focused (or otherwise selected) word.
+            if (press == VrPointerPress.Capture)
             {
-                if (!isCapturingSnapshot && Time.unscaledTime >= nextVrActionTime)
+                var captureItem = IsVrStudyFocusActive() ? vrFocusedStudyItem : selectedStudyItem;
+                if (stage == ExperimentStage.Study && captureItem != null && !isCapturingSnapshot)
                 {
-                    StartCoroutine(CaptureMemorySnapshotRoutine(vrFocusedStudyItem));
+                    StartCoroutine(CaptureMemorySnapshotRoutine(captureItem));
                     nextVrActionTime = Time.unscaledTime + VrActionCooldownSeconds;
                 }
                 return;
             }
 
-            if (selectPressed && progressHasPriority && pointedProgress != null && Time.unscaledTime >= nextVrActionTime)
+            // The trigger is a narration-gated Next shortcut, never a ray selection.
+            if (press == VrPointerPress.Next)
+            {
+                if (vrFurnitureFocusModeActive && voiceRoutePhase == VoiceRoutePhase.WaitingForStoryAdvance && !isCapturingSnapshot)
+                {
+                    if (UsesVrClickToStudy()) ContinueFromVrStudyFocus();
+                    else AdvanceVoiceRouteAfterStorySegment(true);
+                    nextVrActionTime = Time.unscaledTime + VrActionCooldownSeconds;
+                }
+                return;
+            }
+
+            if (press != VrPointerPress.Select) return;
+
+            if (progressHasPriority && pointedProgress != null)
             {
                 var localHit = pointedProgress.transform.InverseTransformPoint(progressHitPoint);
                 var normalized = Mathf.Clamp01(localHit.x / Mathf.Max(1f, pointedProgress.Width));
@@ -23859,46 +23917,18 @@ namespace MemPalaceLLM
                 return;
             }
 
-            if (Time.unscaledTime < nextVrActionTime)
-            {
-                return;
-            }
-
-            if (selectPressed && buttonHasPriority && pointedButton != null)
+            if (buttonHasPriority && pointedButton != null)
             {
                 HandleVrPanelButtonPress(pointedButton);
                 nextVrActionTime = Time.unscaledTime + VrActionCooldownSeconds;
                 return;
             }
 
-            // A trigger press may advance the narrated route while the word image is in
-            // focus, but only after interactive HUD controls have had first refusal.
-            // Previously this shortcut consumed the trigger before the progress track.
-            if (vrFurnitureFocusModeActive &&
-                triggerPressed &&
-                voiceRoutePhase == VoiceRoutePhase.WaitingForStoryAdvance)
-            {
-                if (UsesVrClickToStudy()) ContinueFromVrStudyFocus();
-                else AdvanceVoiceRouteAfterStorySegment(true);
-                nextVrActionTime = Time.unscaledTime + VrActionCooldownSeconds;
-                return;
-            }
-
-            var pointingAtDifferentItem = pointedItem != null &&
-                                          (selectedStudyItem == null || !string.Equals(pointedItem.word, selectedStudyItem.word, StringComparison.Ordinal));
-
-            if (selectPressed && pointedItem != null && (triggerPressed || pointingAtDifferentItem || !hasControllerRay))
+            if (pointedItem != null)
             {
                 SelectStudyItem(pointedItem, UsesVrClickToStudy()
                     ? "VR controller clicked the nearby furniture model."
                     : "VR controller ray selected word image marker.");
-                nextVrActionTime = Time.unscaledTime + VrActionCooldownSeconds;
-                return;
-            }
-
-            if (stage == ExperimentStage.Study && capturePressed && selectedStudyItem != null && !isCapturingSnapshot)
-            {
-                StartCoroutine(CaptureMemorySnapshotRoutine(selectedStudyItem));
                 nextVrActionTime = Time.unscaledTime + VrActionCooldownSeconds;
             }
         }
@@ -23982,14 +24012,7 @@ namespace MemPalaceLLM
                     break;
 
                 case VrPanelButtonAction.CaptureSnapshot:
-                    if (selectedStudyItem == null)
-                    {
-                        return;
-                    }
-                    if (!isCapturingSnapshot)
-                    {
-                        StartCoroutine(CaptureMemorySnapshotRoutine(selectedStudyItem));
-                    }
+                    // Ignore stale capture actions from older UI templates. VR capture is Grip-only.
                     break;
 
                 case VrPanelButtonAction.PreviousImageCue:
@@ -24175,33 +24198,52 @@ namespace MemPalaceLLM
                 return vrRigRoot != null;
             }
 
-            if (!TryGetXrNodePose(XRNode.Head, out var headLocalPosition, out var headLocalRotation))
-            {
-                return false;
-            }
-
+            var enteringStudy = stage == ExperimentStage.Study;
             var cameraPose = runtimeCamera.transform;
-            if (metaCameraRig != null)
+            Vector3 headLocalPosition;
+            Quaternion headLocalRotation;
+            if (enteringStudy)
             {
-                headLocalPosition = cameraPose.localPosition;
-                headLocalRotation = cameraPose.localRotation;
+                if (!TryGetStableVrStudyEntryPose(out headLocalPosition, out headLocalRotation))
+                {
+                    return false;
+                }
+            }
+            else
+            {
+                if (!TryGetXrNodePose(XRNode.Head, out headLocalPosition, out headLocalRotation))
+                {
+                    return false;
+                }
+                if (metaCameraRig != null)
+                {
+                    headLocalPosition = cameraPose.localPosition;
+                    headLocalRotation = cameraPose.localRotation;
+                }
             }
             vrRigRoot = metaCameraRig != null ? metaCameraRig.trackingSpace : new GameObject("VRStudyRig").transform;
             if (vrRigRoot == null) return false;
-            var desiredCameraPosition = cameraPose.position;
+            var desiredCameraPosition = enteringStudy ? vrStudyEntryPosition : cameraPose.position;
             var trackedEyeHeight = headLocalPosition.y;
-            desiredCameraPosition.y = ResolveVrEntryEyeHeight(trackedEyeHeight);
+            desiredCameraPosition.y = enteringStudy
+                ? ResolveVrStudyEntryEyeY(vrStudyEntryPosition)
+                : ResolveVrEntryEyeHeight(trackedEyeHeight);
             appliedVrViewHeightOffset = NormalizeVrViewHeightOffset(vrViewHeightOffset);
-            var desiredYaw = cameraPose.rotation.eulerAngles.y;
+            var desiredYaw = enteringStudy ? cameraYaw : cameraPose.rotation.eulerAngles.y;
             var currentHeadYaw = headLocalRotation.eulerAngles.y;
             vrRigRoot.rotation = Quaternion.Euler(0f, desiredYaw - currentHeadYaw, 0f);
-            vrRigRoot.position = desiredCameraPosition - vrRigRoot.rotation * headLocalPosition;
+            vrRigRoot.position += desiredCameraPosition - vrRigRoot.TransformPoint(headLocalPosition);
             if (metaCameraRig == null)
             {
                 runtimeCamera.transform.SetParent(vrRigRoot, false);
                 runtimeCamera.transform.localPosition = headLocalPosition;
                 runtimeCamera.transform.localRotation = headLocalRotation;
                 EnsureVrTrackedPoseDriver();
+            }
+            if (enteringStudy)
+            {
+                StartVrStudyTrackingContinuity(headLocalPosition);
+                RestoreVrStudyCameraRendering();
             }
             vrPreviousPhysicalHeadLocalPosition = headLocalPosition;
             vrPreviousPhysicalHeadLocalRotation = headLocalRotation;
@@ -24215,11 +24257,45 @@ namespace MemPalaceLLM
             var rightController = InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
             Debug.Log(
                 $"MemPalaceXR: HMD tracking active; left='{leftController.name}', right='{rightController.name}'. " +
-                $"Tracked eye height={trackedEyeHeight:F2}m, mapped entry eye height={desiredCameraPosition.y:F2}m. " +
+                $"Tracked eye Y={trackedEyeHeight:F2}m, mapped world eye Y={desiredCameraPosition.y:F2}m. " +
                 "Head and controller poses share the VRStudyRig tracking origin.");
             statusMessage =
-                $"XR headset detected. Head rotation is 1:1; physical walking is {vrPhysicalWalkingGain:F2}x horizontally.";
+                enteringStudy ? $"XR headset detected. {VrStudyMovementLabel}."
+                    : $"XR headset detected. Head rotation is 1:1; physical walking is {vrPhysicalWalkingGain:F2}x horizontally.";
             return true;
+        }
+
+        private float ResolveVrStudyEntryEyeY(Vector3 spawn)
+        {
+            // Use the room's actual floor surface, not world zero or the HMD's
+            // tracking-origin Y. Ignore raised borders around grid floor cells.
+            var floorY = 0f;
+            var nearestFloorDistance = float.PositiveInfinity;
+            var primitives = RoomSpecCatalog.CurrentRoom?.environmentPrimitives;
+            if (primitives != null)
+            {
+                foreach (var primitive in primitives)
+                {
+                    if (!TryGetGridFloorCell(primitive, out _) &&
+                        !string.Equals(primitive?.id, "floor", StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    var dx = Mathf.Max(0f, Mathf.Abs(spawn.x - primitive.position.x) - primitive.scale.x * 0.5f);
+                    var dz = Mathf.Max(0f, Mathf.Abs(spawn.z - primitive.position.z) - primitive.scale.z * 0.5f);
+                    var distance = dx * dx + dz * dz;
+                    if (distance < nearestFloorDistance)
+                    {
+                        nearestFloorDistance = distance;
+                        floorY = primitive.position.y + primitive.scale.y * 0.5f;
+                    }
+                }
+            }
+
+            var height = float.IsNaN(vrStudyEntryEyeHeight) || float.IsInfinity(vrStudyEntryEyeHeight)
+                ? 1.60f : Mathf.Clamp(vrStudyEntryEyeHeight, 0.9f, 2.0f);
+            return floorY + height + NormalizeVrViewHeightOffset(vrViewHeightOffset);
         }
 
         private float ResolveVrEntryEyeHeight(float trackedEyeHeight)
@@ -24244,7 +24320,7 @@ namespace MemPalaceLLM
         private static float NormalizeVrViewHeightOffset(float value)
         {
             return float.IsNaN(value) || float.IsInfinity(value)
-                ? -0.35f
+                ? 0f
                 : Mathf.Clamp(value, -1.0f, 1.0f);
         }
 
@@ -24338,8 +24414,7 @@ namespace MemPalaceLLM
             EnsureVrButtonAction(ref vrRightTriggerAction, "Quest Right Trigger", "<XRController>{RightHand}/triggerPressed");
             EnsureVrValueAction(ref vrLeftTriggerValueAction, "Quest Left Trigger Value", "<XRController>{LeftHand}/trigger", "Axis");
             EnsureVrValueAction(ref vrRightTriggerValueAction, "Quest Right Trigger Value", "<XRController>{RightHand}/trigger", "Axis");
-            EnsureVrButtonAction(ref vrLeftPrimaryAction, "Quest Left A X", "<XRController>{LeftHand}/primaryButton");
-            EnsureVrButtonAction(ref vrRightPrimaryAction, "Quest Right A X", "<XRController>{RightHand}/primaryButton");
+            EnsureVrButtonAction(ref vrRightPrimaryAction, "Quest Right A Select", "<XRController>{RightHand}/primaryButton");
             EnsureVrValueAction(
                 ref vrRightPointerPositionAction,
                 "Quest Right Aim Position",
@@ -24534,7 +24609,6 @@ namespace MemPalaceLLM
             DisposeVrInputAction(ref vrRightTriggerAction);
             DisposeVrInputAction(ref vrLeftTriggerValueAction);
             DisposeVrInputAction(ref vrRightTriggerValueAction);
-            DisposeVrInputAction(ref vrLeftPrimaryAction);
             DisposeVrInputAction(ref vrRightPrimaryAction);
             DisposeVrInputAction(ref vrRightPointerPositionAction);
             DisposeVrInputAction(ref vrRightPointerRotationAction);
@@ -25188,7 +25262,7 @@ namespace MemPalaceLLM
             {
                 var missingSummary = BuildMissingSnapshotSummary();
                 vrStudyHudProgressText.text = showReviewProgress
-                    ? $"Phase 2 - Review  |  {GetVoiceRouteProgressLabel()}  |  Trigger bar to jump\n{missingSummary}"
+                    ? $"Phase 2 - Review  |  {GetVoiceRouteProgressLabel()}  |  Point at bar + A to jump\n{missingSummary}"
                     : string.Empty;
             }
             if (vrStudyHudProgressFill != null)
@@ -25254,17 +25328,14 @@ namespace MemPalaceLLM
                 return;
             }
 
-            var canCapture = showLearningControls && selectedStudyItem != null && !isCapturingSnapshot;
-            vrStudyHudCaptureButton.gameObject.SetActive(showLearningControls);
-            vrStudyHudCaptureButton.Enabled = canCapture;
-            if (vrStudyHudCaptureButton.Label != null)
+            if (!showLearningControls)
             {
-                vrStudyHudCaptureButton.Label.text = selectedStudyItem == null
-                    ? "Look at furniture to capture"
-                    : (HasSavedSnapshot(selectedStudyItem)
-                        ? "Replace " + selectedStudyItem.anchorLabel
-                        : "Capture " + selectedStudyItem.anchorLabel);
+                vrStudyHudCaptureButton.gameObject.SetActive(false);
+                return;
             }
+            SetVrButtonState(vrStudyHudCaptureButton, false, selectedStudyItem == null
+                ? "Select furniture with A"
+                : HasSavedSnapshot(selectedStudyItem) ? "Grip: replace view" : "Grip: capture view");
         }
 
         private void UpdateVrHudReviewActionButton(bool showReviewProgress)
@@ -25285,22 +25356,15 @@ namespace MemPalaceLLM
             if (allSnapshotsSaved)
             {
                 vrStudyHudFinishButton.Action = VrPanelButtonAction.FinishLearning;
-                vrStudyHudFinishButton.Enabled = true;
-                vrStudyHudFinishButton.Label.text = "Finish learning";
+                SetVrButtonState(vrStudyHudFinishButton, true, "Finish learning");
                 vrStudyHudFinishButton.Background.color = new Color(0.08f, 0.48f, 0.52f, 0.98f);
                 return;
             }
 
             vrStudyHudFinishButton.Action = VrPanelButtonAction.CaptureSnapshot;
-            vrStudyHudFinishButton.Enabled = selectedStudyItem != null && !isCapturingSnapshot;
-            vrStudyHudFinishButton.Label.text = selectedStudyItem == null
+            SetVrButtonState(vrStudyHudFinishButton, false, selectedStudyItem == null
                 ? "Find missing furniture"
-                : (HasSavedSnapshot(selectedStudyItem)
-                    ? "Already saved"
-                    : "Capture " + selectedStudyItem.anchorLabel);
-            vrStudyHudFinishButton.Background.color = vrStudyHudFinishButton.Enabled
-                ? new Color(0.18f, 0.22f, 0.28f, 0.96f)
-                : new Color(0.10f, 0.12f, 0.16f, 0.78f);
+                : HasSavedSnapshot(selectedStudyItem) ? "Already saved" : "Grip: capture view");
         }
 
 
@@ -25522,7 +25586,7 @@ namespace MemPalaceLLM
             }
             else
             {
-                vrActionText.text = "Point at an image and press the trigger.";
+                vrActionText.text = "Point at an image and press A.";
                 vrActionText.color = new Color(0.95f, 0.86f, 0.48f);
             }
 
@@ -25741,7 +25805,7 @@ namespace MemPalaceLLM
                 vrTitleText.text = selectedStudyItem == null ? "Select furniture" : selectedStudyItem.anchorLabel;
                 vrMeaningText.text = candidate == null ? string.Empty : candidate.word + " — " + candidate.meaning;
                 vrAnchorText.text = selectedStudyItem == null
-                    ? "Point at a floating furniture marker and press the trigger."
+                    ? "Point at a floating furniture marker and press A."
                     : "Selected furniture: " + selectedStudyItem.anchorLabel;
                 vrSubtitleText.text = string.Empty;
                 vrCueText.text = "Browse the local pictures, then assign the displayed picture to the selected furniture.";
@@ -25763,6 +25827,7 @@ namespace MemPalaceLLM
                 SetVrButtonState(vrRestartVoiceButton, candidate != null, "Next Picture");
                 SetVrButtonState(vrGenerateButton, candidate != null && selectedStudyItem != null, "Assign To Selected Furniture");
                 var studyEntryReady = CanEnterStudyAfterAssignment();
+                if (vrCaptureButton != null) vrCaptureButton.Action = VrPanelButtonAction.CaptureSnapshot;
                 SetVrButtonState(vrCaptureButton, studyEntryReady, "Finish Choices And Begin Study");
                 vrActionText.text = studyEntryReady ? "Story and furniture-word assignment are ready." : GetAssignmentCompletionHint();
                 return;
@@ -25782,6 +25847,7 @@ namespace MemPalaceLLM
                 SetVrButtonState(vrReplayVoiceButton, false, "Replay Voice");
                 SetVrButtonState(vrRestartVoiceButton, false, "Restart Route");
                 SetVrButtonState(vrGenerateButton, false, "Local Word Image");
+                if (vrCaptureButton != null) vrCaptureButton.Action = VrPanelButtonAction.AdvancePhase;
                 SetVrButtonState(vrCaptureButton, true, "Start Post-test");
                 vrActionText.text = statusMessage;
                 return;
@@ -25806,13 +25872,13 @@ namespace MemPalaceLLM
                 SetVrButtonState(vrGenerateButton, false, "Local Word Image");
                 SetVrButtonState(vrPreviousImageButton, false, "Previous Image");
                 SetVrButtonState(vrNextImageButton, false, "Next Image");
-                SetVrButtonState(vrCaptureButton, false, "Capture Scene Snapshot");
+                SetVrButtonState(vrCaptureButton, false, "Grip: capture view");
                 SetVrButtonState(vrReplayVoiceButton, enableVoiceGuidance, "Replay Voice");
                 SetVrButtonState(vrRestartVoiceButton, enableVoiceGuidance, "Restart Route");
                 vrActionText.text = enableVoiceGuidance
                     ? voiceRouteStatus
                     : (vrHeadTrackingActive
-                        ? "Trigger or A: inspect marker"
+                        ? "Point at a marker and press A to inspect"
                         : "No XR headset detected. Use desktop mouse and keyboard for now.");
                 return;
             }
@@ -25832,7 +25898,7 @@ namespace MemPalaceLLM
             if (hasSnapshot && memorySnapshots.TryGetValue(selectedStudyItem.word, out var snapshotTexture) && snapshotTexture != null)
             {
                 vrPreviewHeaderText.text = "Stored 3D Scene Snapshot";
-                vrPreviewInfoText.text = "This memory has a captured room-view snapshot. You can replace it with A / Grip.";
+                vrPreviewInfoText.text = "This memory has a captured room-view snapshot. You can replace it with Grip.";
                 SetVrPanelPreview(vrPreviewImage, snapshotTexture);
             }
             else if (hasLocalImage)
@@ -25856,12 +25922,12 @@ namespace MemPalaceLLM
 
             SetVrButtonState(
                 vrCaptureButton,
-                !isCapturingSnapshot,
-                hasSnapshot ? "Replace Scene Snapshot" : "Capture Scene Snapshot");
+                false,
+                hasSnapshot ? "Grip: replace view" : "Grip: capture view");
 
             var captureHint = hasSnapshot
-                ? "Use the button or press A / Grip to replace the stored room-view snapshot."
-                : "Use the buttons or press A / Grip to capture the current 3D room view.";
+                ? "Press Grip to replace the stored room-view snapshot."
+                : "Press Grip to capture the current 3D room view.";
             vrActionText.text = enableVoiceGuidance ? voiceRouteStatus : captureHint;
         }
 
@@ -25874,6 +25940,7 @@ namespace MemPalaceLLM
 
             button.gameObject.SetActive(true);
             button.Enabled = enabled;
+            if (button.TryGetComponent<Button>(out var uiButton)) uiButton.interactable = enabled;
 
             if (button.Label != null)
             {
@@ -25911,7 +25978,7 @@ namespace MemPalaceLLM
         {
             if (item == null || string.IsNullOrWhiteSpace(item.word))
             {
-                return "Look at the furniture location, then press A / Grip to capture the current 3D room view.";
+                return "Select the furniture, then press Grip to capture the current 3D room view.";
             }
 
             if (!mnemonicImageCues.TryGetValue(item.word, out var texture) || texture == null)
@@ -25920,7 +25987,7 @@ namespace MemPalaceLLM
             }
 
             var source = string.IsNullOrWhiteSpace(item.imageCuePath) ? "local placeholder" : item.imageCuePath;
-            return $"Image source: {source}. A / Grip captures the current 3D room view, not this preview image.";
+            return $"Image source: {source}. Grip captures the current 3D room view, not this preview image.";
         }
 
         private static void SetVrPanelPreview(RawImage image, Texture texture)
@@ -25941,13 +26008,15 @@ namespace MemPalaceLLM
             image.color = Color.white;
         }
 
-        private static bool TryGetXrNodePose(XRNode node, out Vector3 localPosition, out Quaternion localRotation)
+        private static bool TryGetXrNodePose(
+            XRNode node, out Vector3 localPosition, out Quaternion localRotation, bool requireFullTracking = false)
         {
             localPosition = Vector3.zero;
             localRotation = Quaternion.identity;
 
             var device = InputDevices.GetDeviceAtXRNode(node);
-            if (device.isValid)
+            if (device.isValid &&
+                (!requireFullTracking || !device.TryGetFeatureValue(XRCommonUsages.isTracked, out var tracked) || tracked))
             {
                 var hasPosition = device.TryGetFeatureValue(XRCommonUsages.devicePosition, out localPosition);
                 var hasRotation = device.TryGetFeatureValue(XRCommonUsages.deviceRotation, out localRotation);
@@ -25970,7 +26039,7 @@ namespace MemPalaceLLM
                     }
                 }
 
-                if (hasPosition || hasRotation)
+                if (requireFullTracking ? hasPosition && hasRotation : hasPosition || hasRotation)
                 {
                     return true;
                 }
@@ -25980,14 +26049,14 @@ namespace MemPalaceLLM
             InputTracking.GetNodeStates(nodeStates);
             for (var i = 0; i < nodeStates.Count; i++)
             {
-                if (nodeStates[i].nodeType != node)
+                if (nodeStates[i].nodeType != node || (requireFullTracking && !nodeStates[i].tracked))
                 {
                     continue;
                 }
 
                 var hasPosition = nodeStates[i].TryGetPosition(out localPosition);
                 var hasRotation = nodeStates[i].TryGetRotation(out localRotation);
-                if (hasPosition || hasRotation)
+                if (requireFullTracking ? hasPosition && hasRotation : hasPosition || hasRotation)
                 {
                     return true;
                 }
@@ -26012,13 +26081,12 @@ namespace MemPalaceLLM
 
             // The recording showed working Input System pointer poses while the legacy
             // InputDevices LeftHand/RightHand handles still had empty names. Read the
-            // controls directly from every tracked XR controller so button input follows
-            // the same device path that is already supplying the visible controller ray.
+            // controls directly from XR controllers; only right-hand primary (A) selects.
             var devices = InputSystem.devices;
             for (var i = 0; i < devices.Count; i++)
             {
                 var device = devices[i];
-                if (device == null)
+                if (!(device is UnityEngine.InputSystem.XR.XRController))
                 {
                     continue;
                 }
@@ -26035,7 +26103,8 @@ namespace MemPalaceLLM
                 }
                 triggerPressed |= (triggerButton != null && triggerButton.isPressed) ||
                                   (triggerAxis != null && triggerAxis.ReadValue() >= 0.35f);
-                primaryPressed |= primaryButton != null && primaryButton.isPressed;
+                var isRightHand = device.usages.IndexOf(usage => usage == UnityEngine.InputSystem.CommonUsages.RightHand) >= 0;
+                primaryPressed |= isRightHand && primaryButton != null && primaryButton.isPressed;
                 gripPressed |= (gripButton != null && gripButton.isPressed) ||
                                (gripAxis != null && gripAxis.ReadValue() >= 0.45f);
 
@@ -27109,15 +27178,17 @@ namespace MemPalaceLLM
                 new Vector2(VrPlayerCollisionRadius + VrCollisionSkin, VrPlayerCollisionRadius + VrCollisionSkin),
                 roomWidth,
                 roomDepth);
-            // TryInitializeVrRig replaces this fallback with Quest's measured floor-relative
-            // eye height. Keeping the pre-XR pose low also avoids a one-frame standing view.
-            spawnPosition.y = ResolveVrEntryEyeHeight(float.NaN);
+            // Keep the requested spawn even if the headset supplies a new local pose
+            // between this setup frame and tracking initialization.
+            spawnPosition.y = ResolveVrStudyEntryEyeY(spawnPosition);
+            vrStudyEntryPosition = spawnPosition;
 
             cameraYaw = Quaternion.LookRotation(inwardDirection, Vector3.up).eulerAngles.y;
             cameraPitch = 0f;
-            SetRuntimeCameraPose(
-                spawnPosition,
-                Quaternion.Euler(0f, cameraYaw, 0f));
+            // Do not translate the live Meta tracking space using an uncalibrated
+            // anchor. TryInitializeVrRig places it once a real pose is stable.
+            if (metaCameraRig == null)
+                SetRuntimeCameraPose(spawnPosition, Quaternion.Euler(0f, cameraYaw, 0f));
         }
 
         private void ResetCameraForFurnitureAssignment()

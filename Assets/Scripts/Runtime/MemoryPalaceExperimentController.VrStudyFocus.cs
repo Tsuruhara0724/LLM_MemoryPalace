@@ -71,6 +71,7 @@ namespace MemPalaceLLM
         {
             const float clearanceMeters = 0.5f;
             const float panelHeightMeters = 1f;
+            const float airConditionerPanelLiftMeters = 0.20f;
             var bounds = new Bounds(studyItemRevealPoints[item.word], Vector3.zero);
             if (studyFurnitureRoots.TryGetValue(item.anchorId, out var furniture) && furniture != null)
             {
@@ -97,7 +98,9 @@ namespace MemPalaceLLM
             var ray = new Ray(outside, -towardViewer);
             var surface = bounds.IntersectRay(ray, out var distance) ? ray.GetPoint(distance) : bounds.center;
             var position = surface + towardViewer * clearanceMeters;
-            position.y = panelHeightMeters;
+            var isAirConditioner = RoomSpecCatalog.TryGetAnchor(item.anchorId, out var anchor) &&
+                                   string.Equals(anchor.modelKey, "air_conditioner", StringComparison.OrdinalIgnoreCase);
+            position.y = panelHeightMeters + (isAirConditioner ? airConditionerPanelLiftMeters : 0f);
             return position;
         }
 
@@ -127,6 +130,16 @@ namespace MemPalaceLLM
             vrStudyTriggerWasHeld = triggerHeld;
             vrStudyPrimaryWasHeld = primaryHeld;
             vrStudyGripWasHeld = gripHeld;
+        }
+
+        private enum VrPointerPress { None, Select, Capture, Next }
+
+        private static VrPointerPress ResolveVrPointerPress(bool trigger, bool primary, bool grip, bool editorSelect)
+        {
+            // A simultaneous press performs only one action, never a capture and advance together.
+            if (grip) return VrPointerPress.Capture;
+            if (trigger) return VrPointerPress.Next;
+            return primary || editorSelect ? VrPointerPress.Select : VrPointerPress.None;
         }
 
         private MnemonicItemData FindVrStudyFurniture(Ray ray, float maxDistance, out Vector3 hitPoint)
@@ -247,16 +260,18 @@ namespace MemPalaceLLM
             vrFocusedStudyHud.SetActive(true);
             var item = vrFocusedStudyItem;
             var canLeave = CanLeaveVrStudyFocus();
+            var advanceRoute = voiceRoutePhase == VoiceRoutePhase.WaitingForStoryAdvance;
+            var hasSnapshot = HasSavedSnapshot(item);
             var status = voiceRoutePhase == VoiceRoutePhase.Error
-                ? "Audio unavailable. Replay to retry, or return to the room."
-                : canLeave
-                    ? (HasSavedSnapshot(item) ? "View saved. Press Next when ready." : "A / X: capture this view. Press Next when ready.")
-                    : "Listen to the word and story. A / X captures this furniture view.";
+                ? "Audio unavailable. Use A to replay or return to the room."
+                : canLeave && advanceRoute
+                    ? (hasSnapshot ? "View saved. Trigger: Next. A: select a button." : "Grip: capture. Trigger: Next. A: select a button.")
+                    : canLeave ? "Grip: capture. Use A to go back to the room."
+                    : "Listen to the word and story. Grip: capture. A: select a button.";
             vrStudyPanel.SetContent(item.word, item.meaning + "  ·  " + item.anchorLabel,
                 ResolveVoiceStorySegment(item), GetStudyWordImageTexture(item), status);
             vrStudyPanel.SetControls(enableVoiceGuidance && !debugSkipVoiceAudioForCurrentStudy,
-                CanPlayStudyWordPronunciation(item), !isCapturingSnapshot, canLeave,
-                HasSavedSnapshot(item), voiceRoutePhase == VoiceRoutePhase.WaitingForStoryAdvance);
+                CanPlayStudyWordPronunciation(item), isCapturingSnapshot, canLeave, hasSnapshot, advanceRoute);
         }
 
         private void ClearVrStudyFocusRuntime()
