@@ -779,6 +779,7 @@ def build_argument_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description="Serve the one-week delayed vocabulary test.")
     parser.add_argument("--host", default="127.0.0.1", help="Bind address (use 0.0.0.0 for LAN access).")
     parser.add_argument("--port", type=int, default=8765, help="HTTP port (default: 8765).")
+    parser.add_argument("--open-browser", action="store_true", help="Open the test page in the default browser.")
     parser.add_argument("--exports-dir", type=Path, default=DEFAULT_EXPORTS_DIR, help="Unity ExperimentExports directory.")
     parser.add_argument("--results-dir", type=Path, default=DEFAULT_RESULTS_DIR, help="Directory for delayed-test JSON/CSV results.")
     parser.add_argument("--web-dir", type=Path, default=DEFAULT_WEB_DIR, help="Static web asset directory.")
@@ -802,6 +803,11 @@ def main() -> None:
     print(f"One-week delayed test: http://{args.host}:{args.port}")
     print(f"Experiment exports: {exports_dir}")
     print(f"Delayed-test results: {results_dir}")
+    if args.open_browser:
+        import webbrowser
+
+        browser_host = "127.0.0.1" if args.host == "0.0.0.0" else args.host
+        webbrowser.open(f"http://{browser_host}:{server.server_port}/")
     try:
         server.serve_forever()
     except KeyboardInterrupt:

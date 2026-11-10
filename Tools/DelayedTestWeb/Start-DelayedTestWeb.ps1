@@ -8,7 +8,7 @@ param(
 
 $ErrorActionPreference = "Stop"
 $serverPath = Join-Path $PSScriptRoot "server.py"
-$pythonArgs = @($serverPath, "--host", $BindAddress, "--port", $Port)
+$pythonArgs = @("-u", $serverPath, "--open-browser", "--host", $BindAddress, "--port", $Port)
 
 if ($ExportsDir) {
     $pythonArgs += @("--exports-dir", $ExportsDir)
