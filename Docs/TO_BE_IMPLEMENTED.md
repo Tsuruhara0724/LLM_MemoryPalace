@@ -1,6 +1,6 @@
 # To be implemented
 
-Recorded and clarified: 2026-10-31. Status: **VR-02 placement implemented in source. Quest verification pending.** Source: the researcher's request in this chat, including their adviser's recommendation to replace joystick navigation with physical walking.
+Recorded and clarified: 2026-10-31. Progress reviewed: **2026-11-10**, against the current source and this session's Unity CLI checks. **VR-01 standing study mode, VR-02 panel placement, and VR-03 left-controller attachment are implemented in source; Quest acceptance remains pending. VR-04 strict physical bounds and VR-05 integrated headset delivery remain incomplete.** Source: the researcher's request in this chat, including their adviser's recommendation to replace joystick navigation with physical walking.
 
 This is the persistent backlog for the requested VR interaction changes. The [setup and study guide](Onboarding/README.md) and [architecture walkthrough](Onboarding/ARCHITECTURE.md) describe the current implementation. Update those guides when the changes ship.
 
@@ -8,11 +8,13 @@ This is the persistent backlog for the requested VR interaction changes. The [se
 
 | ID | Change | Status |
 | --- | --- | --- |
-| VR-01 | Replace joystick navigation with physically walking around the room. | To implement |
-| VR-02 | Keep the method-of-loci learning panel world-anchored at its furniture/locus; allow billboard rotation toward the user without face attachment. | Placement implemented; Quest verification pending |
-| VR-03 | Attach general VR UI to a tracked controller. The furniture learning panel follows VR-02. | To implement |
-| VR-04 | Constrain Self room Builder width and length to the configured physical room dimensions. | To implement |
-| VR-05 | Deliver an installed Quest build; prepare room/story on PC and send the completed session to the headset for physical-walking learning. | To implement |
+| VR-01 | Replace joystick navigation with physically walking around the room. | Standing study mode implemented: 1:1 physical movement, no joystick translation or snap turns. Room fit and Quest verification pending. |
+| VR-02 | Keep the method-of-loci learning panel world-anchored at its furniture/locus; allow billboard rotation toward the user without face attachment. | Implemented, including eye-height placement on opening. Offline checks passed; Quest verification pending. |
+| VR-03 | Attach general VR UI to a tracked controller. The furniture learning panel follows VR-02. | Left-controller attachment implemented for Ready, study HUD, word-image, and recall/result panels. Offline checks passed; Quest interaction/recovery verification pending. |
+| VR-04 | Constrain Self room Builder width and length to the configured physical room dimensions. | Partial foundation: dimension fields and scaled grid limits exist. Strict measured bounds across editing, loading, export, and headset validation remain incomplete. |
+| VR-05 | Deliver an installed Quest build; prepare room/story on PC and send the completed session to the headset for physical-walking learning. | Package export/load/fetch and manual USB/HTTP transfer exist. Integrated send/retry/receipt, media validation, stale-session prevention, and verified build delivery remain pending. |
+
+Checked implementation items below describe source behavior and offline coverage, not completed Quest acceptance. Acceptance checks remain pending until tested on the target headset and study floor.
 
 The existing **Self room / Example room × Self story / LLM story** design and eight screened target words remain the study baseline. This request changes locomotion, Builder bounds, UI presentation, and PC-to-headset handoff. Preserve condition values, screening, story content/order, assignments, and scoring. Extend package/configuration data compatibly where the room limits or handoff require it; do not silently rename existing fields or break older packages.
 
@@ -20,15 +22,18 @@ The existing **Self room / Example room × Self story / LLM story** design and e
 
 **Requirement:** participants navigate by physically walking around the room instead of using the joystick to translate through it, particularly during method-of-loci learning.
 
-Current implementation supports joystick translation in `HandleVrLocomotion()` and physical tracking with optional amplification in `ApplyVrPhysicalWalkingGain()`. These remain available while a focused learning card is open, alongside native head tracking. Replacing joystick navigation with physical-only walking remains separate planned work.
+The preparation UI offers seated/controller and standing/physical study modes. During Study, standing mode returns from `HandleVrLocomotion()` before processing either joystick, forces `ActiveVrPhysicalWalkingGain` to 1, and instructs the participant to walk and turn physically. Seated mode retains joystick translation, 30-degree snap turns, and the configured physical walking gain. The joystick-driven vignette is off in standing Study. This mode-specific implementation does not establish room fit or physical reachability.
+
+Both modes still use the same configured `vrStudyEntryEyeHeight` (default 1.60 m) plus `vrViewHeightOffset`; selecting seated mode does not automatically lower the initial viewpoint. Application placement and movement now move the outer Camera GameObject, preserving TrackingSpace as the local headset/controller coordinate frame.
 
 Implementation work:
 
-- [ ] Make physical walking the navigation method in the participant VR flow and disable participant joystick-driven translation. Decide separately whether a researcher-only development fallback is needed.
+- [x] Provide a standing physical-walking study mode that disables joystick translation and snap turns and uses 1:1 tracked movement. Seated/controller mode remains selectable; confirm the intended mode before each study.
 - [ ] Map the virtual room and all required furniture targets into the available physical walking area. Review Self room Builder bounds and Example room placement together.
-- [ ] Preserve native head/hand tracking while walking and while a learning panel is open. Review focus gating so it does not counteract physical tracking.
+- [x] Keep native head/hand tracking active while a learning panel is open; focus does not disable the tracking drivers. Physical tracking and reachability still need Quest verification.
 - [ ] Review snap turning, walking gain, recentering, tracking-loss recovery, and the movement vignette under the physical-walking design.
-- [ ] Update participant instructions, readiness messages, and checks that currently describe left-stick movement and right-stick snap turns.
+- [x] Display mode-specific participant/Ready instructions: physical walking/turning for standing mode and joystick controls for seated mode.
+- [ ] Verify standing-mode joystick blocking, turning, tracking continuity, and instructions on Quest, including before/during/after furniture focus.
 
 Acceptance checks:
 
@@ -41,14 +46,14 @@ Acceptance checks:
 
 **Requirement:** when the participant points at/selects furniture during method-of-loci learning, the panel containing the word and story appears at a stable location in the room associated with that furniture. Its position stays anchored as the participant moves their head or walks. The panel may rotate toward the participant like a billboard so it remains readable; it must not be parented to the face or pinned to screen coordinates. Here, billboard following means orientation following, not moving the panel along with the user's head.
 
-The focused learning card uses a world-space Canvas. Its anchor is 0.5 m beyond the participant-facing edge of the furniture bounds at a fixed height of 1 m, and it rotates about the vertical axis toward the participant. A minimum-clearance adjustment keeps the panel plane at least 0.25 m horizontally from the headset when approached; stepping away restores its anchor position.
+The focused learning card uses a world-space Canvas. Its anchor is 0.5 m beyond the participant-facing edge of the furniture bounds at the world-space eye height sampled when the panel opens, and it rotates about the vertical axis toward the participant. A minimum-clearance adjustment keeps the panel plane at least 0.25 m horizontally from the headset when approached; stepping away restores its anchor position.
 
 Implementation work:
 
 - [x] Position the learning card relative to the selected furniture/locus in world space, with a readable offset and size.
 - [x] Keep its room position stable after opening; head and controller motion must not drag it around. Allow billboard rotation around that world anchor to face the participant, without camera-relative translation.
-- [ ] Preserve the selected word, meaning, image, story segment, audio controls, and route actions.
-- [ ] Preserve selection distance, route eligibility, occlusion, narration completion, replay, snapshot handling, and completion requirements.
+- [x] Retain the selected word, meaning, image, story segment, audio controls, and route actions in the prefab view/controller bindings. Actual media playback remains a headset check.
+- [x] Retain selection distance, route eligibility, occlusion, narration completion, replay, snapshot handling, and completion requirements, with offline regression coverage. Headset acceptance remains pending.
 - [ ] Review the existing overlay-style UI material, physics button hit targets, clipping, and ray selection for a world-space panel.
 - [ ] Verify dismissal, revisiting furniture, tracking loss/recovery, room rebuilds, and snapshots that hide learning UI.
 
@@ -63,12 +68,12 @@ Acceptance checks:
 
 **Requirement:** general participant VR UI follows a tracked controller. The word/story panel described in VR-02 remains world-anchored.
 
-Preparatory refactor: the method-of-loci persistent HUD (timer, route/review controls, subtitles, and instructions) and Ready gate now instantiate `Resources/UI/VrStudyHud.prefab` and `Resources/UI/VrStudyStartGate.prefab`, using `VrStudyHudView` and `VrStudyStartGateView`. Their layout can be edited without rebuilding the scene Canvas. Their existing poses and progression rules are preserved; controller attachment remains to be implemented.
+The method-of-loci persistent HUD (timer, route/review controls, subtitles, and instructions) and Ready gate instantiate `Resources/UI/VrStudyHud.prefab` and `Resources/UI/VrStudyStartGate.prefab`, using `VrStudyHudView` and `VrStudyStartGateView`. `MountVrGeneralPanel()` attaches Ready, study HUD, word-image, and recall/result panels to `vrLeftControllerAnchor` through `FloatNearHand`; `FaceCamera` handles viewer-facing orientation. The positional offset is expressed using head yaw, so head rotation can change that offset even though the parent is the controller. Fully head-independent placement and handedness behavior still need review. Furniture learning panels remain world-anchored.
 
 Implementation work:
 
 - [ ] Inventory participant VR panels and HUDs across Ready, Study, Recall, and Result, including runtime-created UI and scene-authored templates.
-- [ ] Attach the applicable general UI to the selected controller anchor with readable position, rotation, scale, and interaction distance.
+- [x] Attach Ready, study HUD, word-image, and recall/result panels to the left controller, with authored sizes and offsets. Readability and interaction distance remain Quest acceptance checks.
 - [ ] Remove conflicting headset parenting and camera-relative pose updates for those panels.
 - [ ] Keep the other controller's pointing ray and button interaction usable; check self-intersection, occlusion, and accidental selections.
 - [ ] Define behavior when the UI controller is unavailable, tracking is lost, or handedness changes.
@@ -137,12 +142,12 @@ These are open design details, not decisions already made by the researcher:
 | Detail | Why it matters |
 | --- | --- |
 | Measured usable room dimensions, any clearance margin, and initial alignment | Width/length are mandatory Builder limits; actual meter values and study-floor alignment still need to be supplied. |
-| Strict 1:1 walking versus a walking gain | The request specifies physical walking, but does not specify amplification or approve a gain value. |
-| Snap turning and any researcher-only joystick fallback | Physical walking replaces participant joystick navigation; remaining turning/debug controls need an explicit design. |
+| Study mode selection and physical-area fit | Standing Study currently uses 1:1 walking with both joystick movement and snap turns disabled. Seated/controller mode remains selectable; confirm the study configuration and measured room fit. |
+| Starting eye height by posture | Seated and standing modes share the configured entry eye height; posture-specific calibration or tuning remains to be decided. |
 | Point-only/dwell activation versus point-and-trigger selection | The user described pointing at furniture. The current implementation requires a trigger click; this request does not settle changing that trigger. |
-| Panel offset, billboard axis/smoothing, dismissal, and number of simultaneous panels | Billboard orientation is allowed; keep the world position anchored. Exact rotation behavior and layout still need tuning. |
+| Panel offset, billboard smoothing, dismissal, and number of simultaneous panels | Current placement is 0.5 m beyond furniture, at eye height sampled on opening, with vertical-axis billboard rotation. Tune and verify the interaction on Quest. |
 | Headset model/build target, transfer transport, and receipt/reload behavior | Needed to deliver the installed app and reliable completion-to-headset handoff. |
-| Left or right controller, wrist/palm placement, and handedness | Needed to implement the requested controller attachment consistently. |
+| Controller placement and handedness | Left-controller attachment exists. Wrist/palm tuning, head-yaw-relative offset behavior, handedness switching, and recovery still need review/verification. |
 | Which general panels belong on the controller | Confirm the panel inventory, including assessment UI; desktop preparation UI has no controller attachment requirement. |
 | Behavior of the joystick-triggered vignette | Current activation follows joystick translation only. Do not automatically apply it to physical walking as part of this request. |
 
@@ -155,5 +160,7 @@ These are open design details, not decisions already made by the researcher:
 - [Entry scene](../Assets/Scenes/SampleScene.unity) and [room models](../Assets/Scripts/Data/RoomSpecModels.cs): saved Inspector tuning, templates, and room geometry.
 
 When implemented, compile in Unity, inspect Console errors, and run **Run Project Checks**, **Check VR Comfort Vignette**, and **Validate Editable Scene UI** outside Play Mode as relevant. Revise interaction checks to match the approved behavior while preserving data and progression contracts. Never invoke `RunBatch` methods in the interactive Editor.
+
+Verification recorded on 2026-11-10: Unity compilation and **Run Project Checks** passed through Unity CLI after the Camera-root movement and eye-height panel changes; `git diff --check` passed. The simulated joystick check uses isolated layout names to avoid the OpenXR `DPad` / Input System `Dpad` collision. The additional Camera-root placement fixture was subsequently removed at the user's request; recompilation passed after removal. No new Quest build/install, physical-floor acceptance, live narration/media verification, transfer acceptance, or separate editable-UI validation was established in this session.
 
 Complete focused Quest checks for physical reachability, head/hand tracking, world/controller anchoring, UI selection, readability, snapshots, and frame time. Offline checks cannot establish these outcomes. Record the tested build/device/settings and update this backlog's status only after the behavior is verified.

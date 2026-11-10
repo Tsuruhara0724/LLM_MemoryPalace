@@ -173,7 +173,7 @@ namespace MemPalaceLLM
             if (!originShift && absoluteDelta < VrTrackingOriginJumpDistance)
                 return;
 
-            var worldDeltaY = vrRigRoot.TransformVector(Vector3.up * localDeltaY).y;
+            var worldDeltaY = VrTrackingSpace.TransformVector(Vector3.up * localDeltaY).y;
             vrRigRoot.position -= Vector3.up * worldDeltaY;
             if (originShift)
                 vrStudyOriginChangeUntil = -1f;

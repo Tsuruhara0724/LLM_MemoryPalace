@@ -325,6 +325,8 @@ namespace MemPalaceLLM
         private Light runtimeLight;
         private Transform roomRoot;
         private Transform vrRigRoot;
+        // Move the outer Meta Camera object; tracked poses remain relative to TrackingSpace.
+        private Transform VrTrackingSpace => metaCameraRig != null ? metaCameraRig.trackingSpace : vrRigRoot;
         private float appliedVrViewHeightOffset;
         private InputTrackedPoseDriver vrTrackedPoseDriver;
         private InputAction vrHmdPositionAction;
@@ -18834,7 +18836,8 @@ namespace MemPalaceLLM
 
             DisposeVrControllerTrackingActions();
 
-            if (metaCameraRig != null && vrRigRoot == metaCameraRig.trackingSpace)
+            if (metaCameraRig != null &&
+                (vrRigRoot == metaCameraRig.transform || vrRigRoot == metaCameraRig.trackingSpace))
             {
                 if (vrLeftControllerAnchor != null) Destroy(vrLeftControllerAnchor.gameObject);
                 if (vrRightControllerAnchor != null) Destroy(vrRightControllerAnchor.gameObject);
@@ -23461,8 +23464,8 @@ namespace MemPalaceLLM
             {
                 // Quest may report a one-frame tracking-origin jump after recentering or
                 // regaining tracking. Cancel its horizontal jump instead of amplifying it.
-                var previousWorldHead = vrRigRoot.TransformPoint(previousLocalPosition);
-                var rawWorldHead = vrRigRoot.TransformPoint(headLocalPosition);
+                var previousWorldHead = VrTrackingSpace.TransformPoint(previousLocalPosition);
+                var rawWorldHead = VrTrackingSpace.TransformPoint(headLocalPosition);
                 var originCorrection = previousWorldHead - rawWorldHead;
                 originCorrection.y = 0f;
                 vrRigRoot.position += originCorrection;
@@ -23492,10 +23495,10 @@ namespace MemPalaceLLM
 
             // The OpenXR pose already contributes 1x movement. Add only the remaining
             // horizontal displacement. Height changes and rotation always remain native.
-            var extraWorldDelta = vrRigRoot.TransformVector(physicalDelta) *
+            var extraWorldDelta = VrTrackingSpace.TransformVector(physicalDelta) *
                                   (ActiveVrPhysicalWalkingGain - 1f);
             extraWorldDelta.y = 0f;
-            var currentWorldHead = vrRigRoot.TransformPoint(headLocalPosition);
+            var currentWorldHead = VrTrackingSpace.TransformPoint(headLocalPosition);
             var targetWorldHead = ResolveVrHeadMovement(currentWorldHead, currentWorldHead + extraWorldDelta);
             vrRigRoot.position += targetWorldHead - currentWorldHead;
         }
@@ -24173,8 +24176,8 @@ namespace MemPalaceLLM
                     pointerRotation.w * pointerRotation.w > 0.5f)
                 {
                     hasControllerRay = true;
-                    var origin = vrRigRoot != null ? vrRigRoot.TransformPoint(pointerPosition) : pointerPosition;
-                    var direction = (vrRigRoot != null ? vrRigRoot.rotation * pointerRotation : pointerRotation) * Vector3.forward;
+                    var origin = VrTrackingSpace != null ? VrTrackingSpace.TransformPoint(pointerPosition) : pointerPosition;
+                    var direction = (VrTrackingSpace != null ? VrTrackingSpace.rotation * pointerRotation : pointerRotation) * Vector3.forward;
                     return new Ray(origin, direction.normalized);
                 }
             }
@@ -24182,8 +24185,8 @@ namespace MemPalaceLLM
             if (TryGetXrNodePose(XRNode.RightHand, out var controllerPosition, out var controllerRotation))
             {
                 hasControllerRay = true;
-                var origin = vrRigRoot != null ? vrRigRoot.TransformPoint(controllerPosition) : controllerPosition;
-                var direction = (vrRigRoot != null ? vrRigRoot.rotation * controllerRotation : controllerRotation) * Vector3.forward;
+                var origin = VrTrackingSpace != null ? VrTrackingSpace.TransformPoint(controllerPosition) : controllerPosition;
+                var direction = (VrTrackingSpace != null ? VrTrackingSpace.rotation * controllerRotation : controllerRotation) * Vector3.forward;
                 return new Ray(origin, direction.normalized);
             }
 
@@ -24221,8 +24224,8 @@ namespace MemPalaceLLM
                     headLocalRotation = cameraPose.localRotation;
                 }
             }
-            vrRigRoot = metaCameraRig != null ? metaCameraRig.trackingSpace : new GameObject("VRStudyRig").transform;
-            if (vrRigRoot == null) return false;
+            vrRigRoot = metaCameraRig != null ? metaCameraRig.transform : new GameObject("VRStudyRig").transform;
+            if (VrTrackingSpace == null) return false;
             var desiredCameraPosition = enteringStudy ? vrStudyEntryPosition : cameraPose.position;
             var trackedEyeHeight = headLocalPosition.y;
             desiredCameraPosition.y = enteringStudy
@@ -24230,9 +24233,7 @@ namespace MemPalaceLLM
                 : ResolveVrEntryEyeHeight(trackedEyeHeight);
             appliedVrViewHeightOffset = NormalizeVrViewHeightOffset(vrViewHeightOffset);
             var desiredYaw = enteringStudy ? cameraYaw : cameraPose.rotation.eulerAngles.y;
-            var currentHeadYaw = headLocalRotation.eulerAngles.y;
-            vrRigRoot.rotation = Quaternion.Euler(0f, desiredYaw - currentHeadYaw, 0f);
-            vrRigRoot.position += desiredCameraPosition - vrRigRoot.TransformPoint(headLocalPosition);
+            PlaceVrRigAtEyePose(desiredCameraPosition, desiredYaw, headLocalPosition, headLocalRotation);
             if (metaCameraRig == null)
             {
                 runtimeCamera.transform.SetParent(vrRigRoot, false);
@@ -24296,6 +24297,16 @@ namespace MemPalaceLLM
             var height = float.IsNaN(vrStudyEntryEyeHeight) || float.IsInfinity(vrStudyEntryEyeHeight)
                 ? 1.60f : Mathf.Clamp(vrStudyEntryEyeHeight, 0.9f, 2.0f);
             return floorY + height + NormalizeVrViewHeightOffset(vrViewHeightOffset);
+        }
+
+        private void PlaceVrRigAtEyePose(Vector3 eyePosition, float eyeYaw, Vector3 localEye, Quaternion localRotation)
+        {
+            // Include both the authored TrackingSpace offset and the tracked eye pose.
+            // Only the outer rig moves; Meta retains ownership of the inner transforms.
+            var trackingSpace = VrTrackingSpace;
+            var currentEyeYaw = (trackingSpace.rotation * localRotation).eulerAngles.y;
+            vrRigRoot.rotation = Quaternion.Euler(0f, eyeYaw - currentEyeYaw, 0f) * vrRigRoot.rotation;
+            vrRigRoot.position += eyePosition - trackingSpace.TransformPoint(localEye);
         }
 
         private float ResolveVrEntryEyeHeight(float trackedEyeHeight)
@@ -24507,7 +24518,7 @@ namespace MemPalaceLLM
         {
             var anchorObject = new GameObject(objectName);
             var anchor = anchorObject.transform;
-            anchor.SetParent(vrRigRoot, false);
+            anchor.SetParent(VrTrackingSpace, false);
 
             poseDriver = anchorObject.AddComponent<InputTrackedPoseDriver>();
             poseDriver.enabled = false;
@@ -27117,14 +27128,14 @@ namespace MemPalaceLLM
 
         private void MoveRuntimeCamera(Vector3 displacement)
         {
-            var origin = enableVrStudyMode && metaCameraRig != null ? metaCameraRig.trackingSpace : runtimeCamera.transform;
+            var origin = enableVrStudyMode && metaCameraRig != null ? metaCameraRig.transform : runtimeCamera.transform;
             if (origin != null) origin.position += displacement;
         }
 
         private void SetRuntimeCameraPose(Vector3 position, Quaternion rotation)
         {
             var cameraTransform = runtimeCamera.transform;
-            var origin = enableVrStudyMode && metaCameraRig != null ? metaCameraRig.trackingSpace : null;
+            var origin = enableVrStudyMode && metaCameraRig != null ? metaCameraRig.transform : null;
             if (origin == null)
             {
                 cameraTransform.SetPositionAndRotation(position, rotation);
@@ -27132,7 +27143,7 @@ namespace MemPalaceLLM
             }
 
             // Meta owns the eye's local pose. Apply the requested world-space pose
-            // by moving the tracking space around the eye.
+            // by moving the outer Camera rig around the eye.
             var rotationDelta = rotation * Quaternion.Inverse(cameraTransform.rotation);
             var originOffset = origin.position - cameraTransform.position;
             origin.SetPositionAndRotation(position + rotationDelta * originOffset, rotationDelta * origin.rotation);
@@ -27185,7 +27196,7 @@ namespace MemPalaceLLM
 
             cameraYaw = Quaternion.LookRotation(inwardDirection, Vector3.up).eulerAngles.y;
             cameraPitch = 0f;
-            // Do not translate the live Meta tracking space using an uncalibrated
+            // Do not translate the live Meta Camera rig using an uncalibrated
             // anchor. TryInitializeVrRig places it once a real pose is stable.
             if (metaCameraRig == null)
                 SetRuntimeCameraPose(spawnPosition, Quaternion.Euler(0f, cameraYaw, 0f));

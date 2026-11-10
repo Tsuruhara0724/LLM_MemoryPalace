@@ -102,6 +102,8 @@ The controller defines target durations of 10 minutes for room work, 5 for scree
 
 ## 6. Rooms, UI, and VR
 
+For a Meta rig, application placement, locomotion, snap turns, and height adjustments move the outer `Camera` GameObject (`OVRCameraRig.transform`). `TrackingSpace` retains its authored local transform and remains the coordinate frame for headset/controller poses, controller rays, and walking gain. Entry placement accounts for both the existing rig transform and the TrackingSpace offset; cleanup preserves the scene-authored Camera rig. The configured study-entry eye height still determines the initial viewpoint above the virtual floor.
+
 ### Rooms are data, then runtime objects
 
 `RoomSpecDefinition` contains camera poses, environment primitives, and furniture anchors. An `AnchorDefinition` has a stable ID, label, transform, `modelKey`, and optional procedural model parts. `RoomSpecCatalog` holds the active room in static state, loads `MemPalaceRoomSpec` on demand, supplies defaults, and supports replacing the room.
@@ -126,7 +128,7 @@ All runtime filenames in that table are under `Assets/Scripts/Runtime/`. The Can
 
 `MemoryPalaceExperimentController.VrStudyFocus.cs` owns explicit furniture selection and a focused learning card. `IsVrStudyFurnitureEligible()` checks study state, distance, membership, and narrated-route eligibility. `TryEnterVrStudyFocus()` records the selected item while joystick navigation, configured walking gain, and native head tracking remain available. Opening or closing the card does not require recentering the sticks.
 
-Ray selection respects nearer furniture occlusion. The focused card is instantiated from `Assets/Resources/UI/VrStudyPanel.prefab`. `VrStudyPanelView` owns its serialized content references and button bindings; the controller supplies data and action eligibility through a serialized prefab-view field, with a Resources fallback. It uses a world-space Canvas anchored 0.5 m in front of the selected furniture at a fixed height of 1 m and rotates about the vertical axis toward the participant. Within 0.25 m horizontally of that anchor, the panel shifts outward to keep its vertical plane at least 0.25 m from the headset, then returns to the furniture anchor when the participant steps away. Editing an older scene Study Panel template does not change this prefab.
+Ray selection respects nearer furniture occlusion. The focused card is instantiated from `Assets/Resources/UI/VrStudyPanel.prefab`. `VrStudyPanelView` owns its serialized content references and button bindings; the controller supplies data and action eligibility through a serialized prefab-view field, with a Resources fallback. It uses a world-space Canvas anchored 0.5 m in front of the selected furniture at the world-space eye height sampled when the panel opens and rotates about the vertical axis toward the participant. Within 0.25 m horizontally of that anchor, the panel shifts outward to keep its vertical plane at least 0.25 m from the headset, then returns to the furniture anchor when the participant steps away. Editing an older scene Study Panel template does not change this prefab.
 
 Comfort behavior is split across `.VrComfort.cs`, `VrPeripheralBlur.cs`, and `VrPeripheralBlurRendererFeature.cs`, with shaders under Resources. The renderer feature integrates peripheral blur with URP; controller code handles the movement-related vignette state.
 

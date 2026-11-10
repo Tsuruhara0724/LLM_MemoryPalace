@@ -135,21 +135,21 @@ namespace MemPalaceLLM.Editor
                 var cardPosition = rect.position;
                 Expect(Mathf.Approximately(cardPosition.x, bounds.center.x) &&
                        Mathf.Approximately(cardPosition.z, bounds.min.z - 0.5f) &&
-                       Mathf.Approximately(cardPosition.y, 1f),
-                    "The card sits 0.5 m in front of the furniture at a fixed height of 1 m.");
+                       Mathf.Approximately(cardPosition.y, originalPosition.y),
+                    "The card sits 0.5 m in front of the furniture at the eye height sampled on entry.");
                 var airConditionerItem = new MnemonicItemData { word = "burbuja", anchorId = "focus_wall_unit" };
                 points[airConditionerItem.word] = points[first.word];
                 furnitureRoots[airConditionerItem.anchorId] = furniture.transform;
                 var airConditionerCardPosition = (Vector3)Call(controller, "GetVrStudyPanelPosition", airConditionerItem);
-                Expect(Vector3.Distance(airConditionerCardPosition, cardPosition + Vector3.up * 0.20f) < 0.0001f,
-                    "Only the air conditioner card is lifted by 0.20 m, without moving its horizontal position.");
+                Expect(Vector3.Distance(airConditionerCardPosition, cardPosition) < 0.0001f,
+                    "Air conditioner cards use the same eye height as other furniture.");
                 furnitureRoots.Remove(airConditionerItem.anchorId);
                 points.Remove(airConditionerItem.word);
                 var cardRotation = rect.rotation;
-                camera.transform.SetPositionAndRotation(originalPosition + Vector3.right, Quaternion.Euler(0f, 135f, 0f));
+                camera.transform.SetPositionAndRotation(originalPosition + Vector3.right + Vector3.up * 0.2f, Quaternion.Euler(0f, 135f, 0f));
                 Call(controller, "UpdateVrStudyFocusHud");
                 Expect(rect.position == cardPosition && Quaternion.Angle(cardRotation, rect.rotation) > 1f,
-                    "The card turns toward the viewer's new position without moving.");
+                    "The card turns toward the viewer without following later head translation or height changes.");
                 foreach (var approach in new[] { Vector3.back * 0.1f, Vector3.right * 0.1f, Vector3.forward * 0.05f, Vector3.zero })
                 {
                     camera.transform.position = cardPosition + approach;
@@ -362,10 +362,23 @@ namespace MemPalaceLLM.Editor
             var inputManager = typeof(InputSystem).GetField("s_Manager", BindingFlags.Static | BindingFlags.NonPublic).GetValue(null);
             var editModeUpdates = inputManager.GetType().GetProperty("runPlayerUpdatesInEditMode");
             var originalEditModeUpdates = (bool)editModeUpdates.GetValue(inputManager);
-            var gamepad = InputSystem.AddDevice<Gamepad>();
-            using var moveAction = new InputAction("Regression movement", InputActionType.Value, gamepad.leftStick.path, expectedControlType: "Vector2");
+            // OpenXR's DPad device can shadow the built-in Dpad control layout
+            // (layout names are case-insensitive). Keep this fixture independent
+            // of enabled XR features without replacing either global layout.
+            const string dpadLayout = "MemoryPalaceCheckDpadControl";
+            const string gamepadLayout = "MemoryPalaceCheckGamepad";
+            Gamepad gamepad = null;
+            InputAction moveAction = null;
             try
             {
+                InputSystem.RegisterLayout<DpadControl>(dpadLayout);
+                InputSystem.RegisterLayout(@"{
+                    ""name"": ""MemoryPalaceCheckGamepad"",
+                    ""extend"": ""Gamepad"",
+                    ""controls"": [{ ""name"": ""dpad"", ""layout"": ""MemoryPalaceCheckDpadControl"" }]
+                }");
+                gamepad = (Gamepad)InputSystem.AddDevice(gamepadLayout);
+                moveAction = new InputAction("Regression movement", InputActionType.Value, gamepad.leftStick.path, expectedControlType: "Vector2");
                 editModeUpdates.SetValue(inputManager, true);
                 moveAction.Enable();
                 Set(controller, "vrMoveAction", moveAction);
@@ -379,8 +392,10 @@ namespace MemPalaceLLM.Editor
             finally
             {
                 Set(controller, "vrMoveAction", originalAction);
-                moveAction.Disable();
-                InputSystem.RemoveDevice(gamepad);
+                moveAction?.Dispose();
+                if (gamepad != null) InputSystem.RemoveDevice(gamepad);
+                InputSystem.RemoveLayout(gamepadLayout);
+                InputSystem.RemoveLayout(dpadLayout);
                 originalGamepad?.MakeCurrent();
                 editModeUpdates.SetValue(inputManager, originalEditModeUpdates);
                 typeof(InputSystem).GetMethod("Update", BindingFlags.Static | BindingFlags.NonPublic,

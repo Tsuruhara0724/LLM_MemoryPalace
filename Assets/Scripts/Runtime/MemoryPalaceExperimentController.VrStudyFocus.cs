@@ -70,8 +70,6 @@ namespace MemPalaceLLM
         private Vector3 GetVrStudyPanelPosition(MnemonicItemData item)
         {
             const float clearanceMeters = 0.5f;
-            const float panelHeightMeters = 1f;
-            const float airConditionerPanelLiftMeters = 0.20f;
             var bounds = new Bounds(studyItemRevealPoints[item.word], Vector3.zero);
             if (studyFurnitureRoots.TryGetValue(item.anchorId, out var furniture) && furniture != null)
             {
@@ -98,9 +96,8 @@ namespace MemPalaceLLM
             var ray = new Ray(outside, -towardViewer);
             var surface = bounds.IntersectRay(ray, out var distance) ? ray.GetPoint(distance) : bounds.center;
             var position = surface + towardViewer * clearanceMeters;
-            var isAirConditioner = RoomSpecCatalog.TryGetAnchor(item.anchorId, out var anchor) &&
-                                   string.Equals(anchor.modelKey, "air_conditioner", StringComparison.OrdinalIgnoreCase);
-            position.y = panelHeightMeters + (isAirConditioner ? airConditionerPanelLiftMeters : 0f);
+            // Sample eye height when opening; keep that world height while the card is open.
+            position.y = runtimeCamera.transform.position.y;
             return position;
         }
 
