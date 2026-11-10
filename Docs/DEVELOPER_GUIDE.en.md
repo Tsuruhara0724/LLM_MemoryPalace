@@ -170,10 +170,10 @@ The offline inflection table supports common regular and irregular verbs, plural
 ### VR uses click-to-learn, not automatic proximity popups
 
 - Approaching and facing the correct furniture still highlights it. Highlighting alone opens no card and starts no narration.
-- Point the right-hand ray at the furniture model and press the trigger. Distance, route order, and occlusion checks must pass before the fixed-screen learning card opens.
+- Point the right-hand ray at the furniture model and press A. Distance, route order, and occlusion checks must pass before the fixed-screen learning card opens. A also selects UI controls and recall answers; X is unbound in this workflow.
 - While learning, joystick translation, snap turning, and amplified physical walking pause. Native head position and orientation tracking remain active; the camera is not forcibly frozen in space.
 - The left stick moves; horizontal input on the right stick produces 30-degree snap turns. Recenter the sticks after closing a card before movement resumes.
-- Right-hand `A` / left-hand `X` captures a scene view with the learning UI hidden.
+- Either side `Grip` captures a scene view with the learning UI hidden. A/X and clickable VR screenshot controls do not capture. Main triggers only perform the narration-gated Next shortcut, not UI selection.
 - The first-pass route cannot be skipped. **Next furniture** unlocks after narration. **Finish learning** requires route completion and a snapshot for every target.
 
 See [VR_CLICK_TO_LEARN.md](VR_CLICK_TO_LEARN.md) for fallback, tracking-loss, and replay behavior. `Docs/ParticipantGuides/VR_Learning_Guide_EN_JA.png` describes the old automatic / gaze interaction and is not a current participant handout.

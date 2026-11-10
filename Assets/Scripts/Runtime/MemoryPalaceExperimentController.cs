@@ -313,7 +313,6 @@ namespace MemPalaceLLM
         private InputAction vrRightTriggerAction;
         private InputAction vrLeftTriggerValueAction;
         private InputAction vrRightTriggerValueAction;
-        private InputAction vrLeftPrimaryAction;
         private InputAction vrRightPrimaryAction;
         private InputAction vrRightPointerPositionAction;
         private InputAction vrRightPointerRotationAction;
@@ -1969,7 +1968,7 @@ namespace MemPalaceLLM
                         key = "study_find_" + routeKeySuffix;
                         title = "Find " + routeItem.anchorLabel;
                         body = UsesVrClickToStudy()
-                            ? "Approach the highlighted furniture, point at it and press the trigger to learn."
+                            ? "Approach the highlighted furniture, point at it and press A to learn."
                             : "Bring the furniture into the centre of view and hold your gaze steady.";
                         return true;
                     case VoiceRoutePhase.PlayingStorySegment:
@@ -1978,13 +1977,13 @@ namespace MemPalaceLLM
                         key = "study_listen_" + routeKeySuffix;
                         title = "Word image ready";
                         body = UsesVrClickToStudy()
-                            ? "Movement is paused. Listen to the word and story; A/X saves this furniture view."
+                            ? "Movement is paused. Listen to the word and story; Grip saves this furniture view."
                             : "Keep the furniture and fixed word image in view while listening.";
                         return true;
                     case VoiceRoutePhase.WaitingForStoryAdvance:
                         key = "study_continue_" + routeKeySuffix;
                         title = "Continue";
-                        body = "Press either trigger, or the arrow beside the subtitle, for the next memory.";
+                        body = "Press either trigger for Next, or point at the Next button and press A.";
                         return true;
                 }
             }
@@ -1994,7 +1993,7 @@ namespace MemPalaceLLM
                 key = "study_select_" + savedSnapshotCount;
                 title = "Choose furniture";
                 body = UsesVrClickToStudy()
-                    ? "Approach a highlighted furniture model and click it with the controller trigger."
+                    ? "Approach a highlighted furniture model, point at it and press A."
                     : "Bring a furniture anchor into the centre of view and hold your gaze steady.";
                 return true;
             }
@@ -7831,8 +7830,9 @@ namespace MemPalaceLLM
                 var archivePath = Path.Combine(packageFolder, fileStem + ".json");
                 latestPath = Path.Combine(packageFolder, LatestVRSessionPackageFileName);
                 var json = JsonUtility.ToJson(package, true);
-                File.WriteAllText(archivePath, json, Encoding.UTF8);
-                File.WriteAllText(latestPath, json, Encoding.UTF8);
+                var utf8WithoutBom = new UTF8Encoding(false);
+                File.WriteAllText(archivePath, json, utf8WithoutBom);
+                File.WriteAllText(latestPath, json, utf8WithoutBom);
                 LogInteraction("vr_session_package_written", string.Empty, string.Empty, latestPath);
                 return true;
             }
@@ -8201,7 +8201,7 @@ namespace MemPalaceLLM
                 try
                 {
                     var json = File.ReadAllText(path, Encoding.UTF8);
-                    var package = JsonUtility.FromJson<VRSessionPackage>(json);
+                    var package = ParseVRSessionPackageJson(json);
                     if (!TryApplyRemoteSessionPackage(package, path, out var error))
                     {
                         remoteSessionPackageStatus = "Local package rejected: " + error;
@@ -8282,7 +8282,7 @@ namespace MemPalaceLLM
             VRSessionPackage package = null;
             try
             {
-                package = JsonUtility.FromJson<VRSessionPackage>(json);
+                package = ParseVRSessionPackageJson(json);
             }
             catch (Exception ex)
             {
@@ -8314,6 +8314,13 @@ namespace MemPalaceLLM
             {
                 EnterRemoteSessionPackageStudy();
             }
+        }
+
+        private static VRSessionPackage ParseVRSessionPackageJson(string json)
+        {
+            // File.ReadAllText consumes a UTF-8 BOM; downloaded text can still include it.
+            // Accept existing exports without rewriting their story or session data.
+            return JsonUtility.FromJson<VRSessionPackage>(json?.TrimStart('\uFEFF'));
         }
 
         private bool TryApplyRemoteSessionPackage(VRSessionPackage package, string sourceUrl, out string error)
@@ -23752,13 +23759,13 @@ namespace MemPalaceLLM
             if (stage == ExperimentStage.Recall || stage == ExperimentStage.Result)
             {
                 UpdateVrRecallPanelText();
-                statusMessage = "VR immediate post-test ready. Point at an image and press either trigger.";
+                statusMessage = "VR immediate post-test ready. Point at an image and press A.";
             }
             else
             {
                 UpdateVrStudyPanelText();
                 statusMessage = stage == ExperimentStage.Study && studyAwaitingParticipantStart
-                    ? $"VR room ready. Press either trigger/A/X, or aim at Start for one second. Physical walking is {vrPhysicalWalkingGain:F2}x."
+                    ? $"VR room ready. Point at Start and press A, or aim at Start for one second. Physical walking is {vrPhysicalWalkingGain:F2}x."
                     : $"VR ready. Physical walking is {vrPhysicalWalkingGain:F2}x; left stick translates in all directions; stop moving before using right-stick snap turns.";
             }
 
@@ -23772,7 +23779,7 @@ namespace MemPalaceLLM
                 return;
             }
 
-            var ray = BuildVrPointerRay(out var hasControllerRay);
+            var ray = BuildVrPointerRay(out _);
             var itemHitPoint = ray.origin + ray.direction * VrPointerDistance;
             StudyInteractable pointedInteractable = null;
             MnemonicItemData pointedFurniture = null;
@@ -23820,9 +23827,7 @@ namespace MemPalaceLLM
                 directTriggerPressed;
             var primaryPressed =
                 GetXrButton(rightHand, XRCommonUsages.primaryButton) ||
-                GetXrButton(leftHand, XRCommonUsages.primaryButton) ||
                 (vrRightPrimaryAction != null && vrRightPrimaryAction.IsPressed()) ||
-                (vrLeftPrimaryAction != null && vrLeftPrimaryAction.IsPressed()) ||
                 directPrimaryPressed;
             var gripPressed =
                 GetXrButton(rightHand, XRCommonUsages.gripButton) ||
@@ -23830,14 +23835,14 @@ namespace MemPalaceLLM
                 GetXrButton(leftHand, XRCommonUsages.gripButton) ||
                 GetXrAxisPressed(leftHand, XRCommonUsages.grip) ||
                 directGripPressed;
-            if (UsesVrClickToStudy())
-                ReadVrStudyClickEdges(ref triggerPressed, ref primaryPressed, ref gripPressed);
+            ReadVrStudyClickEdges(ref triggerPressed, ref primaryPressed, ref gripPressed);
             var editorMousePressed = Mouse.current != null && Mouse.current.leftButton.wasPressedThisFrame;
             var editorKeyPressed = Keyboard.current != null &&
                                    (Keyboard.current.enterKey.wasPressedThisFrame ||
                                     Keyboard.current.spaceKey.wasPressedThisFrame);
-            var selectPressed = triggerPressed || primaryPressed || gripPressed || editorMousePressed || editorKeyPressed;
-            var capturePressed = primaryPressed || gripPressed;
+            var press = ResolveVrPointerPress(triggerPressed, primaryPressed, gripPressed,
+                editorMousePressed || editorKeyPressed);
+            var selectPressed = press == VrPointerPress.Select;
 
             if (stage == ExperimentStage.Study && studyAwaitingParticipantStart)
             {
@@ -23868,32 +23873,48 @@ namespace MemPalaceLLM
                     return;
                 }
 
-                if (!selectPressed)
+                if (!selectPressed || !pointingAtStart)
                 {
                     return;
                 }
 
-                // The ready gate is intentionally global. Trigger, grip, A/X, mouse, or
-                // keyboard all start immediately, even if Quest registered the controller
-                // after this panel was created. Gaze dwell remains a no-button fallback.
+                // A selects Start just like any other UI control. Keep the existing dwell fallback.
                 BeginLearningAfterParticipantReady();
                 nextVrActionTime = Time.unscaledTime + VrActionCooldownSeconds;
                 return;
             }
 
-            // A/X or grip is a dedicated snapshot shortcut once a learning card is open,
-            // even if the pointer happens to be over a different screen button.
-            if (IsVrStudyFocusActive() && capturePressed)
+            if (Time.unscaledTime < nextVrActionTime)
             {
-                if (!isCapturingSnapshot && Time.unscaledTime >= nextVrActionTime)
+                return;
+            }
+
+            // Grip is exclusively a snapshot shortcut, regardless of the pointed UI control.
+            if (press == VrPointerPress.Capture)
+            {
+                var captureItem = IsVrStudyFocusActive() ? vrFocusedStudyItem : selectedStudyItem;
+                if (stage == ExperimentStage.Study && captureItem != null && !isCapturingSnapshot)
                 {
-                    StartCoroutine(CaptureMemorySnapshotRoutine(vrFocusedStudyItem));
+                    StartCoroutine(CaptureMemorySnapshotRoutine(captureItem));
                     nextVrActionTime = Time.unscaledTime + VrActionCooldownSeconds;
                 }
                 return;
             }
 
-            if (selectPressed && progressHasPriority && pointedProgress != null && Time.unscaledTime >= nextVrActionTime)
+            // The main trigger only advances Next, with the existing narration/focus gates.
+            // It cannot activate a pointed button, seek bar, furniture or recall answer.
+            if (press == VrPointerPress.Next)
+            {
+                if (vrFurnitureFocusModeActive && voiceRoutePhase == VoiceRoutePhase.WaitingForStoryAdvance && !isCapturingSnapshot)
+                {
+                    if (UsesVrClickToStudy()) ContinueFromVrStudyFocus();
+                    else AdvanceVoiceRouteAfterStorySegment(true);
+                    nextVrActionTime = Time.unscaledTime + VrActionCooldownSeconds;
+                }
+                return;
+            }
+
+            if (selectPressed && progressHasPriority && pointedProgress != null)
             {
                 var localHit = pointedProgress.transform.InverseTransformPoint(progressHitPoint);
                 var normalized = Mathf.Clamp01(localHit.x / Mathf.Max(1f, pointedProgress.Width));
@@ -23904,11 +23925,6 @@ namespace MemPalaceLLM
                 return;
             }
 
-            if (Time.unscaledTime < nextVrActionTime)
-            {
-                return;
-            }
-
             if (selectPressed && buttonHasPriority && pointedButton != null)
             {
                 HandleVrPanelButtonPress(pointedButton);
@@ -23916,23 +23932,7 @@ namespace MemPalaceLLM
                 return;
             }
 
-            // A trigger press may advance the narrated route while the word image is in
-            // focus, but only after interactive HUD controls have had first refusal.
-            // Previously this shortcut consumed the trigger before the progress track.
-            if (vrFurnitureFocusModeActive &&
-                triggerPressed &&
-                voiceRoutePhase == VoiceRoutePhase.WaitingForStoryAdvance)
-            {
-                if (UsesVrClickToStudy()) ContinueFromVrStudyFocus();
-                else AdvanceVoiceRouteAfterStorySegment(true);
-                nextVrActionTime = Time.unscaledTime + VrActionCooldownSeconds;
-                return;
-            }
-
-            var pointingAtDifferentItem = pointedItem != null &&
-                                          (selectedStudyItem == null || !string.Equals(pointedItem.word, selectedStudyItem.word, StringComparison.Ordinal));
-
-            if (selectPressed && pointedItem != null && (triggerPressed || pointingAtDifferentItem || !hasControllerRay))
+            if (selectPressed && pointedItem != null)
             {
                 SelectStudyItem(pointedItem, UsesVrClickToStudy()
                     ? "VR controller clicked the nearby furniture model."
@@ -23941,11 +23941,6 @@ namespace MemPalaceLLM
                 return;
             }
 
-            if (stage == ExperimentStage.Study && capturePressed && selectedStudyItem != null && !isCapturingSnapshot)
-            {
-                StartCoroutine(CaptureMemorySnapshotRoutine(selectedStudyItem));
-                nextVrActionTime = Time.unscaledTime + VrActionCooldownSeconds;
-            }
         }
 
         private void HandleVrPanelButtonPress(VrPanelButtonInteractable button)
@@ -24027,14 +24022,7 @@ namespace MemPalaceLLM
                     break;
 
                 case VrPanelButtonAction.CaptureSnapshot:
-                    if (selectedStudyItem == null)
-                    {
-                        return;
-                    }
-                    if (!isCapturingSnapshot)
-                    {
-                        StartCoroutine(CaptureMemorySnapshotRoutine(selectedStudyItem));
-                    }
+                    // Older scene templates can still contain this action. VR capture is Grip-only.
                     break;
 
                 case VrPanelButtonAction.PreviousImageCue:
@@ -24082,7 +24070,6 @@ namespace MemPalaceLLM
         {
             UpdateVrPanelButtonVisual(vrFocusedStudyReplay, hoveredButton == vrFocusedStudyReplay);
             UpdateVrPanelButtonVisual(vrFocusedStudyPronounce, hoveredButton == vrFocusedStudyPronounce);
-            UpdateVrPanelButtonVisual(vrFocusedStudyCapture, hoveredButton == vrFocusedStudyCapture);
             UpdateVrPanelButtonVisual(vrFocusedStudyNext, hoveredButton == vrFocusedStudyNext);
             UpdateVrPanelButtonVisual(vrGenerateButton, hoveredButton == vrGenerateButton);
             UpdateVrPanelButtonVisual(vrPreviousImageButton, hoveredButton == vrPreviousImageButton);
@@ -24374,8 +24361,7 @@ namespace MemPalaceLLM
             EnsureVrButtonAction(ref vrRightTriggerAction, "Quest Right Trigger", "<XRController>{RightHand}/triggerPressed");
             EnsureVrValueAction(ref vrLeftTriggerValueAction, "Quest Left Trigger Value", "<XRController>{LeftHand}/trigger", "Axis");
             EnsureVrValueAction(ref vrRightTriggerValueAction, "Quest Right Trigger Value", "<XRController>{RightHand}/trigger", "Axis");
-            EnsureVrButtonAction(ref vrLeftPrimaryAction, "Quest Left A X", "<XRController>{LeftHand}/primaryButton");
-            EnsureVrButtonAction(ref vrRightPrimaryAction, "Quest Right A X", "<XRController>{RightHand}/primaryButton");
+            EnsureVrButtonAction(ref vrRightPrimaryAction, "Quest Right A Select", "<XRController>{RightHand}/primaryButton");
             EnsureVrValueAction(
                 ref vrRightPointerPositionAction,
                 "Quest Right Aim Position",
@@ -24610,7 +24596,6 @@ namespace MemPalaceLLM
             DisposeVrInputAction(ref vrRightTriggerAction);
             DisposeVrInputAction(ref vrLeftTriggerValueAction);
             DisposeVrInputAction(ref vrRightTriggerValueAction);
-            DisposeVrInputAction(ref vrLeftPrimaryAction);
             DisposeVrInputAction(ref vrRightPrimaryAction);
             DisposeVrInputAction(ref vrRightPointerPositionAction);
             DisposeVrInputAction(ref vrRightPointerRotationAction);
@@ -25491,7 +25476,7 @@ namespace MemPalaceLLM
             {
                 var missingSummary = BuildMissingSnapshotSummary();
                 vrStudyHudProgressText.text = showReviewProgress
-                    ? $"Phase 2 - Review  |  {GetVoiceRouteProgressLabel()}  |  Trigger bar to jump\n{missingSummary}"
+                    ? $"Phase 2 - Review  |  {GetVoiceRouteProgressLabel()}  |  Point at bar + A to jump\n{missingSummary}"
                     : string.Empty;
             }
             if (vrStudyHudProgressFill != null)
@@ -25557,16 +25542,15 @@ namespace MemPalaceLLM
                 return;
             }
 
-            var canCapture = showLearningControls && selectedStudyItem != null && !isCapturingSnapshot;
             vrStudyHudCaptureButton.gameObject.SetActive(showLearningControls);
-            vrStudyHudCaptureButton.Enabled = canCapture;
+            vrStudyHudCaptureButton.Enabled = false;
             if (vrStudyHudCaptureButton.Label != null)
             {
                 vrStudyHudCaptureButton.Label.text = selectedStudyItem == null
-                    ? "Look at furniture to capture"
+                    ? "Select furniture with A"
                     : (HasSavedSnapshot(selectedStudyItem)
-                        ? "Replace " + selectedStudyItem.anchorLabel
-                        : "Capture " + selectedStudyItem.anchorLabel);
+                        ? "Grip: replace view"
+                        : "Grip: capture view");
             }
         }
 
@@ -25595,12 +25579,12 @@ namespace MemPalaceLLM
             }
 
             vrStudyHudFinishButton.Action = VrPanelButtonAction.CaptureSnapshot;
-            vrStudyHudFinishButton.Enabled = selectedStudyItem != null && !isCapturingSnapshot;
+            vrStudyHudFinishButton.Enabled = false;
             vrStudyHudFinishButton.Label.text = selectedStudyItem == null
                 ? "Find missing furniture"
                 : (HasSavedSnapshot(selectedStudyItem)
                     ? "Already saved"
-                    : "Capture " + selectedStudyItem.anchorLabel);
+                    : "Grip: capture view");
             vrStudyHudFinishButton.Background.color = vrStudyHudFinishButton.Enabled
                 ? new Color(0.18f, 0.22f, 0.28f, 0.96f)
                 : new Color(0.10f, 0.12f, 0.16f, 0.78f);
@@ -25668,7 +25652,7 @@ namespace MemPalaceLLM
                 20,
                 new Rect(38f, -96f, 544f, 52f),
                 new Color(0.78f, 0.86f, 0.96f)).text =
-                $"Press trigger, grip, A/X, or aim at Start for one second.\nPhysical walking is {vrPhysicalWalkingGain:F2}x; comfort vignette is enabled.";
+                $"Point at Start and press A, or aim at Start for one second.\nPhysical walking is {vrPhysicalWalkingGain:F2}x; comfort vignette is enabled.";
             vrStartLearningButton = CreateVrPanelButton(
                 gate.transform,
                 "StartLearningButton",
@@ -25889,7 +25873,7 @@ namespace MemPalaceLLM
             }
             else
             {
-                vrActionText.text = "Point at an image and press the trigger.";
+                vrActionText.text = "Point at an image and press A.";
                 vrActionText.color = new Color(0.95f, 0.86f, 0.48f);
             }
 
@@ -26123,7 +26107,7 @@ namespace MemPalaceLLM
                 vrTitleText.text = selectedStudyItem == null ? "Select furniture" : selectedStudyItem.anchorLabel;
                 vrMeaningText.text = candidate == null ? string.Empty : candidate.word + " — " + candidate.meaning;
                 vrAnchorText.text = selectedStudyItem == null
-                    ? "Point at a floating furniture marker and press the trigger."
+                    ? "Point at a floating furniture marker and press A."
                     : "Selected furniture: " + selectedStudyItem.anchorLabel;
                 vrSubtitleText.text = string.Empty;
                 vrCueText.text = "Browse the local pictures, then assign the displayed picture to the selected furniture.";
@@ -26194,7 +26178,7 @@ namespace MemPalaceLLM
                 vrActionText.text = enableVoiceGuidance
                     ? voiceRouteStatus
                     : (vrHeadTrackingActive
-                        ? "Trigger or A: inspect marker"
+                        ? "Point at a marker and press A to inspect"
                         : "No XR headset detected. Use desktop mouse and keyboard for now.");
                 return;
             }
@@ -26214,7 +26198,7 @@ namespace MemPalaceLLM
             if (hasSnapshot && memorySnapshots.TryGetValue(selectedStudyItem.word, out var snapshotTexture) && snapshotTexture != null)
             {
                 vrPreviewHeaderText.text = "Stored 3D Scene Snapshot";
-                vrPreviewInfoText.text = "This memory has a captured room-view snapshot. You can replace it with A / Grip.";
+                vrPreviewInfoText.text = "This memory has a captured room-view snapshot. You can replace it with Grip.";
                 SetVrPanelPreview(vrPreviewImage, snapshotTexture);
             }
             else if (hasLocalImage)
@@ -26238,12 +26222,12 @@ namespace MemPalaceLLM
 
             SetVrButtonState(
                 vrCaptureButton,
-                !isCapturingSnapshot,
-                hasSnapshot ? "Replace Scene Snapshot" : "Capture Scene Snapshot");
+                false,
+                hasSnapshot ? "Grip: replace view" : "Grip: capture view");
 
             var captureHint = hasSnapshot
-                ? "Use the button or press A / Grip to replace the stored room-view snapshot."
-                : "Use the buttons or press A / Grip to capture the current 3D room view.";
+                ? "Press Grip to replace the stored room-view snapshot."
+                : "Press Grip to capture the current 3D room view.";
             vrActionText.text = enableVoiceGuidance ? voiceRouteStatus : captureHint;
         }
 
@@ -26293,7 +26277,7 @@ namespace MemPalaceLLM
         {
             if (item == null || string.IsNullOrWhiteSpace(item.word))
             {
-                return "Look at the furniture location, then press A / Grip to capture the current 3D room view.";
+                return "Select the furniture with A, then press Grip to capture the current 3D room view.";
             }
 
             if (!mnemonicImageCues.TryGetValue(item.word, out var texture) || texture == null)
@@ -26302,7 +26286,7 @@ namespace MemPalaceLLM
             }
 
             var source = string.IsNullOrWhiteSpace(item.imageCuePath) ? "local placeholder" : item.imageCuePath;
-            return $"Image source: {source}. A / Grip captures the current 3D room view, not this preview image.";
+            return $"Image source: {source}. Grip captures the current 3D room view, not this preview image.";
         }
 
         private static void SetVrPanelPreview(RawImage image, Texture texture)
@@ -26394,13 +26378,13 @@ namespace MemPalaceLLM
 
             // The recording showed working Input System pointer poses while the legacy
             // InputDevices LeftHand/RightHand handles still had empty names. Read the
-            // controls directly from every tracked XR controller so button input follows
-            // the same device path that is already supplying the visible controller ray.
+            // controls directly from XR controllers. Only right-hand primary (A) selects;
+            // left-hand primary (X) must not become a selection/capture fallback.
             var devices = InputSystem.devices;
             for (var i = 0; i < devices.Count; i++)
             {
                 var device = devices[i];
-                if (device == null)
+                if (!(device is UnityEngine.InputSystem.XR.XRController))
                 {
                     continue;
                 }
@@ -26417,7 +26401,8 @@ namespace MemPalaceLLM
                 }
                 triggerPressed |= (triggerButton != null && triggerButton.isPressed) ||
                                   (triggerAxis != null && triggerAxis.ReadValue() >= 0.35f);
-                primaryPressed |= primaryButton != null && primaryButton.isPressed;
+                var isRightHand = device.usages.IndexOf(usage => usage == UnityEngine.InputSystem.CommonUsages.RightHand) >= 0;
+                primaryPressed |= isRightHand && primaryButton != null && primaryButton.isPressed;
                 gripPressed |= (gripButton != null && gripButton.isPressed) ||
                                (gripAxis != null && gripAxis.ReadValue() >= 0.45f);
 

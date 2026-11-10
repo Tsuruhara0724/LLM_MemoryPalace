@@ -14,6 +14,7 @@ namespace MemPalaceLLM.Editor
             MnemonicStoryPromptChecks.Run();
             ParticipantStoryEnglishChecks.Run();
             BuilderDeleteShortcutChecks.Run();
+            VRSessionPackageChecks.Run();
             VrStudyFocusChecks.Run();
             Debug.Log("PROJECT CHECKS PASSED: offline compatibility and interaction checks only.");
         }
@@ -31,6 +32,7 @@ namespace MemPalaceLLM.Editor
             {
                 FurniturePrefabAvailabilityChecks.Run();
                 MnemonicStoryPromptChecks.Run();
+                VRSessionPackageChecks.Run();
                 VrStudyFocusChecks.RunPreviewBatch();
             }
             catch (Exception error) { Debug.LogException(error); EditorApplication.Exit(1); }

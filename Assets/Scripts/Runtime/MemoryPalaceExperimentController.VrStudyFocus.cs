@@ -21,8 +21,18 @@ namespace MemPalaceLLM
         private RawImage vrFocusedStudyImage;
         private VrPanelButtonInteractable vrFocusedStudyReplay;
         private VrPanelButtonInteractable vrFocusedStudyPronounce;
-        private VrPanelButtonInteractable vrFocusedStudyCapture;
+        private Text vrFocusedStudyCaptureHint;
         private VrPanelButtonInteractable vrFocusedStudyNext;
+
+        private enum VrPointerPress { None, Select, Capture, Next }
+
+        private static VrPointerPress ResolveVrPointerPress(bool trigger, bool primary, bool grip, bool editorSelect)
+        {
+            // One press performs one action; Grip must never also select/advance a target.
+            if (grip) return VrPointerPress.Capture;
+            if (trigger) return VrPointerPress.Next;
+            return primary || editorSelect ? VrPointerPress.Select : VrPointerPress.None;
+        }
 
         private bool UsesVrClickToStudy()
         {
@@ -246,7 +256,8 @@ namespace MemPalaceLLM
             vrFocusedStudyStatus = CreateVrPanelText(panel.transform, "Status", 17, new Rect(32f, -350f, 616f, 48f), new Color(0.84f, 0.9f, 0.92f));
             vrFocusedStudyReplay = CreateVrPanelButton(panel.transform, "Replay", "Replay voice", new Rect(32f, -420f, 145f, 52f), VrPanelButtonAction.ReplayVoice);
             vrFocusedStudyPronounce = CreateVrPanelButton(panel.transform, "Pronounce", "Play word", new Rect(189f, -420f, 145f, 52f), VrPanelButtonAction.PronounceWord);
-            vrFocusedStudyCapture = CreateVrPanelButton(panel.transform, "Capture", "Capture view", new Rect(346f, -420f, 145f, 52f), VrPanelButtonAction.CaptureSnapshot);
+            vrFocusedStudyCaptureHint = CreateVrPanelText(panel.transform, "CaptureHint", 17, new Rect(346f, -420f, 145f, 52f), new Color(0.8f, 0.88f, 0.94f));
+            vrFocusedStudyCaptureHint.alignment = TextAnchor.MiddleCenter;
             vrFocusedStudyNext = CreateVrPanelButton(panel.transform, "Next", "Next furniture", new Rect(503f, -420f, 145f, 52f), VrPanelButtonAction.AdvanceVoiceRoute);
 
             var shader = Shader.Find("MemoryPalace/VR Study Overlay");
@@ -317,11 +328,12 @@ namespace MemPalaceLLM
             vrFocusedStudyStatus.text = voiceRoutePhase == VoiceRoutePhase.Error
                 ? "Audio unavailable. Replay to retry, or return to the room."
                 : canLeave
-                    ? (HasSavedSnapshot(item) ? "View saved. Press Next when ready." : "A / X: capture this view. Press Next when ready.")
-                    : "Listen to the word and story. A / X captures this furniture view.";
+                    ? (HasSavedSnapshot(item) ? "View saved. Trigger: Next. A: select a button." : "Grip: capture this view. Trigger: Next. A: select a button.")
+                    : "Listen to the word and story. Grip: capture. A: select a button.";
             SetVrButtonState(vrFocusedStudyReplay, enableVoiceGuidance && !debugSkipVoiceAudioForCurrentStudy, "Replay voice");
             SetVrButtonState(vrFocusedStudyPronounce, CanPlayStudyWordPronunciation(item), "Play word");
-            SetVrButtonState(vrFocusedStudyCapture, !isCapturingSnapshot, HasSavedSnapshot(item) ? "Replace view" : "Capture view");
+            vrFocusedStudyCaptureHint.text = isCapturingSnapshot ? "Saving view..."
+                : HasSavedSnapshot(item) ? "Grip: replace view" : "Grip: capture view";
             SetVrButtonState(vrFocusedStudyNext, canLeave,
                 voiceRoutePhase == VoiceRoutePhase.WaitingForStoryAdvance ? "Next furniture" : "Back to room");
         }

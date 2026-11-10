@@ -67,7 +67,7 @@ namespace MemPalaceLLM
             if (instruction != null)
             {
                 instruction.text =
-                    $"Press trigger, grip, A/X, or aim at Start for one second.\n" +
+                    $"Point at Start and press A, or aim at Start for one second.\n" +
                     $"Physical walking is {vrPhysicalWalkingGain:F2}x; comfort vignette is enabled.";
             }
             var revision = FindTemplateComponent<Text>(gate, "RuntimeRevision");

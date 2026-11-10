@@ -692,7 +692,7 @@ namespace MemPalaceLLM.Editor
 
             var startGate = CreateVrCanvas(root.transform, "VRStudyStartGateTemplate", new Vector2(620f, 270f), 0.0017f, 20, true);
             AddVrText(startGate.transform, "ReadyTitle", "Ready to begin?", 38, new Rect(28f, -30f, 564f, 58f), Color.white);
-            AddVrText(startGate.transform, "ReadyInstruction", "Press trigger, grip, A/X, or aim at Start for one second.", 20, new Rect(38f, -96f, 544f, 52f), new Color(0.78f, 0.86f, 0.96f));
+            AddVrText(startGate.transform, "ReadyInstruction", "Point at Start and press A, or aim at Start for one second.", 20, new Rect(38f, -96f, 544f, 52f), new Color(0.78f, 0.86f, 0.96f));
             AddVrButton(startGate.transform, "StartLearningButton", "Start learning", new Rect(110f, -174f, 400f, 68f), VrPanelButtonAction.StartLearning);
             AddVrText(startGate.transform, "RuntimeRevision", "VR runtime", 12, new Rect(420f, -246f, 172f, 18f), new Color(0.48f, 0.58f, 0.70f, 0.95f));
 
