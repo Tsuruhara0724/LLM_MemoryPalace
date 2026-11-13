@@ -28367,9 +28367,9 @@ MonoBehaviour:
   vrPeripheralTransitionWidth: 0.35
   vrPeripheralBlurRadius: 3.5
   vrPeripheralDarkness: 1
-  selfRoomPhysicalLengthMeters: 2
-  selfRoomPhysicalWidthMeters: 1.5
-  selfRoomVirtualMetersPerPhysicalMeter: 7.5
+  selfRoomPhysicalLengthMeters: 12
+  selfRoomPhysicalWidthMeters: 6
+  selfRoomVirtualMetersPerPhysicalMeter: 1
   showSelfRoomBuildAreaBoundary: 1
   vrPhysicalWalkingGain: 1
   vrJoystickMoveSpeed: 1.5
