@@ -34483,9 +34483,9 @@ MonoBehaviour:
   vrPeripheralBlurRadius: 3.5
   vrPeripheralDarkness: 1
   vrStudyPanelPrefab: {fileID: 2099380655138685264, guid: 9b70149394004884eba601eca91ee022, type: 3}
-  selfRoomPhysicalLengthMeters: 2
-  selfRoomPhysicalWidthMeters: 1.5
-  selfRoomVirtualMetersPerPhysicalMeter: 7.5
+  selfRoomPhysicalLengthMeters: 12
+  selfRoomPhysicalWidthMeters: 6
+  selfRoomVirtualMetersPerPhysicalMeter: 1
   showSelfRoomBuildAreaBoundary: 1
   vrPhysicalWalkingGain: 1
   vrJoystickMoveSpeed: 1.5
