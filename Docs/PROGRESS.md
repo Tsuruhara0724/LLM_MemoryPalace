@@ -23,6 +23,9 @@ Newest first. Record what changed, what was verified, and what was not.
 
 ### 2026-11-17
 
+- Builder and study-room lighting: the code no longer adds a second directional light on top of the scene's (it reuses the scene sun), ambient is now Flat with the new `roomAmbientColor` Inspector field (0.42 gray) instead of the bright default skybox, the scene `Directional Light` went from intensity 2 to 1, and the desktop camera now renders post-processing so the existing Neutral tonemapping applies. Verified in Play Mode (Builder screenshot before/after); not checked in the headset, where the room is also darker now.
+- Builder HUD hint: the second line (1-4 step, WASD move, Q/E zoom, middle-mouse rotate, wheel, Esc) was cut off because `Room_HudHint` was 28 px tall with truncation. It now stretches left of Done, wraps, and fits three lines. Validate Editable Scene UI and Run Project Checks pass.
+- Recorded BUG-002: controller ray starts at the headset camera center in Study; source review points to the camera fallback in `BuildVrPointerRay()`. Not reproduced on the headset.
 - Runtime clarified: the study runs from the PC over Meta Horizon Air Link, with no standalone Quest build. VR-07 rewritten around Stage tracking on the Quest boundary (no per-participant calibration), with manual calibration as a fallback and an Air Link spike first. VR-04 trimmed: no export to or revalidation on a separate headset build; the limits are rechecked at Study start instead.
 - Consolidated the backlog: removed the finished VR-02 and VR-06 sections and descriptions of finished work; their Quest checks are now one "Quest acceptance of finished features" section, and the VR-06 through-wall feedback question moved to the open design decisions.
 - Added VR-07 (room calibration): a "calibrate room" step to align the virtual room with the physical study floor. Today Study entry anchors the room to the participant's pose at that moment; only eye height is calibrated.
