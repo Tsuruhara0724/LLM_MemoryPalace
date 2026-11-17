@@ -10,10 +10,10 @@ Last updated: 2026-11-17. "Done" and "Open" count implementation items in the tw
 | --- | --- | --- | --- | --- | --- |
 | VR-01 | Physical walking | 3 | 3 | Fit the virtual room and furniture into the measured walking area | Offline checks; Quest pending |
 | VR-02 | World-anchored learning panel | 6 | 1 | Quest acceptance, including revisits and room rebuilds | Offline checks; Quest pending |
-| VR-03 | Controller-attached general UI | 1 | 7 | Finish and verify the compact hand HUD (in progress, uncommitted), then lock panels to the hand | Existing attachment: offline checks. Compact HUD: not yet compiled or checked |
-| VR-04 | Physical room bounds in Self room Builder | 3 | 5 | Stop the virtual scale from enlarging the area; add a PC setup for room size | Source review only; Quest pending |
+| VR-03 | Controller-attached general UI | 1 | 7 | Inventory panels, then lock them to the hand | Left-controller attachment and compact HUD: compiled, offline checks passed; Quest pending |
+| VR-04 | Physical room bounds in Self room Builder | 3 | 4 | Add a PC setup for room size; stop the virtual scale from enlarging the area | Source review only; Quest pending |
 | VR-06 | No wall collisions for the participant | 4 | 1 | Decide through-wall feedback; Quest acceptance | Compiled; Run Project Checks passed (new wall check included); Quest pending |
-| VR-07 | Room calibration | 0 | 7 | Choose the calibration method | Not started |
+| VR-07 | Room alignment (calibration) | 0 | 8 | Spike Stage tracking over Air Link | Not started |
 
 VR-05 (headset build and PC-to-headset session handoff) was removed from scope on 2026-11-17.
 
@@ -23,6 +23,7 @@ Newest first. Record what changed, what was verified, and what was not.
 
 ### 2026-11-17
 
+- Runtime clarified: the study runs from the PC over Meta Horizon Air Link, with no standalone Quest build. VR-07 rewritten around Stage tracking on the Quest boundary (no per-participant calibration), with manual calibration as a fallback and an Air Link spike first. VR-04 trimmed: no export to or revalidation on a separate headset build; the limits are rechecked at Study start instead.
 - Consolidated the backlog: removed the finished VR-02 and VR-06 sections and descriptions of finished work; their Quest checks are now one "Quest acceptance of finished features" section, and the VR-06 through-wall feedback question moved to the open design decisions.
 - Added VR-07 (room calibration): a "calibrate room" step to align the virtual room with the physical study floor. Today Study entry anchors the room to the participant's pose at that moment; only eye height is calibrated.
 - VR-06 implemented: tracked head movement and walking gain no longer collide with walls or the room footprint; joystick collision is the new off-by-default `vrJoystickWallCollision` Inspector toggle. Added the standing/seated through-wall check to **Check VR Click-to-Learn** (now 86 checks).
