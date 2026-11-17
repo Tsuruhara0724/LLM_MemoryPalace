@@ -77,7 +77,7 @@ namespace MemPalaceLLM
         private const float VrWalkingFeetStepFrequency = 1.75f;
         private const float VrWalkingFeetStride = 0.15f;
         private const float VrWalkingFeetLift = 0.11f;
-        private const float VrWalkingFeetSeparation = 0.14f;
+        private const float VrWalkingFeetSeparation = 0.10f;
         private const float VrStudyHudProgressWidth = 480f;
         private const float StudyDetailMaxDistance = 2.6f;
         private const float StudyDetailFacingDotThreshold = 0.5f;
@@ -112,16 +112,16 @@ namespace MemPalaceLLM
 
         [Header("Self Room Physical Build Area")]
         [Tooltip("Real tracked-space length on Unity X, in meters.")]
-        [SerializeField, Range(0.5f, 5.0f)]
-        private float selfRoomPhysicalLengthMeters = 2.0f;
+        [SerializeField, Range(0.5f, 12.0f)]
+        private float selfRoomPhysicalLengthMeters = 12.0f;
 
         [Tooltip("Real tracked-space width on Unity Z, in meters.")]
-        [SerializeField, Range(0.5f, 5.0f)]
-        private float selfRoomPhysicalWidthMeters = 1.5f;
+        [SerializeField, Range(0.5f, 12.0f)]
+        private float selfRoomPhysicalWidthMeters = 6.0f;
 
-        [Tooltip("Virtual build-area meters represented by one physical meter. This controls only the yellow construction boundary. 7.5 fits the bundled example room inside a 2.0 m x 1.5 m configured area.")]
+        [Tooltip("Virtual build-area meters represented by one physical meter. Keep this at 1.0 to make the yellow construction boundary match the measured room at real scale.")]
         [SerializeField, Range(1.0f, 12.0f)]
-        private float selfRoomVirtualMetersPerPhysicalMeter = 7.5f;
+        private float selfRoomVirtualMetersPerPhysicalMeter = 1.0f;
 
         [Tooltip("Draw the live self-room construction boundary while the grid room builder is open.")]
         [SerializeField]
@@ -157,6 +157,10 @@ namespace MemPalaceLLM
         private string VrStudyMovementInstructions => UsesStandingVrStudy
             ? "Walk and turn physically (1:1)."
             : "Stay seated. Use the left stick to move and the right stick to turn.";
+
+        [Header("Player Body Size (Meters)")]
+        [Tooltip("Visible shoe width (X), height (Y), and total heel-to-toe length (Z).")]
+        [SerializeField] private Vector3 vrWalkingShoeSize = new Vector3(0.10f, 0.07f, 0.26f);
 
         [Header("Editable Scene UI")]
         [Tooltip("Use the UGUI hierarchy stored in the Scene. Disable this to restore the legacy code-drawn operator UI immediately.")]
@@ -296,20 +300,20 @@ namespace MemPalaceLLM
 
         private static readonly GridFurnitureDefinition[] GridFurnitureDefinitions =
         {
-            new("door", "Door", "door", "door", GridFurnitureSnapType.Wall, new Vector2Int(1, 1), new Vector3(1.0f, 2.1f, 0.19f), "#7B5032", true, 0.0f),
-            new("bed", "Bed", "bed", "bed", GridFurnitureSnapType.Floor, new Vector2Int(2, 3), new Vector3(1.74f, 0.67f, 1.99f), "#D8D6D0", true, 0.0f),
-            new("wardrobe", "Wardrobe", "wardrobe", "wardrobe", GridFurnitureSnapType.Floor, new Vector2Int(2, 1), new Vector3(1.30f, 1.70f, 0.60f), "#7E6B55", true, 0.0f, true),
-            new("desk", "Desk", "desk", "desk", GridFurnitureSnapType.Floor, new Vector2Int(2, 1), new Vector3(1.76f, 1.05f, 0.87f), "#7A5A3B", true, 0.0f, true),
-            new("chair", "Chair", "chair", "chair", GridFurnitureSnapType.Floor, new Vector2Int(1, 1), new Vector3(0.71f, 0.90f, 0.53f), "#5C6A7A", true, 0.0f),
-            new("bookshelf", "Bookshelf", "bookshelf", "bookshelf", GridFurnitureSnapType.Floor, new Vector2Int(1, 1), new Vector3(0.86f, 1.98f, 0.69f), "#8B6A3A", true, 0.0f, true),
-            new("bathtub", "Bathtub", "bathtub", "bathtub", GridFurnitureSnapType.Floor, new Vector2Int(2, 1), new Vector3(2.98f, 1.03f, 1.35f), "#DDE7EF", true, 0.0f, true),
-            new("sofa", "Sofa", "sofa", "sofa", GridFurnitureSnapType.Floor, new Vector2Int(2, 1), new Vector3(2.67f, 1.08f, 1.23f), "#6A5C72", true, 0.0f, true),
-            new("television", "Television", "television", "television", GridFurnitureSnapType.Wall, new Vector2Int(1, 1), new Vector3(2.40f, 1.42f, 0.24f), "#252A32", false, 1.35f),
-            new("air_conditioner", "Air Conditioner", "air_conditioner", "air_conditioner", GridFurnitureSnapType.Wall, new Vector2Int(1, 1), new Vector3(1.25f, 0.32f, 0.28f), "#E6ECEF", false, 2.45f),
-            new("window", "Window", "window", "window", GridFurnitureSnapType.Wall, new Vector2Int(1, 1), new Vector3(1.06f, 1.11f, 0.06f), "#779CCB", false, 1.45f),
-            new("lamp", "Lamp", "lamp", "lamp", GridFurnitureSnapType.Floor, new Vector2Int(1, 1), new Vector3(0.48f, 1.81f, 0.48f), "#FFD98A", true, 0.0f),
-            new("plant", "Plant", "plant", "plant", GridFurnitureSnapType.Floor, new Vector2Int(1, 1), new Vector3(0.80f, 1.49f, 0.82f), "#6F8F5D", true, 0.0f),
-            new("toilet", "Toilet", "toilet", "toilet", GridFurnitureSnapType.Floor, new Vector2Int(1, 1), new Vector3(0.71f, 1.58f, 1.25f), "#E9ECEF", true, 0.0f, true)
+            new("door", "Door", "door", "door", GridFurnitureSnapType.Wall, new Vector3(1.001881f, 2.100000f, 0.186768f), "#7B5032", true, 0.0f),
+            new("bed", "Bed", "bed", "bed", GridFurnitureSnapType.Floor, new Vector3(1.178726f, 0.712031f, 1.800000f), "#D8D6D0", true, 0.0f),
+            new("wardrobe", "Wardrobe", "wardrobe", "wardrobe", GridFurnitureSnapType.Floor, new Vector3(1.373847f, 1.800000f, 0.629201f), "#7E6B55", true, 0.0f, true),
+            new("desk", "Desk", "desk", "desk", GridFurnitureSnapType.Floor, new Vector3(1.256140f, 0.750000f, 0.622525f), "#7A5A3B", true, 0.0f, true),
+            new("chair", "Chair", "chair", "chair", GridFurnitureSnapType.Floor, new Vector3(1.000000f, 1.265079f, 0.750058f), "#5C6A7A", true, 0.0f),
+            new("bookshelf", "Bookshelf", "bookshelf", "bookshelf", GridFurnitureSnapType.Floor, new Vector3(0.884565f, 1.800000f, 0.718503f), "#8B6A3A", true, 0.0f, true),
+            new("bathtub", "Bathtub", "bathtub", "bathtub", GridFurnitureSnapType.Floor, new Vector3(1.700000f, 0.591846f, 0.771485f), "#DDE7EF", true, 0.0f, true),
+            new("sofa", "Sofa", "sofa", "sofa", GridFurnitureSnapType.Floor, new Vector3(1.500000f, 0.809614f, 0.850000f), "#6A5C72", true, 0.0f, true),
+            new("television", "Television", "television", "television", GridFurnitureSnapType.Wall, new Vector3(1.220000f, 0.716928f, 0.120180f), "#252A32", false, 1.35f),
+            new("air_conditioner", "Air Conditioner", "air_conditioner", "air_conditioner", GridFurnitureSnapType.Wall, new Vector3(0.900000f, 0.231833f, 0.200151f), "#E6ECEF", false, 2.45f),
+            new("window", "Window", "window", "window", GridFurnitureSnapType.Wall, new Vector3(1.200000f, 1.259227f, 0.068381f), "#779CCB", false, 1.45f),
+            new("lamp", "Lamp", "lamp", "lamp", GridFurnitureSnapType.Floor, new Vector3(0.428262f, 1.650000f, 0.428262f), "#FFD98A", true, 0.0f),
+            new("plant", "Plant", "plant", "plant", GridFurnitureSnapType.Floor, new Vector3(0.645474f, 1.200000f, 0.660488f), "#6F8F5D", true, 0.0f),
+            new("toilet", "Toilet", "toilet", "toilet", GridFurnitureSnapType.Floor, new Vector3(0.357426f, 0.800000f, 0.631803f), "#E9ECEF", true, 0.0f, true)
         };
 
         private DemoDataLibrary library;
@@ -4434,6 +4438,8 @@ namespace MemPalaceLLM
                 }
 
                 var cell = new Vector2Int(gridX, gridZ);
+                preview.position = GetGridWallMountedPosition(definition, cell, wallDirection);
+                preview.rotationEuler = new Vector3(0f, GetGridWallYaw(wallDirection), 0f);
                 if (!IsGridCellInsideSelfRoomBuildArea(cell))
                 {
                     preview.isValid = false;
@@ -4448,12 +4454,16 @@ namespace MemPalaceLLM
                     return preview;
                 }
 
-                preview.position = GetGridWallMountedPosition(definition, cell, wallDirection);
-                preview.rotationEuler = new Vector3(0f, GetGridWallYaw(wallDirection), 0f);
                 return preview;
             }
 
             var footprint = GetGridFurnitureFootprint(definition, preview.rotation);
+            // Keep invalid previews at the hovered location too, rather than at world zero.
+            preview.position = new Vector3(
+                (gridX + footprint.x * 0.5f) * GridRoomCellSize,
+                GridRoomFloorThickness + Mathf.Max(0.05f, definition.scale.y * 0.5f),
+                (gridZ + footprint.y * 0.5f) * GridRoomCellSize);
+            preview.rotationEuler = new Vector3(0f, preview.rotation, 0f);
             for (int x = 0; x < footprint.x; x++)
             {
                 for (int z = 0; z < footprint.y; z++)
@@ -4475,12 +4485,6 @@ namespace MemPalaceLLM
                 }
             }
 
-            var center = new Vector3(
-                (gridX + footprint.x * 0.5f) * GridRoomCellSize,
-                Mathf.Max(0.05f, definition.scale.y * 0.5f),
-                (gridZ + footprint.y * 0.5f) * GridRoomCellSize);
-            preview.position = center;
-            preview.rotationEuler = new Vector3(0f, preview.rotation, 0f);
             return preview;
         }
 
@@ -4508,7 +4512,8 @@ namespace MemPalaceLLM
             }
 
             position += inward * 0.01f;
-            position.y = definition.fixedHeight > 0f ? definition.fixedHeight : Mathf.Max(0.05f, definition.scale.y * 0.5f);
+            position.y = GridRoomFloorThickness + (definition.fixedHeight > 0f
+                ? definition.fixedHeight : Mathf.Max(0.05f, definition.scale.y * 0.5f));
             return position;
         }
 
@@ -5231,14 +5236,14 @@ namespace MemPalaceLLM
                 return 1.0f;
             }
 
-            return Mathf.Clamp(value, 0.5f, 5.0f);
+            return Mathf.Clamp(value, 0.5f, 12.0f);
         }
 
         private float NormalizeSelfRoomVirtualScale(float value)
         {
             if (float.IsNaN(value) || float.IsInfinity(value))
             {
-                return 7.5f;
+                return 1.0f;
             }
 
             return Mathf.Clamp(value, 1.0f, 12.0f);
@@ -22708,8 +22713,8 @@ namespace MemPalaceLLM
         private void CreatePlacementGhost(AnchorDefinition anchor, Transform parent, Color color)
         {
             var renderScale = GetFurnitureRenderScale(anchor);
-            var width = Mathf.Max(0.55f, renderScale.x * 1.18f);
-            var depth = Mathf.Max(0.55f, renderScale.z * 1.18f);
+            var width = renderScale.x;
+            var depth = renderScale.z;
             var y = -renderScale.y * 0.5f + 0.035f;
             var line = 0.035f;
 
@@ -23665,8 +23670,10 @@ namespace MemPalaceLLM
                 return false;
             }
 
-            var lower = new Vector3(headPosition.x, 0.38f, headPosition.z);
-            var upper = new Vector3(headPosition.x, 1.48f, headPosition.z);
+            var floorY = ResolveVrWalkingFeetFloorY(headPosition);
+            var lower = new Vector3(headPosition.x, floorY + VrPlayerCollisionRadius + VrCollisionSkin, headPosition.z);
+            var upper = new Vector3(headPosition.x,
+                Mathf.Max(lower.y, headPosition.y + 0.10f - VrPlayerCollisionRadius), headPosition.z);
             var hits = Physics.CapsuleCastAll(
                 lower,
                 upper,
@@ -24726,26 +24733,30 @@ namespace MemPalaceLLM
 
             var trouserColor = new Color(0.10f, 0.15f, 0.22f, 1f);
             var shoeColor = new Color(0.72f, 0.78f, 0.82f, 1f);
+            var shoe = new Vector3(
+                float.IsFinite(vrWalkingShoeSize.x) ? Mathf.Clamp(vrWalkingShoeSize.x, 0.07f, 0.14f) : 0.10f,
+                float.IsFinite(vrWalkingShoeSize.y) ? Mathf.Clamp(vrWalkingShoeSize.y, 0.04f, 0.12f) : 0.07f,
+                float.IsFinite(vrWalkingShoeSize.z) ? Mathf.Clamp(vrWalkingShoeSize.z, 0.20f, 0.34f) : 0.26f);
             CreateVrWalkingFootPart(
                 footRoot,
                 "LowerLeg",
                 PrimitiveType.Cylinder,
-                new Vector3(0f, 0.35f, -0.02f),
-                new Vector3(0.07f, 0.25f, 0.07f),
+                new Vector3(0f, 0.28f, -0.02f),
+                new Vector3(0.045f, 0.18f, 0.045f),
                 trouserColor);
             CreateVrWalkingFootPart(
                 footRoot,
                 "Shoe",
                 PrimitiveType.Cube,
-                new Vector3(0f, 0.075f, 0.10f),
-                new Vector3(0.20f, 0.10f, 0.30f),
+                new Vector3(0f, shoe.y * 0.5f, shoe.z * 0.125f),
+                new Vector3(shoe.x, shoe.y, shoe.z * 0.75f),
                 shoeColor);
             CreateVrWalkingFootPart(
                 footRoot,
                 "Toe",
                 PrimitiveType.Sphere,
-                new Vector3(0f, 0.075f, 0.235f),
-                new Vector3(0.19f, 0.095f, 0.18f),
+                new Vector3(0f, shoe.y * 0.5f, shoe.z * 0.5f),
+                new Vector3(shoe.x * 0.95f, shoe.y, shoe.z * 0.5f),
                 shoeColor);
             return footRoot;
         }
@@ -24763,7 +24774,8 @@ namespace MemPalaceLLM
             if (collider != null)
             {
                 collider.enabled = false;
-                Destroy(collider);
+                if (Application.isPlaying) Destroy(collider);
+                else DestroyImmediate(collider);
             }
 
             var renderer = part.GetComponent<Renderer>();
@@ -29550,7 +29562,6 @@ namespace MemPalaceLLM
                 string anchorType,
                 string modelKey,
                 GridFurnitureSnapType snapType,
-                Vector2Int footprint,
                 Vector3 scale,
                 string colorHex,
                 bool canRotate,
@@ -29563,8 +29574,7 @@ namespace MemPalaceLLM
                 this.anchorType = anchorType;
                 this.modelKey = modelKey;
                 this.snapType = snapType;
-                this.footprint = footprint;
-                this.scale = scale;
+                fallbackScale = scale;
                 this.colorHex = colorHex;
                 this.canRotate = canRotate;
                 this.fixedHeight = fixedHeight;
@@ -29577,8 +29587,42 @@ namespace MemPalaceLLM
             public string anchorType;
             public string modelKey;
             public GridFurnitureSnapType snapType;
-            public Vector2Int footprint;
-            public Vector3 scale;
+            // Grid cells reserve enough full square meters for the measured prefab.
+            public Vector2Int footprint => new Vector2Int(
+                Mathf.Max(1, Mathf.CeilToInt(scale.x / GridRoomCellSize - 0.001f)),
+                Mathf.Max(1, Mathf.CeilToInt(scale.z / GridRoomCellSize - 0.001f)));
+            private readonly Vector3 fallbackScale;
+            private Vector3 measuredScale;
+            private Vector3 measuredRootScale;
+            private Quaternion measuredRootRotation;
+            private GameObject measuredPrefab;
+            public Vector3 scale
+            {
+                get
+                {
+                    var prefab = Resources.Load<GameObject>("FurniturePrefabs/" + modelKey);
+                    if (prefab == null) return fallbackScale;
+                    if (prefab == measuredPrefab && prefab.transform.localScale == measuredRootScale &&
+                        prefab.transform.localRotation == measuredRootRotation) return measuredScale;
+                    if (!FurniturePrefabAvailability.IsUsable(prefab, out _) ||
+                        !TryGetFurniturePrefabBounds(prefab.transform, out var bounds)) return fallbackScale;
+                    // Root-space bounds exclude the authored unit conversion and axis correction.
+                    // Apply both, while discarding the saved scene position just as rendering does.
+                    var matrix = Matrix4x4.TRS(Vector3.zero, prefab.transform.localRotation, prefab.transform.localScale);
+                    var transformed = new Bounds(matrix.MultiplyPoint3x4(bounds.center), Vector3.zero);
+                    for (var x = 0; x < 2; x++)
+                    for (var y = 0; y < 2; y++)
+                    for (var z = 0; z < 2; z++)
+                        transformed.Encapsulate(matrix.MultiplyPoint3x4(new Vector3(
+                            x == 0 ? bounds.min.x : bounds.max.x,
+                            y == 0 ? bounds.min.y : bounds.max.y,
+                            z == 0 ? bounds.min.z : bounds.max.z)));
+                    measuredPrefab = prefab;
+                    measuredRootScale = prefab.transform.localScale;
+                    measuredRootRotation = prefab.transform.localRotation;
+                    return measuredScale = transformed.size;
+                }
+            }
             public string colorHex;
             public bool canRotate;
             public float fixedHeight;

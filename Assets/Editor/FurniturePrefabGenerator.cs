@@ -55,6 +55,9 @@ namespace MemPalaceLLM
                 AddBox(root.transform, "FaucetStem", new Vector3(-0.34f, 0.78f, 0.26f), new Vector3(0.05f, 0.30f, 0.05f), metal);
                 AddBox(root.transform, "FaucetHead", new Vector3(-0.22f, 0.91f, 0.20f), new Vector3(0.25f, 0.05f, 0.08f), metal);
 
+                // Match the meter-scale bathtub envelope, including the faucet.
+                root.transform.localScale = new Vector3(1.4166667f, 0.6329904f, 0.96435625f);
+
                 PrefabUtility.SaveAsPrefabAsset(root, BathtubPrefabPath);
                 AssetDatabase.SaveAssets();
                 AssetDatabase.Refresh();

@@ -11,6 +11,7 @@ namespace MemPalaceLLM.Editor
         public static void Run()
         {
             FurniturePrefabAvailabilityChecks.Run();
+            FurnitureMetricScaleChecks.Run();
             MnemonicStoryPromptChecks.Run();
             ParticipantStoryEnglishChecks.Run();
             ExperimentRegressionChecks.Run();
