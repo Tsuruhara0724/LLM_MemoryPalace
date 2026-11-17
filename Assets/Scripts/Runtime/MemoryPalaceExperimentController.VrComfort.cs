@@ -1,4 +1,6 @@
 using Oculus.Interaction;
+using Oculus.Interaction.Locomotion;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace MemPalaceLLM
@@ -44,6 +46,39 @@ namespace MemPalaceLLM
         private float vrPeripheralDarkness = 1f;
 
         private VrPeripheralBlur vrPeripheralBlur;
+        private readonly List<(Behaviour component, bool enabled)> suppressedMetaVignettes = new();
+
+        private void AcquireExclusiveMetaVignette()
+        {
+            if (metaComfortVignette == null || metaCameraRig == null || suppressedMetaVignettes.Count > 0)
+                return;
+
+            foreach (var other in metaCameraRig.GetComponentsInChildren<TunnelingEffect>(true))
+            {
+                if (other == metaComfortVignette) continue;
+                var originalRendererEnabled = other.enabled;
+                // Suppress the SDK mask and its writers, not the Locomotor or controller input.
+                foreach (var driver in other.GetComponents<Behaviour>())
+                {
+                    if (!(driver is LocomotionTunneling) && !(driver is WallPenetrationTunneling)) continue;
+                    suppressedMetaVignettes.Add((driver, driver.enabled));
+                    driver.enabled = false;
+                }
+                suppressedMetaVignettes.Add((other, originalRendererEnabled));
+                other.enabled = false;
+            }
+        }
+
+        private void ReleaseExclusiveMetaVignette()
+        {
+            // Restore renderers before their drivers so the SDK's OnEnable remains authoritative.
+            for (var i = suppressedMetaVignettes.Count - 1; i >= 0; i--)
+            {
+                var state = suppressedMetaVignettes[i];
+                if (state.component != null) state.component.enabled = state.enabled;
+            }
+            suppressedMetaVignettes.Clear();
+        }
 
         private void UpdateMetaComfortVignette(bool isMoving)
         {

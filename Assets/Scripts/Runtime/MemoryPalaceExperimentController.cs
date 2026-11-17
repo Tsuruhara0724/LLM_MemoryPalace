@@ -995,6 +995,7 @@ namespace MemPalaceLLM
 
         private void OnDestroy()
         {
+            ReleaseExclusiveMetaVignette();
             ClearVrStudyTrackingCalibration();
             ClearVrStudyFocusRuntime();
             if (metaComfortVignette != null) UpdateMetaComfortVignette(false);
@@ -18881,6 +18882,7 @@ namespace MemPalaceLLM
             }
             vrComfortVignetteGroup = null;
             if (metaComfortVignette != null) UpdateMetaComfortVignette(false);
+            ReleaseExclusiveMetaVignette();
             ReleaseVrPeripheralBlur();
             if (vrComfortVignetteTexture != null)
             {
@@ -24661,6 +24663,7 @@ namespace MemPalaceLLM
         {
             if (metaComfortVignette != null)
             {
+                AcquireExclusiveMetaVignette();
                 metaComfortVignette.InjectCenterEyeCamera(runtimeCamera);
                 UpdateMetaComfortVignette(false);
                 return;

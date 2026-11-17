@@ -33991,6 +33991,14 @@ PrefabInstance:
       value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 1338596495858261096, guid: 704aaafc8c443aa4885edd487063cea3, type: 3}
+      propertyPath: _userFOV
+      value: 85
+      objectReference: {fileID: 0}
+    - target: {fileID: 1338596495858261096, guid: 704aaafc8c443aa4885edd487063cea3, type: 3}
+      propertyPath: _featheredFOV
+      value: 20
+      objectReference: {fileID: 0}
+    - target: {fileID: 1338596495858261096, guid: 704aaafc8c443aa4885edd487063cea3, type: 3}
       propertyPath: _centerEyeCamera
       value: 
       objectReference: {fileID: 746806956}
