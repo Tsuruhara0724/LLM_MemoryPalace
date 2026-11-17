@@ -24,7 +24,7 @@ The preparation UI offers seated/controller and standing/physical study modes. D
 
 ## VR-02: World-anchored method-of-loci learning panel
 
-Moved 2026-11-17: the whole feature is finished in source. Quest acceptance: [backlog VR-02](TO_BE_IMPLEMENTED.md#vr-02-world-anchored-method-of-loci-learning-panel).
+Moved 2026-11-17: the whole feature is finished in source. Quest acceptance: [backlog](TO_BE_IMPLEMENTED.md#quest-acceptance-of-finished-features).
 
 **Requirement:** when the participant points at/selects furniture during method-of-loci learning, the panel containing the word and story appears at a stable location in the room associated with that furniture. Its position stays anchored as the participant moves their head or walks. The panel may rotate toward the participant like a billboard so it remains readable; it must not be parented to the face or pinned to screen coordinates.
 
@@ -55,7 +55,7 @@ The Builder reads `selfRoomPhysicalLengthMeters` and `selfRoomPhysicalWidthMeter
 
 ## VR-06: No wall collisions for the participant
 
-Moved 2026-11-17. Open work: [backlog VR-06](TO_BE_IMPLEMENTED.md#vr-06-no-wall-collisions-for-the-participant).
+Moved 2026-11-17. Quest acceptance: [backlog](TO_BE_IMPLEMENTED.md#quest-acceptance-of-finished-features). The through-wall feedback decision is under [open design decisions](TO_BE_IMPLEMENTED.md#design-decisions-still-open).
 
 `ApplyVrPhysicalWalkingGain()` now adds the extra gain displacement to `vrRigRoot` directly and no longer calls `ResolveVrHeadMovement()`, so neither the room-footprint clamp nor wall colliders can push the rig in response to tracked head movement, in standing (1:1) or seated (gain) mode. Joystick translation in `MoveVrRigWithCollision()` collides only when the new Inspector toggle **VR Joystick Wall Collision** (`vrJoystickWallCollision`, under **VR Physical Walking**) is on; it is off by default, so the joystick also passes through walls. `ResolveVrHeadMovement()`, `TryFindVrBlockingHit()` and `ClampVrHeadToRoomFootprint()` remain for that toggle. Room colliders are unchanged, so controller rays are still blocked by walls.
 
