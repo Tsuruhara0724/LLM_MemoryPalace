@@ -4,7 +4,7 @@
 
 - Read [Docs/Onboarding/ARCHITECTURE.md](Docs/Onboarding/ARCHITECTURE.md) for the source walkthrough and runtime flow.
 - Use the consolidated [setup and study guide](Docs/Onboarding/README.md) for setup limitations, missing helper alternatives, study operations, tuning, and handoff. It replaces the former developer and startup guides.
-- Read [Docs/TO_BE_IMPLEMENTED.md](Docs/TO_BE_IMPLEMENTED.md) before changing VR navigation or UI anchoring. It records physical walking, physical Builder bounds, world-anchored billboard learning panels, controller UI, and headset build/session handoff as planned work; documentation alone does not implement them.
+- Read [Docs/TO_BE_IMPLEMENTED.md](Docs/TO_BE_IMPLEMENTED.md) before changing VR navigation or UI anchoring. It records physical walking, physical Builder bounds, world-anchored billboard learning panels, and controller UI as planned work; documentation alone does not implement them. Finished items move to [Docs/FINISHED_FEATURES.md](Docs/FINISHED_FEATURES.md); record status changes and dated verification in [Docs/PROGRESS.md](Docs/PROGRESS.md).
 - Unity version: **6000.3.12f1**, pinned in `ProjectSettings/ProjectVersion.txt`. Entry scene: `Assets/Scenes/SampleScene.unity`.
 - The current study is Self room / Example room × Self story / LLM story, with eight screened target words. Preserve this design unless the task changes it explicitly.
 
