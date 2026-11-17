@@ -232,7 +232,7 @@ The web application reads `ExperimentExports/` by default. Retrieved Quest files
 
 ### Editable UI
 
-Select `EditableSceneUI` and use **Memory Palace Scene UI View > Stage Preview** for RectTransforms/layouts/fonts/colors. Unique GameObject names are binding contracts. Use **Validate Unique Control Names** or **Tools > Memory Palace > Validate Editable Scene UI** after edits.
+Select `EditableSceneUI` and use **Memory Palace Scene UI View > Stage Preview** for RectTransforms/layouts/fonts/colors. Unique GameObject names are binding contracts. Use **Validate Unique Control Names** or **Tools > Memory Palace > Validate Editable Scene UI** after edits. The Room Builder stage (`Stage_RoomBuilder`) is an instance of `Assets/Prefabs/UI/Stage_RoomBuilder.prefab`; edit the prefab (or apply instance overrides) to change the Builder UI.
 
 HMD templates live under `EditableWorldSpaceUiTemplates`. The focused card is instantiated by `.VrStudyFocus.cs` from `Assets/Resources/UI/VrStudyPanel.prefab`, with content/button references owned by `VrStudyPanelView`. Edit that prefab or assign a view-prefab variant under the controller's **VR Furniture Learning Panel** heading; editing an older Study Panel template alone does not change it. **Bake Legacy UI Into SampleScene** replaces the entire `EditableSceneUI`, including manual edits; use only for intentional rebuilding after backup. See the [scene UI notes](../../Assets/Scenes/EditableSceneUI_README.md).
 

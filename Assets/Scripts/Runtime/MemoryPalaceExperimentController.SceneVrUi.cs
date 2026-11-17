@@ -10,6 +10,8 @@ namespace MemPalaceLLM
         [SerializeField] private VrStudyHudView vrStudyHudPrefab;
         [SerializeField] private VrStudyStartGateView vrStudyStartGatePrefab;
         [SerializeField] private Vector3 vrGeneralUiHandOffset = new Vector3(-0.02f, 0.20f, 0.30f);
+        [Tooltip("World width of the hand-mounted study HUD. The prefab canvas is 600 px wide, so 0.26 m keeps the original text size.")]
+        [SerializeField] private float vrStudyHudWidthMeters = 0.26f;
         private VrStudyHudView vrStudyHud;
         private VrStudyStartGateView vrStudyStartGate;
         private FaceCamera vrStudyHudFacing;
@@ -139,7 +141,7 @@ namespace MemPalaceLLM
             vrStudyHud = Instantiate(prefab, vrWorldUiRoot, false);
             vrStudyHud.name = "VRStudyPersistentHUD";
             vrStudyHudRoot = vrStudyHud.gameObject;
-            vrStudyHudFacing = MountVrGeneralPanel((RectTransform)vrStudyHud.transform, 0.52f);
+            vrStudyHudFacing = MountVrGeneralPanel((RectTransform)vrStudyHud.transform, vrStudyHudWidthMeters);
             vrStudyHud.Initialize(runtimeCamera, currentItems?.Count ?? 0, HandleVrPanelButtonPress);
             vrStudyHudTimerText = vrStudyHud.TimerText;
             vrStudyHudLearningControlsRoot = vrStudyHud.LearningControls;

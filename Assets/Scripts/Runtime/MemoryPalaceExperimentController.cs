@@ -137,6 +137,11 @@ namespace MemPalaceLLM
         [SerializeField, Range(0.1f, 5.0f)]
         private float vrJoystickMoveSpeed = 1.0f;
 
+        [Tooltip("When on, joystick translation stops at room walls and the room footprint. Tracked (physical) head movement and walking gain never collide, so walking into a wall cannot shift the room calibration (VR-06).")]
+        [InspectorName("VR Joystick Wall Collision")]
+        [SerializeField]
+        private bool vrJoystickWallCollision = false;
+
         [Header("VR View Height")]
         [Tooltip("Starting eye height above the virtual floor in meters, shared by seated and standing VR study modes.")]
         [InspectorName("VR Study Entry Eye Height (m)")]
@@ -23505,9 +23510,10 @@ namespace MemPalaceLLM
             var extraWorldDelta = VrTrackingSpace.TransformVector(physicalDelta) *
                                   (ActiveVrPhysicalWalkingGain - 1f);
             extraWorldDelta.y = 0f;
-            var currentWorldHead = VrTrackingSpace.TransformPoint(headLocalPosition);
-            var targetWorldHead = ResolveVrHeadMovement(currentWorldHead, currentWorldHead + extraWorldDelta);
-            vrRigRoot.position += targetWorldHead - currentWorldHead;
+            // VR-06: tracked movement never collides with walls or the room footprint.
+            // Pushing the rig back here would permanently offset the virtual room from
+            // the physical floor, so the head may pass through virtual walls.
+            vrRigRoot.position += extraWorldDelta;
         }
 
         private void HandleVrLocomotion()
@@ -23605,6 +23611,12 @@ namespace MemPalaceLLM
             worldDelta.y = 0f;
             if (worldDelta.sqrMagnitude < 0.000001f)
             {
+                return;
+            }
+
+            if (!vrJoystickWallCollision)
+            {
+                vrRigRoot.position += worldDelta;
                 return;
             }
 
