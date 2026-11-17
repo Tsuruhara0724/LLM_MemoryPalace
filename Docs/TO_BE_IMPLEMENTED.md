@@ -13,6 +13,7 @@ This is the persistent backlog for the requested VR interaction changes. It list
 | VR-03 | Redesign general VR UI to stay locked to the tracked hand/controller. The furniture learning panel follows VR-02. | Existing left-controller attachment implemented; hand-locked UI redesign pending. Offline checks passed for existing behavior; Quest interaction/recovery verification pending. |
 | VR-04 | Constrain Self room Builder width and length to the configured physical room dimensions. | Partial: the Builder rejects floor tiles and furniture/wall-item footprints outside the area, draws the boundary, and blocks Done for oversized or loaded layouts. Dimensions are Inspector-only, the virtual scale can still enlarge the area, and export/headset validation is missing. |
 | VR-06 | Remove room wall collisions for the participant so walking into a wall cannot shift the room calibration. | Implemented in source and offline checks ([details](FINISHED_FEATURES.md#vr-06-no-wall-collisions-for-the-participant)): tracked movement never collides; joystick collision is an Inspector toggle, off by default. Through-wall feedback and Quest acceptance remain. |
+| VR-07 | Add a "calibrate room" step that aligns the virtual room with the physical study floor before learning. | Not started. Study entry places the room relative to wherever the participant stands; only eye height is calibrated. |
 
 Items that are implemented in source with offline coverage move to [FINISHED_FEATURES.md](FINISHED_FEATURES.md). Their Quest acceptance checks stay here until tested on the target headset and study floor.
 
@@ -111,6 +112,29 @@ Acceptance checks:
 - In standing mode, walking into and through a virtual wall and returning leaves furniture at the same physical floor positions as before.
 - Calibration and eye height stay correct for the rest of the session after any wall contact.
 - Furniture selection rays are still blocked by walls where intended.
+
+## VR-07: Room calibration
+
+**Requested 2026-11-17:** add a "calibrate room" step so the virtual room lines up with the physical study floor (position and heading), not just with where the participant happens to stand.
+
+Current behavior: when Study starts, `TryInitializeVrRig()` calls `PlaceVrRigAtEyePose()` to put the participant's current head at the room's spawn point (`vrStudyEntryPosition`) facing `cameraYaw`. The room is therefore anchored to the participant's pose at that moment, not to the physical room. Eye height is calibrated (`vrStudyEntryEyeHeight`, `MaintainVrStudyEyeHeight()`), and tracking-origin jumps are cancelled, but there is no floor-position or heading alignment and no way to redo it. VR-06 now keeps an alignment from drifting; this item creates it.
+
+Implementation work:
+
+- [ ] Decide the calibration method, for example: stand on a marked spot facing a marked direction and confirm; point the controller at two physical corners; or use the Quest boundary/guardian origin.
+- [ ] Add a researcher-run **Calibrate room** action before Study (and before the Self room walk-through if needed) that sets `vrRigRoot` so the virtual room's origin and heading match the physical reference.
+- [ ] Keep eye-height calibration separate and unchanged unless the chosen method also measures the floor.
+- [ ] Allow recalibration mid-session (for example after a Quest recenter or tracking loss) without restarting the session or losing study progress.
+- [ ] Show the physical build area outline (VR-04 width × length) in the headset during calibration so the researcher can see that it matches the real room.
+- [ ] Record the calibration (method, time, offsets) in the session log/package so analysis can tell whether alignment changed during a session.
+- [ ] Add an offline check that calibration places the room origin and heading at the reference pose regardless of the participant's starting pose.
+
+Acceptance checks:
+
+- After calibration, the virtual build-area corners and walls sit on the taped physical corners/walls of the study floor within a stated tolerance.
+- Calibration gives the same result whichever position and direction the participant starts from.
+- Recalibrating mid-session restores alignment without moving furniture relative to the room or resetting progress.
+- Alignment holds for the whole session when walking, including walking through virtual walls (VR-06).
 
 ## Details to resolve during implementation
 
