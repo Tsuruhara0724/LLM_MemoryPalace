@@ -40,7 +40,7 @@ Newest first. Record what changed, what was verified, and what was not.
 
 ### 2026-11-19 — desktop UI fixes and stage prefabs
 
-- Fixed the desktop scene UI layout bugs listed in [BUGS_TO_FIX.md](BUGS_TO_FIX.md#ui-audit-2026-11-19-desktop-scene-ui-layout-bugs): unnecessary scrollbars (Setup, explore room, assignment, study), cut-off titles, overlapping context overlay text, the word-image label box, the header badge, and questionnaire slider handles.
+- Fixed the desktop scene UI layout bugs listed in [FINISHED_FEATURES.md](FINISHED_FEATURES.md#ui-audit-2026-11-19-desktop-scene-ui-layout-bugs): unnecessary scrollbars (Setup, explore room, assignment, study), cut-off titles, overlapping context overlay text, the word-image label box, the header badge, and questionnaire slider handles.
 - Saved the other 10 desktop stages and all 5 overlays as connected prefabs in `Assets/Prefabs/UI/` (Room Builder already was one). Control names are unchanged. `Story_SentenceTemplate` was rebuilt without its broken component: a `MemoryPalaceSentenceAssignmentRow` stored with an in-scene script that no longer loads and that no code uses. Unity refuses to save it in a prefab.
 - Brought branch `jeyshel/legacy-ui-review` (BUG-001 fix) into this repository without merging it.
 - Verification: **Validate Editable Scene UI** passed. 13 of 14 offline check groups passed, run one by one. Preparation exposure fails as before (`SkipExposureForTesting`), and the furniture metric-scale check fails because `Assets/Furniture Mega Pack` is absent from this checkout ("bed has geometry"). Desktop Play Mode screenshots of every stage, with no Console errors. Not tested on Quest or at other window sizes.
