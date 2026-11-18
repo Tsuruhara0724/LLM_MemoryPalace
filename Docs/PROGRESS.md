@@ -1,0 +1,55 @@
+# Progress
+
+> This is the collaboration snapshot imported with JL PR #5 on 2026-11-18. For additional local features and integration verification, see [VR_COLLABORATION_INTEGRATION.md](VR_COLLABORATION_INTEGRATION.md).
+
+Current status of the VR interaction work, plus a dated log. Open work: [TO_BE_IMPLEMENTED.md](TO_BE_IMPLEMENTED.md). Finished items: [FINISHED_FEATURES.md](FINISHED_FEATURES.md). Bugs: [BUGS_TO_FIX.md](BUGS_TO_FIX.md).
+
+## Status
+
+Last updated: 2026-11-17. "Done" and "Open" count implementation items in the two docs above. Offline checks do not establish Quest behavior.
+
+| ID | Feature | Done | Open | Next step | Verification |
+| --- | --- | --- | --- | --- | --- |
+| VR-01 | Physical walking | 3 | 3 | Fit the virtual room and furniture into the measured walking area | Offline checks; Quest pending |
+| VR-02 | World-anchored learning panel | 6 | 1 | Quest acceptance, including revisits and room rebuilds | Offline checks; Quest pending |
+| VR-03 | Controller-attached general UI | 1 | 7 | Finish and verify the compact hand HUD (in progress, uncommitted), then lock panels to the hand | Existing attachment: offline checks. Compact HUD: not yet compiled or checked |
+| VR-04 | Physical room bounds in Self room Builder | 3 | 5 | Stop the virtual scale from enlarging the area; add a PC setup for room size | Source review only; Quest pending |
+| VR-06 | No wall collisions for the participant | 4 | 1 | Decide through-wall feedback; Quest acceptance | Compiled; Run Project Checks passed (new wall check included); Quest pending |
+
+VR-05 (headset build and PC-to-headset session handoff) was removed from scope on 2026-11-17.
+
+## Log
+
+Newest first. Record what changed, what was verified, and what was not.
+
+### 2026-11-18 (personal project)
+
+- Integrated JL PR #5 after pushing the pre-integration checkpoint `bec42af` to the personal repository. Preserved the local default room, furniture sizes, eye height, research features and physical-room calibration/persistence.
+- Unity compiled; 15 offline check groups and Editable Scene UI validation passed. The connected Builder prefab and compact hand HUD passed an asset smoke check. Python checks passed: delayed test 25, local TTS 2.
+- The existing exposure-timing test fails with the local `SkipExposureForTesting = true` switch, as it did before integration. Preserved this testing choice. Quest/Air Link and live speech remain untested. See [integration details](VR_COLLABORATION_INTEGRATION.md).
+
+### 2026-11-17
+
+- VR-06 implemented: tracked head movement and walking gain no longer collide with walls or the room footprint; joystick collision is the new off-by-default `vrJoystickWallCollision` Inspector toggle. Added the standing/seated through-wall check to **Check VR Click-to-Learn** (now 86 checks).
+- Room Builder desktop UI (`EditableSceneUI/StageRoot/Stage_RoomBuilder`, 109 objects) saved as the connected prefab `Assets/Prefabs/UI/Stage_RoomBuilder.prefab`. Control names are unchanged, so name binding still works. Edit the prefab to change the Builder UI. **Bake Legacy UI Into SampleScene** would still replace the instance with plain objects.
+- Verification: Unity compilation passed; **Validate Editable Scene UI** passed; **Run Project Checks** passed twice, including **General VR Study UI** (28), which now also covers the uncommitted compact HUD. The first run failed one assertion in Click-to-Learn ("Configured walking gain remains active…"); it passed when run alone and in both later full runs. That assertion classes the sample as head rotation when the previous Editor frame was long (just after the recompile), so it is timing-sensitive. Not tested on Quest.
+- Play Mode smoke test of the prefab Builder UI (desktop, no headset), driving the real buttons: Setup → Self room / Self story → Start opened the Builder; Fill area, Furnish and nine furniture buttons placed nine types (10 landmarks, 9/9 gate met); Save wrote the room JSON with the participant ID; after Remove, Load restored an identical layout; Done saved again and advanced to the pre-test. Placement used the controller's preview/place methods at chosen cells rather than mouse clicks in the viewport. Test JSON files were deleted afterward.
+- Split the backlog: finished items moved to [FINISHED_FEATURES.md](FINISHED_FEATURES.md); this progress doc added. The backlog now lists open work only.
+- Removed VR-05 from the backlog and from `AGENTS.md`.
+- Added VR-06: walking into a virtual wall moves the VR rig (`ResolveVrHeadMovement()` clamps the head to the room footprint and collides with walls even at 1:1 walking), which offsets the room from the physical floor.
+- Source review of VR-01, VR-02 and VR-04: VR-02 is finished in source; VR-01 also cancels one-frame tracking-origin jumps after recentering; VR-04 enforces the build area in the Builder but not the scale limit, a PC setup, or export. Review only; no checks were run.
+- VR-03, in progress and uncommitted: compact hand HUD. `VrStudyHud.prefab` relaid out on a 600 × 348 canvas with matching button colliders; new `vrStudyHudWidthMeters` field (0.26 m, half the previous 0.52 m) keeps the original text size. Not yet compiled or checked in Unity, and not tested on Quest.
+
+### 2026-11-13
+
+- Builder size limits widened to 0.5–12 m with virtual scale 1 by default (`SampleScene` saves 12 × 6 m), and furniture metric sizes adjusted (commit `4a59b1d`).
+- Study vignette set to 85/20; other Meta tunneling vignettes are suppressed while the study vignette is active (commit `b65daab`).
+
+### 2026-11-10
+
+- Camera rig placement moved to the outer Camera GameObject, and furniture learning panels anchored at the eye height sampled on opening (commit `9c3a1a8`). VR study controls and eye-height calibration integrated (commit `3c97a89`).
+- Verification: Unity compilation and **Run Project Checks** passed through Unity CLI after the Camera-root movement and eye-height panel changes; `git diff --check` passed. The simulated joystick check uses isolated layout names to avoid the OpenXR `DPad` / Input System `Dpad` collision. The additional Camera-root placement fixture was later removed at the user's request, and recompilation passed after removal. No new Quest build/install, physical-floor acceptance, live narration/media verification, or separate editable-UI validation was established.
+
+### 2026-10-31
+
+- Backlog recorded from the researcher's request, including the adviser's recommendation to replace joystick navigation with physical walking.

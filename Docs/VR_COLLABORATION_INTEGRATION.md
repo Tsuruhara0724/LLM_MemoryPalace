@@ -1,5 +1,22 @@
 # VR collaboration integration
 
+## 2026-11-18: JL PR #5
+
+- Personal-repository checkpoint before integration: `bec42af` on `chen/backup-20261118`.
+- Source: [JeanLucGaffud/MemoryPalace PR #5](https://github.com/JeanLucGaffud/MemoryPalace/pull/5), head `30b015477fee22d963234917239bb18d88ebb9e5`. It was already merged upstream on 2026-11-17.
+- Integrated the physical-walking collision fix, optional joystick wall collision, compact hand HUD, connected Room Builder prefab, Meta setup settings, and pipeline 1.0.0 update.
+- Scene conflicts were limited to layout rounding, adjacent controller settings, and the Builder prefab extraction. Retained the local vignette-test fields together with the new HUD/collision fields.
+- The local default room, furniture prefabs, physical-room calibration/persistence, controller mapping, research logic, and saved eye height remain on the personal-project version.
+- The imported backlog/progress documents describe the collaboration snapshot. Additional local work is documented in `PHYSICAL_ROOM_CALIBRATION.md`, `ISOLATED_MNEMONICS.md`, `BIRDVIEW_RECORDING.md`, and `FURNITURE_GAZE_RECORDING.md`.
+- Later changes on upstream `main`, including the lighting and Builder-hint fixes, are outside PR #5 and were not included in this integration.
+- Verification: Unity 6000.3.12f1 compiled with pipeline 1.0.0. Fifteen offline check groups passed, including furniture metric sizes, click-to-learn/through-wall movement, general VR UI, physical-room calibration and saved-room persistence. Editable Scene UI validation passed separately.
+- Asset smoke check passed: the scene uses the connected 109-object Builder prefab; the HUD canvas is 600 x 348 with 0.26 m world width and retains left-hand attachment. Default-room, furniture and calibration source files match checkpoint `bec42af`; all 35 previously saved controller fields retain their values.
+- Delayed-test Python checks: 25 passed. Local TTS checks: 2 passed using the installed Python environment that provides FastAPI.
+- `git diff --check` passed after removing trailing spaces from imported added lines; serialized values were unchanged.
+- The full project runner still fails `PreparationExposureChecks` because the pre-existing local `SkipExposureForTesting = true` intentionally bypasses waiting. The same assertion failed before integration; that switch and the timing checks were not changed. No Quest/Air Link hardware or live speech test was performed.
+
+## 2026-11-10 to 2026-11-11
+
 - Local integration date: 2026-11-10.
 - Pre-integration checkpoint in the original repository: `92b23f1`, tag `checkpoint/20261110-before-jeanluc-vr-integration`.
 - Unity/VR source: Jean Luc's `World-Anchored-FurnitureUI/GeneralUI` branch at `022505e4f1ee516cd39c928be8ba47e4f1944329`.

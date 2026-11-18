@@ -122,6 +122,7 @@ namespace MemPalaceLLM.Editor
                 Expect(Vector3.Distance(rig.transform.position, rigPosition) > 0.01f && poseDriver.enabled, "Configured walking gain remains active during furniture learning without disabling native tracking.");
                 Expect((Vector3)Get(controller, "vrPreviousPhysicalHeadLocalPosition") == camera.transform.localPosition + new Vector3(0.1f, 0f, 0.1f), "Walking continues updating its physical tracking samples.");
                 rig.transform.position = rigPosition;
+                CheckStandingWalkIgnoresWalls(controller, rig.transform, camera.transform, root.transform);
 
                 Phase(controller, "PlayingStorySegment");
                 Expect(!Bool(controller, "CanLeaveVrStudyFocus"), "Next remains disabled during narration.");
@@ -352,6 +353,60 @@ namespace MemPalaceLLM.Editor
                 typeof(InputSystem).GetMethod("Update", BindingFlags.Static | BindingFlags.NonPublic,
                     null, new[] { typeof(InputUpdateType) }, null).Invoke(null, new object[] { InputUpdateType.Editor });
                 Call(controller, "ReadVrStudyClickEdges", new object[] { false, false, false });
+            }
+        }
+
+        // VR-06: tracked head movement into or through a virtual wall must never push the rig,
+        // otherwise the virtual room drifts away from the physical floor calibration.
+        private static void CheckStandingWalkIgnoresWalls(MemoryPalaceExperimentController controller, Transform rig, Transform head, Transform fixtureRoot)
+        {
+            var movementField = typeof(MemoryPalaceExperimentController).GetField("vrStudyMovement", Private);
+            var originalMovement = movementField.GetValue(controller);
+            var originalRoomRoot = Get(controller, "roomRoot");
+            var originalGain = Get(controller, "vrPhysicalWalkingGain");
+            var wall = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                var roomRoot = originalRoomRoot as Transform;
+                if (roomRoot == null)
+                {
+                    roomRoot = fixtureRoot;
+                    Set(controller, "roomRoot", roomRoot);
+                }
+
+                wall.name = "VR-06 check wall";
+                wall.transform.SetParent(roomRoot, true);
+                // Start beyond any room footprint: the former footprint clamp pushed the rig
+                // back here even when no extra (gain) movement was requested.
+                var outside = new Vector3(20f, 0f, 0f);
+                wall.transform.position = head.position + outside + new Vector3(0.25f, 0f, 0f);
+                wall.transform.localScale = new Vector3(0.1f, 3f, 3f);
+                Physics.SyncTransforms();
+                var rigPosition = rig.position;
+
+                foreach (var movement in new[] { 2, 1 })
+                {
+                    movementField.SetValue(controller, Enum.ToObject(movementField.FieldType, movement));
+                    Set(controller, "vrPhysicalWalkingGain", movement == 2 ? 8f : 1f);
+                    Set(controller, "vrPhysicalWalkingInitialized", true);
+                    Set(controller, "vrPreviousPhysicalHeadLocalPosition", head.localPosition + outside);
+                    Set(controller, "vrPreviousPhysicalHeadLocalRotation", head.localRotation);
+                    Set(controller, "vrPhysicalWalkingFrame", -1);
+                    Call(controller, "ApplyVrPhysicalWalkingGain", head.localPosition + outside + new Vector3(0.5f, 0f, 0f), head.localRotation);
+                    Expect(rig.position == rigPosition,
+                        movement == 2
+                            ? "Standing 1:1 walking through a virtual wall leaves the rig and room calibration unchanged."
+                            : "Seated 1x tracked movement through a virtual wall leaves the rig unchanged.");
+                    rig.position = rigPosition;
+                }
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(wall);
+                movementField.SetValue(controller, originalMovement);
+                Set(controller, "roomRoot", originalRoomRoot);
+                Set(controller, "vrPhysicalWalkingGain", originalGain);
+                Physics.SyncTransforms();
             }
         }
 
