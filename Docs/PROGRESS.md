@@ -1,5 +1,7 @@
 # Progress
 
+> 2026-11-18 pilot update: manual A/B/C calibration, Ghost entry and fixed 1:1 standing movement are implemented; see [physical room calibration](PHYSICAL_ROOM_CALIBRATION.md). Saved Meta anchors are implemented but disabled pending Link hardware acceptance. The Stage-boundary approach below remains an alternative proposal. Researcher size-entry UI and hardware acceptance remain open.
+
 Current status of the VR interaction work, plus a dated log. Open work: [TO_BE_IMPLEMENTED.md](TO_BE_IMPLEMENTED.md). Finished items: [FINISHED_FEATURES.md](FINISHED_FEATURES.md). Bugs: [BUGS_TO_FIX.md](BUGS_TO_FIX.md).
 
 ## Status
@@ -52,3 +54,12 @@ Newest first. Record what changed, what was verified, and what was not.
 ### 2026-10-31
 
 - Backlog recorded from the researcher's request, including the adviser's recommendation to replace joystick navigation with physical walking.
+
+### 2026-11-18 pilot integration verification
+
+- Integrated independent per-word stories, preparation exposure records, two required VR learning rounds, head-gaze totals/segments, BirdView round filters, manual room calibration/Ghost entry, optional saved anchors, vignette testing, the updated default room and furniture dimensions onto main at `7d3e1ce`.
+- Preserved upstream lighting, Builder hint layout, commercial-asset fallbacks and existing scene/prefab GUIDs. The procedural bathtub and installed-furniture sizing targets match the updated dimensions.
+- Unity 6000.3.12f1 compiled in an isolated checkout. Fifteen offline check groups and editable Scene UI validation passed. The physical-room pause fixture now uses fixed positive timestamps so it also works immediately after batch startup.
+- Delayed-test Python: 35 passed. Local TTS SSML: 2 passed. Frontend protocol check and staged whitespace check passed.
+- `SkipExposureForTesting = true` remains intentionally enabled. Normal-mode PreparationExposureChecks consequently remains a known failure and was excluded from the 15-group integration run; this is not a claim that the full formal-timing suite passes.
+- No Quest/Link hardware, native anchor restoration, live speech or formal timed pilot acceptance was performed. Saved room persistence remains disabled by default.

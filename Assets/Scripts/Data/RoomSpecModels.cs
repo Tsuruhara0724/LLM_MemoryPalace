@@ -49,6 +49,10 @@ namespace MemPalaceLLM
         public string generatedBy;
         public string sourcePrompt;
         public string summary;
+        // Authored build-area frame, independent of the subset of floor tiles the user keeps.
+        public bool hasPhysicalBuildArea;
+        public Vector2 physicalBuildAreaOrigin;
+        public Vector2 physicalBuildAreaSize;
         public CameraPoseDefinition overviewCamera;
         public CameraPoseDefinition studyCamera;
         public List<RoomPrimitiveDefinition> environmentPrimitives = new();

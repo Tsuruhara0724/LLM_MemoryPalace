@@ -110,6 +110,13 @@ namespace MemPalaceLLM.Editor
                     "Next-step instructions reach the prefab view.");
 
                 Set(controller, "voiceRouteInitialPassCompleted", true);
+                Phase(controller, "WaitingForTargetView");
+                Call(controller, "UpdateVrPersistentStudyHud");
+                Expect(hud.LearningControls.activeSelf && !hud.ReviewProgress.activeSelf && !hud.Progress.Enabled,
+                    "The Spanish-word round keeps review navigation and missing-snapshot controls locked.");
+                Expect(hud.TimerText.text.Contains("Round 2/2") && hud.LearningPhaseText.text.Contains("Spanish word"),
+                    "The HUD clearly identifies the second required learning round.");
+                Set(controller, "voiceRouteSpanishPassCompleted", true);
                 Phase(controller, "Complete");
                 Call(controller, "UpdateVrPersistentStudyHud");
                 Expect(hud.ReviewProgress.activeSelf && !hud.LearningControls.activeSelf && hud.Progress.Enabled,

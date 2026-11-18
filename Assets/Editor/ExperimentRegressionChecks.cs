@@ -26,7 +26,7 @@ namespace MemPalaceLLM.Editor
             Case("adaptive screening completion and exhaustion", CheckScreening);
             Case("one-to-one furniture assignments", CheckAssignments);
             Case("recall scores and Quest package round trip", CheckScoresAndPackage);
-            Case("first-pass narration and snapshot gates", CheckStudyCompletion);
+            Case("two-round VR narration and snapshot gates", CheckStudyCompletion);
             Case("room rotation, deletion, undo and redo", CheckRoomEdits);
             Debug.Log("EXPERIMENT REGRESSION CHECKS PASSED: " + checks + " assertions; baseline 88e0780; offline isolated fixtures.");
         }
@@ -182,6 +182,7 @@ namespace MemPalaceLLM.Editor
         {
             f.ReadyStory();
             f.Set("stage", ExperimentStage.Study);
+            f.Set("enableVrStudyMode", true);
             f.Set("studyStartTime", 1f);
             f.Set("enableVoiceGuidance", true);
             f.Set("studyAwaitingParticipantStart", true);
@@ -191,11 +192,15 @@ namespace MemPalaceLLM.Editor
             File.WriteAllBytes(snapshot, new byte[] { 1 });
             foreach (var word in Words) snapshots[word] = snapshot;
             f.Set("voiceRouteInitialPassCompleted", true);
+            f.Set("voiceRouteSpanishPassCompleted", true);
             Expect(!f.Call<bool>("IsReadyForPostStudyShowcase"), "Ready screen cannot finish study before Start learning.");
             f.Set("studyAwaitingParticipantStart", false);
             f.Set("voiceRouteInitialPassCompleted", false);
             Expect(!f.Call<bool>("IsReadyForPostStudyShowcase"), "Snapshots cannot bypass the first narration pass.");
             f.Set("voiceRouteInitialPassCompleted", true);
+            f.Set("voiceRouteSpanishPassCompleted", false);
+            Expect(!f.Call<bool>("IsReadyForPostStudyShowcase"), "All snapshots and the first round cannot bypass Spanish-word learning.");
+            f.Set("voiceRouteSpanishPassCompleted", true);
             snapshots.Remove(Words[7]);
             Expect(!f.Call<bool>("IsReadyForPostStudyShowcase"), "One missing snapshot blocks completion.");
             snapshots[Words[7]] = Path.Combine(f.TempDirectory, "not-saved.bin");

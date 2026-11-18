@@ -16,7 +16,8 @@ namespace MemPalaceLLM
         Study,
         Recall,
         Questionnaire,
-        Result
+        Result,
+        StoryReview // Append to preserve all existing serialized stage values.
     }
 
     public enum ExperimentCondition
@@ -158,6 +159,8 @@ namespace MemPalaceLLM
         public string anchorType;
         public int storyOrder;
         public string storySegment;
+        // Exact per-word English input before Spanish annotation; optional in older packages.
+        public string originalStory;
         public string imageResourcePath;
         public string imageFilePath;
         public bool imageLoaded;
@@ -171,6 +174,8 @@ namespace MemPalaceLLM
         // Optional/additive for backward-compatible session-package loading.
         public string originalParticipantStory;
         public string storyTextFormatVersion;
+        public string contentMode;
+        public string promptVersion;
         public string storySource;
         public string storyProvider;
         public string storyModel;
@@ -320,6 +325,24 @@ namespace MemPalaceLLM
     }
 
     [Serializable]
+    public class ExposureTimingData
+    {
+        public string activity;
+        public float targetSeconds;
+        public float actualSeconds;
+        public float overtimeSeconds;
+        public float maximumSeconds;
+        public bool maximumReached;
+        public bool incompleteAtMaximum;
+        public bool spatialAssessmentUnavailable;
+        public List<string> unavailableSpatialWords = new();
+        public bool deadlineReached;
+        public bool incompleteAtDeadline;
+        public bool completed;
+        public string deviationReason;
+    }
+
+    [Serializable]
     public class VRSessionPackage
     {
         public string packageVersion;
@@ -334,6 +357,10 @@ namespace MemPalaceLLM
         public float roomPhaseDurationSeconds;
         public float preTestDurationSeconds;
         public float storyAuthoringDurationSeconds;
+        public ExposureTimingData roomExposureTiming;
+        public ExposureTimingData storyExposureTiming;
+        public ExposureTimingData studyExposureTiming;
+        public float llmGenerationDurationSeconds;
         public float furnitureAssignmentDurationSeconds;
         public int preTestScreenedWordCount;
         public int preTestRandomSeed;
@@ -399,6 +426,10 @@ namespace MemPalaceLLM
         public float immediatePostTestDurationSeconds;
         public float questionnaireDurationSeconds;
         public float storyAuthoringDurationSeconds;
+        public ExposureTimingData roomExposureTiming;
+        public ExposureTimingData storyExposureTiming;
+        public ExposureTimingData studyExposureTiming;
+        public float llmGenerationDurationSeconds;
         public float selfChoiceDurationSeconds;
         public int preTestScreenedWordCount;
         public int preTestRandomSeed;
@@ -429,6 +460,10 @@ namespace MemPalaceLLM
         public List<RecallResponse> recallResponses = new();
         public List<SnapshotTestResponse> snapshotTestResponses = new();
         public List<InteractionLog> interactionLogs = new();
+        public FurnitureGazeRecordingInfo furnitureGazeRecording = new();
+        public List<FurnitureGazeSummary> furnitureGazeSummaries = new();
+        public List<FurnitureGazeSegment> furnitureGazeSegments = new();
+        public BirdViewRecording birdView = new();
         public string exportPath;
     }
 }

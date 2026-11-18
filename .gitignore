@@ -75,3 +75,8 @@ Temp.*/
 # Third-party Unity Asset Store content (large and not redistributable in source form)
 Assets/Furniture Mega Pack/
 Assets/Furniture Mega Pack.meta
+
+# Local pilot results and machine credentials
+VignetteTestResults/
+Assets/Resources/DevAgentSettings.asset
+Assets/Resources/DevAgentSettings.asset.meta

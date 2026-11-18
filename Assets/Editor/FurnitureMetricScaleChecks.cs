@@ -58,7 +58,9 @@ namespace MemPalaceLLM.Editor
                     Expect(rotated.x == footprint.y && rotated.y == footprint.x, key + " rotates its reservation.");
                     if (key == "bed") Expect(Mathf.Abs(size.z - 1.8f) < 0.001f, "Bed total length is 1.8 m.");
                     if (key == "desk") Expect(Mathf.Abs(size.y - 0.75f) < 0.001f, "Desk height is 0.75 m.");
-                    if (key == "toilet") Expect(Mathf.Abs(size.y - 0.8f) < 0.001f, "Toilet height is 0.8 m.");
+                    if (key == "chair") Expect(Mathf.Abs(size.x - 0.7f) < 0.001f, "Chair width is 0.7 m.");
+                    if (key == "bathtub") Expect(Mathf.Abs(size.x - 2.5f) < 0.001f, "Bathtub length is 2.5 m.");
+                    if (key == "toilet") Expect(Mathf.Abs(size.y - 1.6f) < 0.001f, "Toilet height is 1.6 m.");
 
                     if (type.GetField("snapType").GetValue(definition).ToString() == "Floor")
                     {

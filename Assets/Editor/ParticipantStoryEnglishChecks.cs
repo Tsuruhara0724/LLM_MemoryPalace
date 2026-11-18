@@ -67,39 +67,42 @@ namespace MemPalaceLLM.Editor
             try
             {
                 var controller = root.AddComponent<MemoryPalaceExperimentController>();
-                // Target-list order deliberately differs from narrative order.
                 var words = new List<WordEntry> { bird, forget };
-                const string original = "  I FORGOT the date.\n  Birds crossed the sky.\nI forgot the address.  ";
+                const string birdText = "  A tiny bird lands on your head and loudly steals your breakfast.  ";
+                const string forgetText = "You forgot your umbrella.\nCold rain soaks your hair on the walk home.";
                 Set(controller, "activeWordSet", new WordSetDefinition { words = words });
-                Set(controller, "participantFullStoryText", original);
-                Call(controller, "RefreshParticipantStorySentencesFromFullText");
-                var sentences = (List<string>)Get(controller, "participantStorySentences");
-                var assignments = (List<int>)Get(controller, "participantStorySentenceWordIndexes");
-                Expect(assignments.Count == 3 && assignments[0] == 1 && assignments[1] == 0 && assignments[2] == 1, "Split infers regular plurals and irregular past forms.");
-                Expect((int)Call(controller, "InferParticipantStoryWordIndex", "Birds forgot it.") == -1, "Multiple matching targets remain unassigned for user confirmation.");
-                Expect((int)Call(controller, "InferParticipantStoryWordIndex", "olvidar pájaro") == -1, "Spanish input is not a new input/recognition mode.");
+                Call(controller, "EnsureParticipantWordStoryShape");
+                Expect(!(bool)Call(controller, "AreParticipantStorySegmentsComplete"), "Empty per-word boxes block continue.");
+                Call(controller, "SetParticipantWordStory", 1, forgetText);
+                Expect(!(bool)Call(controller, "AreParticipantStorySegmentsComplete"), "A missing word's story blocks continue.");
+                Call(controller, "SetParticipantWordStory", 0, birdText);
                 var arguments = new object[] { null, null, null };
-                Expect((bool)Call(controller, "TryBuildParticipantStorySegments", arguments), "Recognized inflections satisfy the final story validation.");
+                Expect((bool)Call(controller, "TryBuildParticipantStorySegments", arguments), "Per-word entries validate without sentence splitting.");
                 var order = (List<int>)arguments[0];
-                Expect(order.Count == 2 && order[0] == 1 && order[1] == 0, "Route order remains narrative order, not target-list order.");
-                var story = ParticipantStoryEnglish.BuildStudyStory(original, sentences, assignments, words, order);
-                Expect(story.fullStory == "I FORGOT (olvidar) the date. Birds (pájaro) crossed the sky. I forgot the address.", "Learning text preserves sentence order and labels each target only once.");
-                Expect(story.originalParticipantStory == original && (string)Get(controller, "participantFullStoryText") == original, "Exact raw input is preserved independently of study text.");
-                Expect(sentences[0] == "I FORGOT the date." && sentences[1] == "Birds crossed the sky.", "Split English sentences are never rewritten in place.");
-                Expect(story.orderedItems[0].storySegment == "I FORGOT (olvidar) the date. I forgot the address.", "Grouped route segments share the annotated study sentences without duplicate labels.");
-                Expect(story.orderedItems[0].word == "olvidar" && story.orderedItems[1].word == "pájaro", "Spanish target identities are preserved.");
+                var drafts = (List<string>)Get(controller, "participantWordStories");
+                Expect(order.Count == 2 && order[0] == 0 && order[1] == 1, "Input order is stable even when second word was written first.");
+                Expect((string)Call(controller, "BuildParticipantStorySegmentForWord", 1) == forgetText, "Both sentences remain in the same target's draft.");
+                Expect(IsolatedMnemonicStories.TryBuild(words, drafts, true, "none", out var story, out var error), "Participant study text builds: " + error);
+                Expect(story.fullStory == "A tiny bird (pájaro) lands on your head and loudly steals your breakfast.\n\nYou forgot (olvidar) your umbrella.\nCold rain soaks your hair on the walk home.", "English-first study paragraphs preserve both sentences and target association.");
+                Expect(drafts[0] == birdText && drafts[1] == forgetText, "Author input is never overwritten by annotations.");
+                Expect(story.originalParticipantStory == birdText + "\n\n" + forgetText, "Raw aggregate retains original whitespace.");
+                Expect(story.orderedItems[0].originalStory == birdText && story.orderedItems[1].originalStory == forgetText, "Exact raw per-word boundaries survive export.");
                 var restored = JsonUtility.FromJson<StorySessionData>(JsonUtility.ToJson(story));
-                Expect(restored.fullStory == story.fullStory && restored.originalParticipantStory == original && restored.storyTextFormatVersion == ParticipantStoryEnglish.StudyTextVersion, "Export JSON preserves original, study text and format version.");
+                Expect(restored.contentMode == "isolated_mnemonic" && restored.storyTextFormatVersion == story.storyTextFormatVersion && restored.orderedItems[1].originalStory == forgetText, "JSON retains new mode, raw inputs and English annotation format.");
                 var legacy = JsonUtility.FromJson<StorySessionData>("{\"fullStory\":\"Legacy English story.\",\"storySource\":\"participant_written_story\"}");
-                Expect(legacy.fullStory == "Legacy English story." && string.IsNullOrEmpty(legacy.originalParticipantStory), "Old story JSON remains readable.");
+                Expect(legacy.fullStory == "Legacy English story." && string.IsNullOrEmpty(legacy.contentMode), "Old packages without new fields are still readable.");
                 Set(controller, "currentStory", story);
                 var items = story.orderedItems.ConvertAll(item => new MnemonicItemData { word = item.word, meaning = item.meaning, mnemonic = item.storySegment });
                 var package = (StorySessionData)Call(controller, "BuildVRSessionPackageStory", items);
-                Expect(package.fullStory == story.fullStory && package.originalParticipantStory == original && package.storyTextFormatVersion == story.storyTextFormatVersion, "VR package preserves original input and annotated learning text.");
-                Expect(package.orderedItems[0].storySegment == items[0].mnemonic, "VR package segments use the annotated mnemonic text.");
-                Expect((string)Call(controller, "ResolveVoiceStorySegment", items[0]) == items[0].mnemonic, "Narration/subtitle resolution receives the same annotated story segment.");
-                var unassigned = ParticipantStoryEnglish.AnnotateAssignedSentences(sentences, new List<int> { -1, -1, -1 }, words);
-                Expect(string.Join(" ", unassigned) == string.Join(" ", sentences), "Unassigned sentences are not automatically tagged.");
+                Expect(package.fullStory == story.fullStory && package.originalParticipantStory == story.originalParticipantStory && package.contentMode == story.contentMode, "VR package retains material and mode.");
+                Expect(package.orderedItems[0].originalStory == birdText && package.orderedItems[1].originalStory == forgetText, "VR package retains per-word original input.");
+                Expect(package.orderedItems[1].storySegment == items[1].mnemonic, "VR package keeps both sentences of the annotated story.");
+                Expect((string)Call(controller, "ResolveVoiceStorySegment", items[1]) == items[1].mnemonic, "Narration and subtitles receive the complete English (Spanish) text.");
+                Expect(IsolatedMnemonicStories.TryBuild(words, drafts, false, "test-model", out var generated, out error), "Generated material uses the same builder.");
+                Expect(generated.fullStory == story.fullStory && generated.promptVersion == "IM-1.0", "Same English input produces identical learning material in both conditions.");
+                Call(controller, "SetParticipantWordStory", 0, "Birds fly.");
+                Expect(!(bool)Call(controller, "AreParticipantStorySegmentsComplete"), "Editing a valid story to an invalid length relocks continue immediately.");
+                Expect(drafts[1] == forgetText, "Editing one word never changes another draft.");
             }
             finally { UnityEngine.Object.DestroyImmediate(root); }
         }

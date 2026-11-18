@@ -1,5 +1,7 @@
 # Finished features
 
+> 2026-11-18 pilot update: manual A/B/C calibration, Ghost entry and fixed 1:1 standing movement are implemented; see [physical room calibration](PHYSICAL_ROOM_CALIBRATION.md). Saved Meta anchors are implemented but disabled pending Link hardware acceptance. The Stage-boundary approach below remains an alternative proposal. Researcher size-entry UI and hardware acceptance remain open.
+
 Items moved here from the [backlog](TO_BE_IMPLEMENTED.md) once they are implemented in source and covered by offline checks. Open work stays in the backlog, and [PROGRESS.md](PROGRESS.md) tracks status and history.
 
 **Finished does not mean accepted on the headset.** Unless an entry says otherwise, nothing here has been verified on the Quest or the study floor. The Quest acceptance checks for each feature stay in the backlog until they pass.

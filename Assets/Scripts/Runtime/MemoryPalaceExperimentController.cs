@@ -37,7 +37,6 @@ namespace MemPalaceLLM
         private const float StoryPhaseTargetSeconds = 10f * 60f;
         private const float FurnitureAssignmentTargetSeconds = 3f * 60f;
         private const float StudyPhaseTargetSeconds = 10f * 60f;
-        private const int LlmStoryCandidateCount = 3;
         private const float BuilderAxisDragScale = 0.012f;
         private const float BuilderRotateDragScale = 0.45f;
         private const float BuilderScaleDragScale = 0.01f;
@@ -152,6 +151,11 @@ namespace MemPalaceLLM
         [InspectorName("VR View Height Offset (m)")]
         [SerializeField, Range(-1.0f, 1.0f)]
         private float vrViewHeightOffset;
+
+        [Header("Player Body Size (Meters)")]
+        [Tooltip("Visible shoe width (X), height (Y), and total heel-to-toe length (Z).")]
+        [SerializeField] private Vector3 vrWalkingShoeSize = new Vector3(0.10f, 0.07f, 0.26f);
+
         private VrStudyMovement vrStudyMovement = VrStudyMovement.ControllerSeated;
         private Vector3 vrStudyEntryPosition;
 
@@ -162,10 +166,6 @@ namespace MemPalaceLLM
         private string VrStudyMovementInstructions => UsesStandingVrStudy
             ? "Walk and turn physically (1:1)."
             : "Stay seated. Use the left stick to move and the right stick to turn.";
-
-        [Header("Player Body Size (Meters)")]
-        [Tooltip("Visible shoe width (X), height (Y), and total heel-to-toe length (Z).")]
-        [SerializeField] private Vector3 vrWalkingShoeSize = new Vector3(0.10f, 0.07f, 0.26f);
 
         [Header("Room Lighting")]
         [Tooltip("Flat ambient light for the Builder and study rooms. The scene's Directional Light sets the direct light.")]
@@ -314,16 +314,16 @@ namespace MemPalaceLLM
             new("bed", "Bed", "bed", "bed", GridFurnitureSnapType.Floor, new Vector3(1.178726f, 0.712031f, 1.800000f), "#D8D6D0", true, 0.0f),
             new("wardrobe", "Wardrobe", "wardrobe", "wardrobe", GridFurnitureSnapType.Floor, new Vector3(1.373847f, 1.800000f, 0.629201f), "#7E6B55", true, 0.0f, true),
             new("desk", "Desk", "desk", "desk", GridFurnitureSnapType.Floor, new Vector3(1.256140f, 0.750000f, 0.622525f), "#7A5A3B", true, 0.0f, true),
-            new("chair", "Chair", "chair", "chair", GridFurnitureSnapType.Floor, new Vector3(1.000000f, 1.265079f, 0.750058f), "#5C6A7A", true, 0.0f),
+            new("chair", "Chair", "chair", "chair", GridFurnitureSnapType.Floor, new Vector3(0.700000f, 0.885555f, 0.525041f), "#5C6A7A", true, 0.0f),
             new("bookshelf", "Bookshelf", "bookshelf", "bookshelf", GridFurnitureSnapType.Floor, new Vector3(0.884565f, 1.800000f, 0.718503f), "#8B6A3A", true, 0.0f, true),
-            new("bathtub", "Bathtub", "bathtub", "bathtub", GridFurnitureSnapType.Floor, new Vector3(1.700000f, 0.591846f, 0.771485f), "#DDE7EF", true, 0.0f, true),
+            new("bathtub", "Bathtub", "bathtub", "bathtub", GridFurnitureSnapType.Floor, new Vector3(2.500000f, 0.940000f, 0.800000f), "#DDE7EF", true, 0.0f, true),
             new("sofa", "Sofa", "sofa", "sofa", GridFurnitureSnapType.Floor, new Vector3(1.500000f, 0.809614f, 0.850000f), "#6A5C72", true, 0.0f, true),
             new("television", "Television", "television", "television", GridFurnitureSnapType.Wall, new Vector3(1.220000f, 0.716928f, 0.120180f), "#252A32", false, 1.35f),
             new("air_conditioner", "Air Conditioner", "air_conditioner", "air_conditioner", GridFurnitureSnapType.Wall, new Vector3(0.900000f, 0.231833f, 0.200151f), "#E6ECEF", false, 2.45f),
             new("window", "Window", "window", "window", GridFurnitureSnapType.Wall, new Vector3(1.200000f, 1.259227f, 0.068381f), "#779CCB", false, 1.45f),
             new("lamp", "Lamp", "lamp", "lamp", GridFurnitureSnapType.Floor, new Vector3(0.428262f, 1.650000f, 0.428262f), "#FFD98A", true, 0.0f),
             new("plant", "Plant", "plant", "plant", GridFurnitureSnapType.Floor, new Vector3(0.645474f, 1.200000f, 0.660488f), "#6F8F5D", true, 0.0f),
-            new("toilet", "Toilet", "toilet", "toilet", GridFurnitureSnapType.Floor, new Vector3(0.357426f, 0.800000f, 0.631803f), "#E9ECEF", true, 0.0f, true)
+            new("toilet", "Toilet", "toilet", "toilet", GridFurnitureSnapType.Floor, new Vector3(0.714852f, 1.600000f, 1.263606f), "#E9ECEF", true, 0.0f, true)
         };
 
         private DemoDataLibrary library;
@@ -444,7 +444,6 @@ namespace MemPalaceLLM
         private readonly List<WordEntry> preTestCandidateWords = new();
         private readonly List<WordEntry> preTestUnknownWords = new();
         private readonly List<SnapshotTestResponse> snapshotTestResponses = new();
-        private readonly List<StorySessionData> llmStoryCandidates = new();
         private readonly Dictionary<string, Texture2D> memorySnapshots = new();
         private readonly Dictionary<string, string> memorySnapshotPaths = new();
         private readonly Dictionary<string, Texture2D> mnemonicImageCues = new();
@@ -686,6 +685,7 @@ namespace MemPalaceLLM
         private WordSetDefinition activeWordSet;
         private List<MnemonicItemData> currentItems = new();
         private StorySessionData currentStory = new();
+        private readonly List<string> participantWordStories = new();
         private MnemonicItemData selectedStudyItem;
         private QuestionnaireResponse questionnaire = new();
         private ElevenLabsTextToSpeechService textToSpeech;
@@ -695,6 +695,7 @@ namespace MemPalaceLLM
         private string expectedVoiceUtteranceId = string.Empty;
         private string currentVoiceSubtitle = string.Empty;
         private bool voiceRouteInitialPassCompleted;
+        private bool voiceRouteSpanishPassCompleted;
         private int selfChoiceCandidateIndex;
         private float selfChoiceStartTime;
         private float selfChoiceDurationSeconds;
@@ -712,13 +713,6 @@ namespace MemPalaceLLM
         private string postTestAnswer = string.Empty;
         private float questionnaireStartTime;
         private float questionnaireDurationSeconds;
-        private int selectedLlmStoryCandidateIndex = -1;
-        private int llmStoryCandidateGenerationIndex;
-        private string participantFullStoryText = string.Empty;
-        private string participantStorySentenceSourceText = string.Empty;
-        private readonly List<string> participantStorySegments = new();
-        private readonly List<string> participantStorySentences = new();
-        private readonly List<int> participantStorySentenceWordIndexes = new();
         private float storyAuthoringStartTime;
         private float storyAuthoringDurationSeconds;
         private bool allPhotoShowcaseActive;
@@ -919,19 +913,22 @@ namespace MemPalaceLLM
         private void Update()
         {
             EnsureSceneScaffold();
+            if (UpdateVignetteTest()) return;
             if (vrFocusedStudyItem != null && !IsVrStudyFocusActive())
                 EndVrStudyFocus("Left the interactive VR story-learning stage.");
             RefreshSelfRoomBuildAreaIfNeeded();
             UpdateVrViewHeightOffset();
             MaintainXrTrackingSafety();
+            UpdatePhysicalRoomState();
             EnsureTextToSpeechService();
             textToSpeech?.Tick();
             UpdateContextInstruction();
+            UpdatePreparationExposure();
             UpdateEditableSceneUiRuntime();
 
             if (stage == ExperimentStage.Study)
             {
-                if (!studyAwaitingParticipantStart)
+                if (!studyAwaitingParticipantStart && !PhysicalRoomHolding)
                 {
                     UpdateStudyItemMarkerVisibility();
                     UpdateSelectedStudyItemVisibility();
@@ -966,6 +963,7 @@ namespace MemPalaceLLM
                 {
                     HandleVrStudyRuntime();
                 }
+                if (PhysicalRoomHolding) return;
 
                 if (awaitingRecognitionAdvance &&
                     recognitionFeedbackAdvanceAt > 0f &&
@@ -1005,6 +1003,11 @@ namespace MemPalaceLLM
 
         private void OnDestroy()
         {
+            ReleasePhysicalRoomAnchors();
+            ClearPhysicalGhost();
+            EndBirdViewRecording(false);
+            EndVrStudyRecording(false);
+            CleanupVignetteTestOnDestroy();
             ReleaseExclusiveMetaVignette();
             ClearVrStudyTrackingCalibration();
             ClearVrStudyFocusRuntime();
@@ -1032,6 +1035,7 @@ namespace MemPalaceLLM
 
         private void OnGUI()
         {
+            if (DrawVignetteTestOperatorUi()) return;
             // Legacy IMGUI is the desktop-only operator/debug interface. Rendering it while
             // XR is active places the same large panels in the participant's headset view.
             if (IsVrParticipantViewActive())
@@ -1081,6 +1085,9 @@ namespace MemPalaceLLM
                     break;
                 case ExperimentStage.Generation:
                     DrawGenerationView();
+                    break;
+                case ExperimentStage.StoryReview:
+                    DrawLlmStoryReviewView();
                     break;
                 case ExperimentStage.StoryAuthoring:
                     DrawParticipantStoryAuthoringView();
@@ -1497,7 +1504,7 @@ namespace MemPalaceLLM
         {
             if (!ConditionUsesStoryNarration() ||
                 !enableVoiceGuidance ||
-                !voiceRouteInitialPassCompleted)
+                !HasCompletedRequiredVoicePasses())
             {
                 return;
             }
@@ -1919,38 +1926,10 @@ namespace MemPalaceLLM
 
             if (stage == ExperimentStage.StoryAuthoring)
             {
-                if (participantStorySentences.Count == 0)
-                {
-                    key = "story_write_and_split";
-                    title = "Write one English story";
-                    body = string.IsNullOrWhiteSpace(participantFullStoryText)
-                        ? "Use every English target word. Spanish typing is not required."
-                        : "When the complete story is ready, choose Split Story Into Sentences.";
-                    return true;
-                }
-
-                if (!string.Equals(
-                        participantStorySentenceSourceText,
-                        participantFullStoryText ?? string.Empty,
-                        StringComparison.Ordinal))
-                {
-                    key = "story_refresh_split";
-                    title = "Refresh the sentence split";
-                    body = "The story changed. Split it again before assigning its sentences.";
-                    return true;
-                }
-
-                if (!AreParticipantStorySegmentsComplete())
-                {
-                    key = "story_classify";
-                    title = "Classify every sentence";
-                    body = "Assign each sentence to its matching English target word.";
-                    return true;
-                }
-
-                key = "story_finish";
-                title = "Story ready";
-                body = "Continue to furniture assignment.";
+                var ready = AreParticipantStorySegmentsComplete();
+                key = ready ? "story_finish" : "story_write_per_word";
+                title = ready ? "Stories ready" : "Write one story per word";
+                body = ready ? "Continue to furniture assignment." : "Use 10–20 English words and 1–2 sentences in each box. Spanish labels are added for learning.";
                 return true;
             }
 
@@ -2009,21 +1988,23 @@ namespace MemPalaceLLM
 
                 key = "review_finish";
                 title = "Review complete";
-                body = "All scene snapshots are saved. Choose Finish learning.";
+                body = StudyExposureTimeComplete() ? "All scene snapshots are saved. Choose Finish learning." : "All scene snapshots are saved. Continue reviewing until 10:00.";
                 return true;
             }
 
             var routeItem = GetCurrentVoiceRouteItem();
             if (ConditionUsesStoryNarration() && enableVoiceGuidance && routeItem != null)
             {
-                var routeKeySuffix = Mathf.Max(0, voiceRouteIndex).ToString();
+                var routeKeySuffix = (IsSpanishWordLearningPass() ? "spanish_" : "furniture_") + Mathf.Max(0, voiceRouteIndex);
                 switch (voiceRoutePhase)
                 {
                     case VoiceRoutePhase.GuidingToAnchor:
                     case VoiceRoutePhase.WaitingForTargetView:
                         key = "study_find_" + routeKeySuffix;
-                        title = "Find " + routeItem.anchorLabel;
-                        body = UsesVrClickToStudy()
+                        title = IsSpanishWordLearningPass() ? "Find Spanish word: " + routeItem.word : "Find " + routeItem.anchorLabel;
+                        body = IsSpanishWordLearningPass()
+                            ? "Find the furniture associated with this word, point at it and press A to learn again."
+                            : UsesVrClickToStudy()
                             ? "Approach the highlighted furniture, point at it and press A to learn."
                             : "Bring the furniture into the centre of view and hold your gaze steady.";
                         return true;
@@ -2113,7 +2094,7 @@ namespace MemPalaceLLM
             return stage == ExperimentStage.Study &&
                    ConditionUsesStoryNarration() &&
                    enableVoiceGuidance &&
-                   voiceRouteInitialPassCompleted &&
+                   HasCompletedRequiredVoicePasses() &&
                    currentItems != null &&
                    currentItems.Count > 0;
         }
@@ -2173,6 +2154,7 @@ namespace MemPalaceLLM
                     return 2;
                 case ExperimentStage.Generation:
                 case ExperimentStage.StoryAuthoring:
+                case ExperimentStage.StoryReview:
                 case ExperimentStage.SelfAuthoring:
                     return 3;
                 case ExperimentStage.Study:
@@ -2201,9 +2183,11 @@ namespace MemPalaceLLM
                 case ExperimentStage.PreTest:
                     return "Spanish Pre-test";
                 case ExperimentStage.Generation:
-                    return "Story Preview";
+                    return "Preparing Stories";
+                case ExperimentStage.StoryReview:
+                    return "Read Per-word Stories";
                 case ExperimentStage.StoryAuthoring:
-                    return "Write And Classify Story";
+                    return "Write Per-word Stories";
                 case ExperimentStage.SelfAuthoring:
                     return "Assign Words";
                 case ExperimentStage.Study:
@@ -2263,13 +2247,18 @@ namespace MemPalaceLLM
 
             if (!finalTestCompleted)
             {
+                if (!StudyExposureTimeComplete()) return "Continue learning and reviewing until the full 10-minute period ends.";
                 if (!IsVrReviewPhaseActive())
                 {
-                    return "Phase 1: follow the full learning route and capture each furniture view.";
+                    return IsSpanishWordLearningPass()
+                        ? "Round 2/2: find each Spanish word and learn its furniture story again."
+                        : enableVrStudyMode && ConditionUsesStoryNarration() && enableVoiceGuidance
+                            ? "Round 1/2: follow furniture cues and learn each word and story."
+                            : "Follow the learning route and capture each furniture view.";
                 }
                 return AreAllCurrentSnapshotsSaved()
-                    ? "Phase 2 complete: all snapshots are saved. Finish learning to start the immediate test."
-                    : "Phase 2: review the route and capture every furniture item still listed as missing.";
+                    ? "Review complete: all snapshots are saved. Finish learning to start the immediate test."
+                    : "Review the route and capture every furniture item still listed as missing.";
             }
 
             return "The immediate post-test is complete. Results are saved; complete the Google Form later using the Session ID.";
@@ -2277,6 +2266,11 @@ namespace MemPalaceLLM
 
         private float GetStudyElapsedSeconds()
         {
+            if (UsesFixedPhysicalRoom && physicalLearningSuspended && physicalPauseStartedAt >= 0)
+                return Mathf.Max(0, physicalPauseStartedAt - studyStartTime);
+            if (studyExposureTiming != null)
+                return studyExposureTiming.completed ? studyExposureTiming.actualSeconds :
+                    studyAwaitingParticipantStart ? 0f : ExposureElapsed(studyStartTime);
             return studyStartTime > 0f ? Mathf.Max(0f, Time.unscaledTime - studyStartTime) : 0f;
         }
 
@@ -2447,9 +2441,9 @@ namespace MemPalaceLLM
             return condition switch
             {
                 ExperimentCondition.SelfRoomSelfStory => "Condition 1: create a familiar room, complete the pre-test, write a story, and map words to furniture.",
-                ExperimentCondition.SelfRoomLlmStory => "Condition 2: create a familiar room, complete the pre-test, choose one of three LLM stories, and map words to furniture.",
+                ExperimentCondition.SelfRoomLlmStory => "Condition 2: create a familiar room, complete the pre-test, receive one LLM story per word, and map words to furniture.",
                 ExperimentCondition.DefaultRoomSelfStory => "Condition 3: explore example_room.json, complete the pre-test, write a story, and map words to furniture.",
-                ExperimentCondition.DefaultRoomLlmStory => "Condition 4: explore example_room.json, complete the pre-test, choose one of three LLM stories, and map words to furniture.",
+                ExperimentCondition.DefaultRoomLlmStory => "Condition 4: explore example_room.json, complete the pre-test, receive one LLM story per word, and map words to furniture.",
                 _ => string.Empty
             };
         }
@@ -2508,7 +2502,6 @@ namespace MemPalaceLLM
 
             ResetSessionState();
             BeginPlaySession(condition);
-            roomPhaseStartTime = Time.unscaledTime;
             if (ConditionUsesSelfRoom())
             {
                 if (!reuseLoadedRoom)
@@ -2516,6 +2509,7 @@ namespace MemPalaceLLM
                     ResetGridRoomBuilderDraft();
                 }
                 OpenRoomBuilder();
+                StartRoomExposure("self_room_building");
                 statusMessage = reuseLoadedRoom
                     ? $"Reusing {roomArchiveLoadFileName}. Review the room, then press Done."
                     : "Create the participant's familiar room. Target time: 10 minutes.";
@@ -2538,7 +2532,7 @@ namespace MemPalaceLLM
             currentItems = new List<MnemonicItemData>();
             BuildStudyRoom();
             stage = ExperimentStage.RoomFamiliarization;
-            roomPhaseStartTime = Time.unscaledTime;
+            StartRoomExposure("prepared_room_exploration");
             selectedStudyItem = null;
             ResetCameraForFurnitureAssignment();
             ClearVrStudyRuntime();
@@ -2555,16 +2549,12 @@ namespace MemPalaceLLM
             GUILayout.Label("Explore The Example Room", titleStyle);
             GUILayout.Label("WASD: move · Right mouse drag: look. Become familiar with the furniture and layout; no target words are shown.", mutedStyle);
             GUILayout.Space(8f);
-            var elapsed = Time.unscaledTime - roomPhaseStartTime;
-            GUILayout.Label($"Target: 10:00 · Elapsed: {FormatPhaseTime(elapsed)} · Remaining: {FormatPhaseTime(RoomPhaseTargetSeconds - elapsed)}", labelStyle);
+            GUILayout.Label(ExposureTimerText(roomExposureTiming, roomPhaseStartTime), labelStyle);
             GUILayout.Space(8f);
-            if (GUILayout.Button("Finish Room Familiarization → Pre-test", buttonStyle))
-            {
-                roomPhaseDurationSeconds = elapsed;
-                LogInteraction("default_room_familiarization_completed", string.Empty, string.Empty, $"Duration {elapsed:F1}s.");
-                BeginPreTest();
-            }
-            GUILayout.Label("The actual duration is saved even if the researcher ends this phase early.", mutedStyle);
+            GUI.enabled = RoomExposureTimeComplete();
+            if (GUILayout.Button("Finish Room Familiarization → Pre-test", buttonStyle)) CompleteSceneUiRoomFamiliarization();
+            GUI.enabled = true;
+            GUILayout.Label("Explore for 10 minutes. The pre-test starts automatically when time ends.", mutedStyle);
             GUILayout.EndArea();
         }
 
@@ -2831,9 +2821,9 @@ namespace MemPalaceLLM
             var conditionDescription = condition switch
             {
                 ExperimentCondition.SelfRoomSelfStory => "Participant creates a familiar room and writes the story.",
-                ExperimentCondition.SelfRoomLlmStory => "Participant creates a familiar room and chooses one of three LLM stories.",
+                ExperimentCondition.SelfRoomLlmStory => "Participant creates a familiar room and learns one independent LLM story per word.",
                 ExperimentCondition.DefaultRoomSelfStory => "Participant explores example_room.json and writes the story.",
-                ExperimentCondition.DefaultRoomLlmStory => "Participant explores example_room.json and chooses one of three LLM stories.",
+                ExperimentCondition.DefaultRoomLlmStory => "Participant explores example_room.json and learns one independent LLM story per word.",
                 _ => string.Empty
             };
             GUILayout.Label(conditionDescription, mutedStyle);
@@ -2914,7 +2904,7 @@ namespace MemPalaceLLM
                 var previousProvider = providerMode;
                 var providerIndex = GUILayout.Toolbar(
                     providerMode == LlmProviderMode.GptLuna ? 1 : 0,
-                    new[] { "Claude Haiku", "GPT_Luna" });
+                    new[] { "Claude", "GPT_Luna" });
                 providerMode = providerIndex == 1 ? LlmProviderMode.GptLuna : LlmProviderMode.ClaudeHaiku;
                 if (providerMode != previousProvider)
                 {
@@ -2927,11 +2917,11 @@ namespace MemPalaceLLM
                         ? "Online story generation is temporarily unavailable. Please ask the researcher for assistance."
                         : "Online story generation is ready and will start automatically.",
                     mutedStyle);
-                GUILayout.Label("The LLM is used only for the continuous English story. The participant still decides the furniture-word mapping on the PC.", mutedStyle);
+                GUILayout.Label("The LLM creates one independent English story per word. The participant still decides the furniture-word mapping on the PC.", mutedStyle);
             }
             else
             {
-                GUILayout.Label("No LLM is called. The participant writes one whole story first, then classifies sentences to target words; the classified story keeps the same guided voice route.", mutedStyle);
+                GUILayout.Label("Write one independent English story per word, using 10–20 words and 1–2 sentences. Spanish labels and pronunciation are added for learning.", mutedStyle);
             }
             if (ConditionUsesStoryNarration())
             {
@@ -3358,14 +3348,14 @@ namespace MemPalaceLLM
             if (playSessionActive && ConditionUsesSelfRoom())
             {
                 var elapsed = Time.unscaledTime - roomPhaseStartTime;
-                GUILayout.Label($"Time remaining: {FormatPhaseTime(RoomPhaseTargetSeconds - elapsed)}", setupBodyStyle);
+                GUILayout.Label(ExposureTimerText(roomExposureTiming, roomPhaseStartTime), setupBodyStyle);
             }
             GUILayout.BeginHorizontal();
             var roomFitsBuildArea = TryValidateSelfRoomBuildArea(out var buildAreaError);
             var hasMinimumFurniture = HasMinimumGridFurnitureTypes(out var placedFurnitureTypeCount);
             var canCompleteRoom = roomFitsBuildArea && hasMinimumFurniture;
             var previousGuiEnabled = GUI.enabled;
-            GUI.enabled = previousGuiEnabled && canCompleteRoom;
+            GUI.enabled = previousGuiEnabled && canCompleteRoom && CanFinishRoomExposure();
             if (GUILayout.Button(playSessionActive && ConditionUsesSelfRoom()
                     ? "Done - Continue to pre-test"
                     : "Done - Use this room", setupPrimaryButtonStyle))
@@ -3402,6 +3392,11 @@ namespace MemPalaceLLM
 
         private void CompleteRoomBuilding()
         {
+            if (!CanFinishRoomExposure())
+            {
+                statusMessage = "Continue building or reviewing the room until the 10-minute period ends.";
+                return;
+            }
             if (!TryValidateSelfRoomBuildArea(out var buildAreaError))
             {
                 gridEditorMode = GridEditorMode.Floor;
@@ -3436,7 +3431,8 @@ namespace MemPalaceLLM
             MoveCameraToOverview();
             if (playSessionActive && ConditionUsesSelfRoom())
             {
-                roomPhaseDurationSeconds = Mathf.Max(0f, Time.unscaledTime - roomPhaseStartTime);
+                CompleteExposureRecord(roomExposureTiming, roomPhaseStartTime);
+                roomPhaseDurationSeconds = roomExposureTiming.actualSeconds;
                 LogInteraction(
                     "self_room_creation_completed",
                     string.Empty,
@@ -3763,7 +3759,7 @@ namespace MemPalaceLLM
                 setupBodyStyle);
             var canCompleteRoom = HasMinimumGridFurnitureTypes(out _) && TryValidateSelfRoomBuildArea(out _);
             var previousGuiEnabled = GUI.enabled;
-            GUI.enabled = previousGuiEnabled && canCompleteRoom;
+            GUI.enabled = previousGuiEnabled && canCompleteRoom && CanFinishRoomExposure();
             if (showDoneButton && GUI.Button(
                     new Rect(hudRect.xMax - doneButtonWidth - 18f, hudRect.y + 22f, doneButtonWidth, 48f),
                     playSessionActive && ConditionUsesSelfRoom() ? "Done - Continue" : "Done building",
@@ -4063,8 +4059,13 @@ namespace MemPalaceLLM
         private RoomSpecDefinition BuildRoomSpecFromGridLayout()
         {
             var floorSet = BuildGridFloorSet();
+            GetSelfRoomBuildAreaCellBounds(out var physicalMinX, out _, out var physicalMinZ, out _);
             var room = new RoomSpecDefinition
             {
+                hasPhysicalBuildArea = true,
+                physicalBuildAreaOrigin = new Vector2(physicalMinX * GridRoomCellSize, physicalMinZ * GridRoomCellSize),
+                physicalBuildAreaSize = new Vector2(selfRoomPhysicalLengthMeters * selfRoomVirtualMetersPerPhysicalMeter,
+                    selfRoomPhysicalWidthMeters * selfRoomVirtualMetersPerPhysicalMeter),
                 roomId = string.IsNullOrWhiteSpace(gridRoomLayout.roomId) ? "grid_room" : gridRoomLayout.roomId,
                 roomName = string.IsNullOrWhiteSpace(gridRoomLayout.roomName) ? "Grid Memory Room" : gridRoomLayout.roomName,
                 generatedBy = "Deterministic grid room editor",
@@ -6885,81 +6886,15 @@ namespace MemPalaceLLM
             var rect = new Rect(18f, ContentTop, Screen.width - 36f, ContentHeight);
             GUI.Box(rect, GUIContent.none, panelStyle);
             RegisterGuiRect(rect);
-
             GUILayout.BeginArea(rect);
             generationScroll = GUILayout.BeginScrollView(generationScroll);
-
-            GUILayout.Label("Choose One LLM-generated Story", titleStyle);
-            GUILayout.Label("The system prepares three complete continuous stories. Read them and select exactly one; the selected story is then used unchanged for furniture mapping and VR narration.", mutedStyle);
-            GUILayout.Label($"Target: 10:00 · Elapsed: {FormatPhaseTime(Time.unscaledTime - storyAuthoringStartTime)} · Remaining: {FormatPhaseTime(StoryPhaseTargetSeconds - (Time.unscaledTime - storyAuthoringStartTime))}", mutedStyle);
-            GUILayout.Space(8);
-
-            if (isGenerating)
-            {
-                GUILayout.BeginVertical(sectionStyle);
-                GUILayout.Label($"Generating candidate {Mathf.Min(llmStoryCandidateGenerationIndex + 1, LlmStoryCandidateCount)} / {LlmStoryCandidateCount}", smallTitleStyle);
-                GUILayout.Label(statusMessage, mutedStyle);
-                if (GUILayout.Button("Cancel Story Generation", buttonStyle))
-                {
-                    CancelMnemonicGeneration();
-                }
-                GUILayout.EndVertical();
-            }
-
-            if (!string.IsNullOrWhiteSpace(generationError))
-            {
-                GUILayout.Space(8);
-                GUILayout.Label(generationError, mutedStyle);
-            }
-
-            for (var i = 0; i < llmStoryCandidates.Count; i++)
-            {
-                var candidate = llmStoryCandidates[i];
-                var selected = selectedLlmStoryCandidateIndex == i;
-                GUILayout.BeginVertical(sectionStyle);
-                GUILayout.Label($"Story {i + 1}{(selected ? " · SELECTED" : string.Empty)}", smallTitleStyle);
-                GUILayout.Label(FormatStoryAsSentenceParagraphs(candidate?.fullStory), guideStyle);
-                if (GUILayout.Button("Copy Story Text", buttonStyle))
-                {
-                    CopyLlmStoryCandidateToClipboard(i);
-                }
-                GUI.backgroundColor = selected ? new Color(0.28f, 0.55f, 0.36f, 1f) : Color.white;
-                if (GUILayout.Button(selected ? "Selected" : $"Select Story {i + 1}", buttonStyle))
-                {
-                    selectedLlmStoryCandidateIndex = i;
-                    statusMessage = $"Story {i + 1} selected. Confirm to continue.";
-                }
-                GUI.backgroundColor = Color.white;
-                GUILayout.EndVertical();
-                GUILayout.Space(8f);
-            }
-
-            GUI.enabled = !isGenerating
-                          && selectedLlmStoryCandidateIndex >= 0
-                          && selectedLlmStoryCandidateIndex < llmStoryCandidates.Count;
-            if (GUILayout.Button("Confirm Selected Story → Map Furniture And Words", buttonStyle))
-            {
-                ConfirmSelectedLlmStory();
-            }
-            GUI.enabled = true;
-            if (!isGenerating && llmStoryCandidates.Count == 0 && GUILayout.Button("Retry Three Story Candidates", buttonStyle))
-            {
-                RetryLlmStoryGeneration();
-            }
-
-            if (GUILayout.Button("Back to Setup", buttonStyle))
-            {
-                StopAllCoroutines();
-                isGenerating = false;
-                isPreparingImageCuesBeforeStudy = false;
-                preStudyImageCueCoroutine = null;
-                generatingImageCueWords.Clear();
-                regeneratingMnemonicWords.Clear();
-                stage = ExperimentStage.Setup;
-                statusMessage = "Returned to setup.";
-                generationError = string.Empty;
-            }
-
+            GUILayout.Label("Preparing independent stories", titleStyle);
+            GUILayout.Label("One English story per word: 10–20 words, 1–2 sentences. Read all stories for 10 minutes after generation finishes.", guideStyle);
+            GUILayout.Label(statusMessage, mutedStyle);
+            if (!string.IsNullOrWhiteSpace(generationError)) GUILayout.Label(generationError, mutedStyle);
+            if (isGenerating && GUILayout.Button("Cancel Generation", buttonStyle)) CancelMnemonicGeneration();
+            if (!isGenerating && GUILayout.Button("Retry Generation", buttonStyle)) RetryLlmStoryGeneration();
+            if (GUILayout.Button("Back to Setup", buttonStyle)) ReturnFromGenerationToSetup();
             GUILayout.EndScrollView();
             GUILayout.EndArea();
         }
@@ -7580,26 +7515,19 @@ namespace MemPalaceLLM
             GUILayout.EndArea();
         }
 
-        private void ConfirmSelectedLlmStory()
+        private void AcceptGeneratedIsolatedStories(StorySessionData generatedStory)
         {
-            if (selectedLlmStoryCandidateIndex < 0 || selectedLlmStoryCandidateIndex >= llmStoryCandidates.Count)
-            {
-                statusMessage = "Select one complete story first.";
-                return;
-            }
-
-            currentStory = llmStoryCandidates[selectedLlmStoryCandidateIndex];
+            currentStory = generatedStory;
             MergeGeneratedStoryIntoCurrentItems(currentStory, activeWordSet?.words ?? new List<WordEntry>());
             usedLiveLlmForCurrentSession = true;
             liveGeneratedMnemonicCount = currentItems.Count;
             liveMnemonicProviderLabelForCurrentSession = currentStory.storyProvider;
             liveMnemonicModelForCurrentSession = currentStory.storyModel;
             liveMnemonicSourceForCurrentSession = currentStory.storySource;
-            storyAuthoringDurationSeconds = Mathf.Max(0f, Time.unscaledTime - storyAuthoringStartTime);
             generationError = string.Empty;
             LoadWordImagesForCurrentItems();
-            LogInteraction("llm_story_candidate_selected", string.Empty, string.Empty, $"Selected candidate {selectedLlmStoryCandidateIndex + 1}; choice phase {storyAuthoringDurationSeconds:F1}s.");
-            BeginFurnitureAssignmentFlow();
+            LogInteraction("llm_isolated_stories_ready", string.Empty, string.Empty, $"Accepted {currentItems.Count} per-word stories for timed reading.");
+            BeginLlmStoryReview();
         }
 
         private void DrawSelfChoiceView()
@@ -7757,16 +7685,12 @@ namespace MemPalaceLLM
                 return;
             }
 
-            participantFullStoryText = string.Empty;
-            participantStorySentenceSourceText = string.Empty;
-            participantStorySegments.Clear();
-            participantStorySentences.Clear();
-            participantStorySentenceWordIndexes.Clear();
 
-            storyAuthoringStartTime = Time.unscaledTime;
-            storyAuthoringDurationSeconds = 0f;
+            participantWordStories.Clear();
+            EnsureParticipantWordStoryShape();
+            StartStoryExposure("self_story_writing");
             stage = ExperimentStage.StoryAuthoring;
-            statusMessage = "Write one complete English story using the English target words. Target time: 10 minutes.";
+            statusMessage = "Write one independent English story per word: 10–20 words, 1–2 sentences. Target time: 10 minutes.";
             LogInteraction("participant_story_started", string.Empty, string.Empty, statusMessage);
         }
 
@@ -7965,6 +7889,10 @@ namespace MemPalaceLLM
                 roomPhaseDurationSeconds = roomPhaseDurationSeconds,
                 preTestDurationSeconds = preTestDurationSeconds,
                 storyAuthoringDurationSeconds = storyAuthoringDurationSeconds,
+                roomExposureTiming = CopyExposureTiming(roomExposureTiming),
+                storyExposureTiming = CopyExposureTiming(storyExposureTiming),
+                studyExposureTiming = CopyExposureTiming(studyExposureTiming),
+                llmGenerationDurationSeconds = llmGenerationDurationSeconds,
                 furnitureAssignmentDurationSeconds = selfChoiceDurationSeconds,
                 preTestScreenedWordCount = preTestScreenedWordCount,
                 preTestRandomSeed = preTestRandomSeed,
@@ -8076,6 +8004,8 @@ namespace MemPalaceLLM
                 fullStory = currentStory?.fullStory ?? string.Empty,
                 originalParticipantStory = currentStory?.originalParticipantStory,
                 storyTextFormatVersion = currentStory?.storyTextFormatVersion,
+                contentMode = currentStory?.contentMode,
+                promptVersion = currentStory?.promptVersion,
                 storySource = currentStory?.storySource ?? "pc_session_package",
                 storyProvider = currentStory?.storyProvider ?? "PC",
                 storyModel = currentStory?.storyModel ?? "pc",
@@ -8101,6 +8031,7 @@ namespace MemPalaceLLM
                         anchorType = item.anchorType,
                         storyOrder = i + 1,
                         storySegment = segment,
+                        originalStory = currentStory?.orderedItems?.Find(entry => entry.word == item.word)?.originalStory,
                         imageResourcePath = WordImageCatalog.BuildResourcePath(item.word),
                         imageFilePath = item.imageCuePath,
                         imageLoaded = !string.IsNullOrWhiteSpace(item.imageCuePath)
@@ -8110,7 +8041,7 @@ namespace MemPalaceLLM
                     {
                         if (fullStoryBuilder.Length > 0)
                         {
-                            fullStoryBuilder.Append(' ');
+                            fullStoryBuilder.Append("\n\n");
                         }
 
                         fullStoryBuilder.Append(segment.Trim());
@@ -8417,6 +8348,10 @@ namespace MemPalaceLLM
             roomPhaseDurationSeconds = package.roomPhaseDurationSeconds;
             preTestDurationSeconds = package.preTestDurationSeconds;
             storyAuthoringDurationSeconds = package.storyAuthoringDurationSeconds;
+            roomExposureTiming = CopyExposureTiming(package.roomExposureTiming);
+            storyExposureTiming = CopyExposureTiming(package.storyExposureTiming);
+            studyExposureTiming = CopyExposureTiming(package.studyExposureTiming);
+            llmGenerationDurationSeconds = package.llmGenerationDurationSeconds;
             selfChoiceDurationSeconds = package.furnitureAssignmentDurationSeconds;
             preTestCandidateWords.Clear();
             preTestUnknownWords.Clear();
@@ -8460,7 +8395,7 @@ namespace MemPalaceLLM
             liveMnemonicModelForCurrentSession = currentStory?.storyModel ?? "remote";
             liveMnemonicSourceForCurrentSession = currentStory?.storySource ?? "remote_session_package";
             selfChoiceStartTime = Time.unscaledTime;
-            selfChoiceDurationSeconds = 0f;
+            selfChoiceDurationSeconds = package.furnitureAssignmentDurationSeconds;
             LoadWordImagesForCurrentItems();
             LogInteraction("remote_session_package_loaded", string.Empty, string.Empty, sourceUrl);
             return true;
@@ -8911,388 +8846,50 @@ namespace MemPalaceLLM
             GUI.Box(rect, GUIContent.none, panelStyle);
             RegisterGuiRect(rect);
             GUILayout.BeginArea(rect);
-            storyAuthoringScroll = GUILayout.BeginScrollView(storyAuthoringScroll);
-
-            GUILayout.Label("Write Your Story", titleStyle);
-            GUILayout.Label("Write one complete English story without following the list order. Use the English target words below; you do not need to type the Spanish words. Then split and classify the sentences.", guideStyle);
-            GUILayout.Label($"Target: 10:00 · Elapsed: {FormatPhaseTime(Time.unscaledTime - storyAuthoringStartTime)} · Remaining: {FormatPhaseTime(StoryPhaseTargetSeconds - (Time.unscaledTime - storyAuthoringStartTime))}", mutedStyle);
-            GUILayout.Space(10f);
-
-            GUILayout.BeginVertical(sectionStyle);
-            GUILayout.Label("1. Whole Story", smallTitleStyle);
-            GUILayout.Label("Use every English target word naturally in one continuous story. Simple English and short sentences are fine. The sentence order becomes the later voice-route order.", mutedStyle);
-            if (activeWordSet?.words != null && activeWordSet.words.Count > 0)
+            authoringScroll = GUILayout.BeginScrollView(authoringScroll);
+            GUILayout.Label("Write one independent story per word", titleStyle);
+            GUILayout.Label("Use 10–20 English words and 1–2 sentences per box. Each story must make sense on its own. Spanish labels are added automatically for learning.", guideStyle);
+            GUILayout.Label(ExposureTimerText(storyExposureTiming, storyAuthoringStartTime), mutedStyle);
+            GUILayout.Label("Use the full 10 minutes. Completed stories advance automatically; unfinished work may continue with extra time recorded.", mutedStyle);
+            EnsureParticipantWordStoryShape();
+            for (var i = 0; i < participantWordStories.Count; i++)
             {
-                GUILayout.Space(8f);
-                GUILayout.Label("ENGLISH TARGET WORDS", smallTitleStyle);
-                GUILayout.Label(
-                    BuildHighlightedParticipantStoryTargetList(activeWordSet.words),
-                    targetWordHighlightStyle,
-                    GUILayout.MinHeight(76f));
+                var word = activeWordSet.words[i];
+                GUILayout.BeginVertical(sectionStyle);
+                GUILayout.Label($"{i + 1}. {GetParticipantStoryTargetWord(word)}", smallTitleStyle);
+                participantWordStories[i] = GUILayout.TextArea(participantWordStories[i], GUILayout.MinHeight(76f));
+                var valid = IsolatedMnemonicStories.Validate(participantWordStories[i], word, out var error);
+                GUILayout.Label(valid ? "Ready · " + IsolatedMnemonicStories.CountWords(participantWordStories[i]) + " words" : error, mutedStyle);
+                if (valid) GUILayout.Label(ParticipantStoryEnglish.AnnotateFirst(participantWordStories[i], word), guideStyle);
+                GUILayout.EndVertical();
             }
-
-            var previousStoryText = participantFullStoryText;
-            participantFullStoryText = GUILayout.TextArea(
-                participantFullStoryText ?? string.Empty,
-                textAreaStyle,
-                GUILayout.MinHeight(170f));
-            if (!string.Equals(previousStoryText, participantFullStoryText, StringComparison.Ordinal) &&
-                participantStorySentences.Count > 0)
-            {
-                statusMessage = "Story text changed. Split the story again before continuing.";
-            }
-
-            GUILayout.BeginHorizontal();
-            GUI.enabled = !string.IsNullOrWhiteSpace(participantFullStoryText);
-            if (GUILayout.Button(participantStorySentences.Count == 0 ? "Split Story Into Sentences" : "Refresh Sentence Split", buttonStyle))
-            {
-                RefreshParticipantStorySentencesFromFullText();
-            }
-            GUI.enabled = participantStorySentences.Count > 0;
-            if (GUILayout.Button("Clear Sentence Assignments", buttonStyle))
-            {
-                ClearParticipantStorySentenceAssignments();
-            }
+            GUI.enabled = AreParticipantStorySegmentsComplete() && StoryExposureTimeComplete();
+            if (GUILayout.Button("Continue: Assign Words To Furniture", buttonStyle)) FinalizeParticipantStory();
             GUI.enabled = true;
-            GUILayout.EndHorizontal();
-
-            if (participantStorySentences.Count > 0)
-            {
-                GUILayout.Label($"Detected sentences: {participantStorySentences.Count}. Assigned: {CountParticipantAssignedSentences()} / {participantStorySentences.Count}", mutedStyle);
-                if (!string.Equals(participantStorySentenceSourceText, participantFullStoryText ?? string.Empty, StringComparison.Ordinal))
-                {
-                    GUILayout.Label("The whole story was edited after the last split. Refresh the sentence split before continuing.", mutedStyle);
-                }
-            }
-            GUILayout.EndVertical();
-
-            GUILayout.BeginVertical(sectionStyle);
-            GUILayout.Label("2. Classify Each Sentence", smallTitleStyle);
-            if (participantStorySentences.Count == 0)
-            {
-                GUILayout.Label("Write the complete story above, then split it into sentences. Each sentence will receive one target-word label.", mutedStyle);
-            }
-            else
-            {
-                EnsureParticipantStorySentenceAssignmentShape();
-                for (var i = 0; i < participantStorySentences.Count; i++)
-                {
-                    GUILayout.BeginVertical(sectionStyle);
-                    GUILayout.Label($"Sentence {i + 1}", smallTitleStyle);
-                    GUILayout.Label(participantStorySentences[i], guideStyle);
-                    DrawParticipantSentenceAssignmentButtons(i);
-                    GUILayout.EndVertical();
-                }
-            }
-            GUILayout.EndVertical();
-
-            GUILayout.BeginVertical(sectionStyle);
-            GUILayout.Label("3. Word Segment Preview", smallTitleStyle);
-            if (activeWordSet?.words == null || activeWordSet.words.Count == 0)
-            {
-                GUILayout.Label("No word set is active.", mutedStyle);
-            }
-            else
-            {
-                for (var i = 0; i < activeWordSet.words.Count; i++)
-                {
-                    var word = activeWordSet.words[i];
-                    var storyTargetWord = GetParticipantStoryTargetWord(word);
-                    var segment = BuildParticipantStorySegmentForWord(i);
-                    GUILayout.Label($"{storyTargetWord}  (Spanish target: {word.word})", smallTitleStyle);
-                    GUILayout.Label(string.IsNullOrWhiteSpace(segment) ? "No sentence assigned yet." : ParticipantStoryEnglish.AnnotateFirst(segment, word), string.IsNullOrWhiteSpace(segment) ? mutedStyle : guideStyle);
-                    if (!string.IsNullOrWhiteSpace(segment) &&
-                        !ContainsParticipantStoryTargetWord(segment, word))
-                    {
-                        GUILayout.Label($"Include '{storyTargetWord}' or a recognized English inflection in an assigned sentence.", mutedStyle);
-                    }
-                    GUILayout.Space(4f);
-                }
-            }
-            GUILayout.EndVertical();
-
-            GUILayout.Space(10f);
-            GUI.enabled = AreParticipantStorySegmentsComplete();
-            if (GUILayout.Button("Continue: Assign Words To Furniture On PC", buttonStyle))
-            {
-                FinalizeParticipantStory();
-            }
-            GUI.enabled = true;
-            if (!AreParticipantStorySegmentsComplete())
-            {
-                GUILayout.Label(GetParticipantStoryReadinessHint(), mutedStyle);
-            }
-
-            if (GUILayout.Button("Back To Setup", buttonStyle))
-            {
-                stage = ExperimentStage.Setup;
-                statusMessage = "Returned to setup.";
-            }
-
+            if (GUILayout.Button("Back To Setup", buttonStyle)) ReturnToSetupFromSceneUi();
             GUILayout.EndScrollView();
             GUILayout.EndArea();
         }
 
-        private void DrawParticipantSentenceAssignmentButtons(int sentenceIndex)
+        private void EnsureParticipantWordStoryShape()
         {
-            if (activeWordSet?.words == null ||
-                sentenceIndex < 0 ||
-                sentenceIndex >= participantStorySentenceWordIndexes.Count)
-            {
-                return;
-            }
-
-            const int columns = 3;
-            var total = activeWordSet.words.Count + 1;
-            var previousBackground = GUI.backgroundColor;
-            for (var start = 0; start < total; start += columns)
-            {
-                GUILayout.BeginHorizontal();
-                for (var offset = 0; offset < columns && start + offset < total; offset++)
-                {
-                    var option = start + offset;
-                    var wordIndex = option - 1;
-                    var isSelected = participantStorySentenceWordIndexes[sentenceIndex] == wordIndex;
-                    GUI.backgroundColor = isSelected ? new Color(0.28f, 0.55f, 0.36f, 1f) : previousBackground;
-                    var label = option == 0
-                        ? "Unassigned"
-                        : $"{GetParticipantStoryTargetWord(activeWordSet.words[wordIndex])}\n({activeWordSet.words[wordIndex].word})";
-                    if (GUILayout.Button(label, buttonStyle, GUILayout.Width(190f), GUILayout.Height(48f)))
-                    {
-                        participantStorySentenceWordIndexes[sentenceIndex] = wordIndex;
-                    }
-                }
-                GUI.backgroundColor = previousBackground;
-                GUILayout.EndHorizontal();
-            }
+            var count = activeWordSet?.words?.Count ?? 0;
+            while (participantWordStories.Count < count) participantWordStories.Add(string.Empty);
+            if (participantWordStories.Count > count) participantWordStories.RemoveRange(count, participantWordStories.Count - count);
         }
 
-        private void RefreshParticipantStorySentencesFromFullText()
+        private void SetParticipantWordStory(int index, string value)
         {
-            var previousAssignments = new Dictionary<string, int>(StringComparer.Ordinal);
-            for (var i = 0; i < participantStorySentences.Count && i < participantStorySentenceWordIndexes.Count; i++)
-            {
-                previousAssignments[participantStorySentences[i]] = participantStorySentenceWordIndexes[i];
-            }
-
-            participantStorySentences.Clear();
-            participantStorySentenceWordIndexes.Clear();
-            participantStorySegments.Clear();
-            var sentences = SplitParticipantStoryIntoSentences(participantFullStoryText);
-            for (var i = 0; i < sentences.Count; i++)
-            {
-                var sentence = sentences[i];
-                participantStorySentences.Add(sentence);
-                var inferredWordIndex = previousAssignments.TryGetValue(sentence, out var existing)
-                    ? existing
-                    : InferParticipantStoryWordIndex(sentence);
-                participantStorySentenceWordIndexes.Add(IsValidParticipantWordIndex(inferredWordIndex) ? inferredWordIndex : -1);
-            }
-
-            participantStorySentenceSourceText = participantFullStoryText ?? string.Empty;
-            statusMessage = $"Split participant story into {participantStorySentences.Count} sentence(s). Assign each sentence to a target word.";
+            EnsureParticipantWordStoryShape();
+            if (index >= 0 && index < participantWordStories.Count) participantWordStories[index] = value ?? string.Empty;
         }
 
-        private void ClearParticipantStorySentenceAssignments()
-        {
-            EnsureParticipantStorySentenceAssignmentShape();
-            for (var i = 0; i < participantStorySentenceWordIndexes.Count; i++)
-            {
-                participantStorySentenceWordIndexes[i] = -1;
-            }
-
-            participantStorySegments.Clear();
-            statusMessage = "Cleared sentence-to-word assignments.";
-        }
-
-        private static List<string> SplitParticipantStoryIntoSentences(string story)
-        {
-            var sentences = new List<string>();
-            if (string.IsNullOrWhiteSpace(story))
-            {
-                return sentences;
-            }
-
-            var builder = new StringBuilder();
-            void FlushSentence()
-            {
-                var sentence = builder.ToString().Trim();
-                builder.Clear();
-                if (!string.IsNullOrWhiteSpace(sentence))
-                {
-                    sentences.Add(sentence);
-                }
-            }
-
-            for (var i = 0; i < story.Length; i++)
-            {
-                var c = story[i];
-                if (c == '\r')
-                {
-                    continue;
-                }
-
-                if (c == '\n')
-                {
-                    FlushSentence();
-                    continue;
-                }
-
-                if (char.IsWhiteSpace(c))
-                {
-                    if (builder.Length > 0 && builder[builder.Length - 1] != ' ')
-                    {
-                        builder.Append(' ');
-                    }
-                    continue;
-                }
-
-                builder.Append(c);
-                if (IsSentenceTerminator(c))
-                {
-                    FlushSentence();
-                }
-            }
-
-            FlushSentence();
-            return sentences;
-        }
-
-        private static string FormatStoryAsSentenceParagraphs(string story)
-        {
-            var sentences = SplitParticipantStoryIntoSentences(story);
-            return sentences.Count > 0 ? string.Join("\n\n", sentences) : (story ?? string.Empty).Trim();
-        }
-
-        private void CopyLlmStoryCandidateToClipboard(int candidateIndex)
-        {
-            if (candidateIndex < 0 || candidateIndex >= llmStoryCandidates.Count)
-            {
-                return;
-            }
-
-            var story = llmStoryCandidates[candidateIndex]?.fullStory ?? string.Empty;
-            if (string.IsNullOrWhiteSpace(story))
-            {
-                return;
-            }
-
-            GUIUtility.systemCopyBuffer = FormatStoryAsSentenceParagraphs(story);
-            statusMessage = $"Story {candidateIndex + 1} copied to the clipboard.";
-        }
-
-        private static bool IsSentenceTerminator(char c)
-        {
-            return c == '.' || c == '!' || c == '?' || c == ';' ||
-                   c == '\u3002' || c == '\uff01' || c == '\uff1f' || c == '\uff1b';
-        }
-
-        private void EnsureParticipantStorySentenceAssignmentShape()
-        {
-            while (participantStorySentenceWordIndexes.Count < participantStorySentences.Count)
-            {
-                participantStorySentenceWordIndexes.Add(-1);
-            }
-
-            while (participantStorySentenceWordIndexes.Count > participantStorySentences.Count)
-            {
-                participantStorySentenceWordIndexes.RemoveAt(participantStorySentenceWordIndexes.Count - 1);
-            }
-
-            for (var i = 0; i < participantStorySentenceWordIndexes.Count; i++)
-            {
-                if (!IsValidParticipantWordIndex(participantStorySentenceWordIndexes[i]))
-                {
-                    participantStorySentenceWordIndexes[i] = -1;
-                }
-            }
-        }
-
-        private bool IsValidParticipantWordIndex(int wordIndex)
-        {
-            return activeWordSet?.words != null && wordIndex >= 0 && wordIndex < activeWordSet.words.Count;
-        }
-
-        private int InferParticipantStoryWordIndex(string sentence)
-        {
-            if (activeWordSet?.words == null || string.IsNullOrWhiteSpace(sentence))
-            {
-                return -1;
-            }
-
-            var match = -1;
-            for (var i = 0; i < activeWordSet.words.Count; i++)
-            {
-                if (!ContainsParticipantStoryTargetWord(sentence, activeWordSet.words[i]))
-                {
-                    continue;
-                }
-
-                if (match >= 0)
-                {
-                    return -1;
-                }
-
-                match = i;
-            }
-
-            return match;
-        }
-
-        private static string GetParticipantStoryTargetWord(WordEntry word)
-        {
-            if (!string.IsNullOrWhiteSpace(word?.meaning))
-            {
-                return word.meaning.Trim();
-            }
-
-            return string.IsNullOrWhiteSpace(word?.word) ? "target word" : word.word.Trim();
-        }
-
-        private static bool ContainsParticipantStoryTargetWord(string text, WordEntry word)
-        {
-            return ParticipantStoryEnglish.TryFindTarget(text, word?.meaning, out _, out _);
-        }
-
-        private int CountParticipantAssignedSentences()
-        {
-            EnsureParticipantStorySentenceAssignmentShape();
-            var count = 0;
-            for (var i = 0; i < participantStorySentenceWordIndexes.Count; i++)
-            {
-                if (IsValidParticipantWordIndex(participantStorySentenceWordIndexes[i]))
-                {
-                    count++;
-                }
-            }
-
-            return count;
-        }
+        private static string GetParticipantStoryTargetWord(WordEntry word) => word?.meaning ?? string.Empty;
 
         private string BuildParticipantStorySegmentForWord(int wordIndex)
         {
-            if (!IsValidParticipantWordIndex(wordIndex))
-            {
-                return string.Empty;
-            }
-
-            EnsureParticipantStorySentenceAssignmentShape();
-            return ParticipantStoryEnglish.JoinAssignedSentences(
-                participantStorySentences, participantStorySentenceWordIndexes, wordIndex);
-        }
-
-        private int GetFirstAssignedParticipantSentenceIndex(int wordIndex)
-        {
-            EnsureParticipantStorySentenceAssignmentShape();
-            for (var i = 0; i < participantStorySentenceWordIndexes.Count; i++)
-            {
-                if (participantStorySentenceWordIndexes[i] == wordIndex)
-                {
-                    return i;
-                }
-            }
-
-            return int.MaxValue;
+            EnsureParticipantWordStoryShape();
+            return wordIndex >= 0 && wordIndex < participantWordStories.Count ? participantWordStories[wordIndex] : string.Empty;
         }
 
         private bool TryBuildParticipantStorySegments(out List<int> wordOrder, out List<string> orderedSegments, out string error)
@@ -9300,118 +8897,42 @@ namespace MemPalaceLLM
             wordOrder = new List<int>();
             orderedSegments = new List<string>();
             error = string.Empty;
-
-            if (activeWordSet?.words == null || activeWordSet.words.Count == 0)
+            EnsureParticipantWordStoryShape();
+            if (participantWordStories.Count == 0) { error = "No active word set is available."; return false; }
+            for (var i = 0; i < participantWordStories.Count; i++)
             {
-                error = "No active word set is available.";
-                return false;
-            }
-
-            if (string.IsNullOrWhiteSpace(participantFullStoryText))
-            {
-                error = "Write the complete story first.";
-                return false;
-            }
-
-            if (participantStorySentences.Count == 0)
-            {
-                error = "Split the complete story into sentences before continuing.";
-                return false;
-            }
-
-            if (!string.Equals(participantStorySentenceSourceText, participantFullStoryText ?? string.Empty, StringComparison.Ordinal))
-            {
-                error = "The complete story changed after the last split. Refresh the sentence split.";
-                return false;
-            }
-
-            EnsureParticipantStorySentenceAssignmentShape();
-            for (var i = 0; i < participantStorySentences.Count; i++)
-            {
-                if (!IsValidParticipantWordIndex(participantStorySentenceWordIndexes[i]))
+                if (!IsolatedMnemonicStories.Validate(participantWordStories[i], activeWordSet.words[i], out var issue))
                 {
-                    error = $"Sentence {i + 1} is not assigned to a target word.";
+                    error = $"{GetParticipantStoryTargetWord(activeWordSet.words[i])}: {issue}";
                     return false;
                 }
+                wordOrder.Add(i);
+                orderedSegments.Add(participantWordStories[i]);
             }
-
-            for (var wordIndex = 0; wordIndex < activeWordSet.words.Count; wordIndex++)
-            {
-                var word = activeWordSet.words[wordIndex];
-                var storyTargetWord = GetParticipantStoryTargetWord(word);
-                var segment = BuildParticipantStorySegmentForWord(wordIndex);
-                if (string.IsNullOrWhiteSpace(segment))
-                {
-                    error = $"No sentence is assigned to the English target word '{storyTargetWord}'.";
-                    return false;
-                }
-
-                if (!ContainsParticipantStoryTargetWord(segment, word))
-                {
-                    error = $"The assigned sentence(s) must include '{storyTargetWord}' or a recognized English inflection. Spanish typing is not required.";
-                    return false;
-                }
-
-                wordOrder.Add(wordIndex);
-            }
-
-            wordOrder.Sort((a, b) => GetFirstAssignedParticipantSentenceIndex(a).CompareTo(GetFirstAssignedParticipantSentenceIndex(b)));
-            for (var i = 0; i < wordOrder.Count; i++)
-            {
-                orderedSegments.Add(BuildParticipantStorySegmentForWord(wordOrder[i]));
-            }
-
             return true;
         }
 
-        private string GetParticipantStoryReadinessHint()
-        {
-            return TryBuildParticipantStorySegments(out _, out _, out var error)
-                ? "Ready to continue."
-                : error;
-        }
+        private string GetParticipantStoryReadinessHint() =>
+            TryBuildParticipantStorySegments(out _, out _, out var error) ? "All stories ready." : error;
 
-        private bool AreParticipantStorySegmentsComplete()
-        {
-            return TryBuildParticipantStorySegments(out _, out _, out _);
-        }
+        private bool AreParticipantStorySegmentsComplete() => TryBuildParticipantStorySegments(out _, out _, out _);
 
         private void FinalizeParticipantStory()
         {
-            if (!TryBuildParticipantStorySegments(out var wordOrder, out _, out var error))
+            if (stage != ExperimentStage.StoryAuthoring || !StoryExposureTimeComplete()) return;
+            if (!IsolatedMnemonicStories.TryBuild(activeWordSet?.words, participantWordStories, true, "none",
+                    out var story, out var error))
             {
                 statusMessage = error;
                 return;
             }
-
-            storyAuthoringDurationSeconds = Time.unscaledTime - storyAuthoringStartTime;
-            currentStory = ParticipantStoryEnglish.BuildStudyStory(participantFullStoryText,
-                participantStorySentences, participantStorySentenceWordIndexes, activeWordSet.words, wordOrder);
-            currentItems = new List<MnemonicItemData>();
-            participantStorySegments.Clear();
-            for (var i = 0; i < wordOrder.Count; i++)
-            {
-                var wordIndex = wordOrder[i];
-                var word = activeWordSet.words[wordIndex];
-                var segment = currentStory.orderedItems[i].storySegment;
-                participantStorySegments.Add(segment);
-                currentItems.Add(new MnemonicItemData
-                {
-                    word = word.word,
-                    meaning = word.meaning,
-                    mnemonicSource = "participant_written_story",
-                    associationPrompt = $"{word.meaning} ({word.word})",
-                    mnemonic = segment,
-                    mnemonicMode = "PARTICIPANT_STORY",
-                    imageCuePath = WordImageCatalog.BuildResourcePath(word.word),
-                    imageSelectionReason = "Local word picture paired with a participant-written story segment.",
-                    objectShape = "quad",
-                    colorHex = PickColor(i),
-                    visualObjects = new List<VisualObjectSpec>()
-                });
-            }
-
-            LogInteraction("participant_story_completed", string.Empty, string.Empty, $"Classified {participantStorySentences.Count} sentence(s) into {currentItems.Count} word segment(s) in {storyAuthoringDurationSeconds:F1}s.");
+            currentStory = story;
+            CompleteExposureRecord(storyExposureTiming, storyAuthoringStartTime);
+            storyAuthoringDurationSeconds = storyExposureTiming.actualSeconds;
+            currentItems = ConvertStorySessionToMnemonicItems(currentStory, activeWordSet.words);
+            foreach (var item in currentItems) item.mnemonicMode = "PARTICIPANT_STORY";
+            LogInteraction("participant_story_completed", string.Empty, string.Empty,
+                $"Wrote {currentItems.Count} independent stories in {storyAuthoringDurationSeconds:F1}s.");
             BeginFurnitureAssignmentFlow();
         }
 
@@ -9486,7 +9007,7 @@ namespace MemPalaceLLM
             if (currentStory != null && !string.IsNullOrWhiteSpace(currentStory.fullStory))
             {
                 GUILayout.Space(8);
-                DrawTextSection("Continuous Story", currentStory.fullStory, smallTitleStyle, guideStyle);
+                DrawTextSection("Per-word Stories", currentStory.fullStory, smallTitleStyle, guideStyle);
             }
             GUILayout.Space(8);
             GUILayout.Label("Controls", smallTitleStyle);
@@ -9535,7 +9056,7 @@ namespace MemPalaceLLM
                 GUILayout.Label("1. Follow the route to each furniture anchor.\n2. Look at the furniture to reveal the word image.\n3. Listen to the matching story segment.\n4. Continue studying until the ten-minute timer ends.", guideStyle);
                 GUILayout.Space(10);
                 GUILayout.Label("What You Are Seeing", smallTitleStyle);
-                GUILayout.Label("Each image has a stable room anchor, while the story links the words into one continuous route.", guideStyle);
+                GUILayout.Label("Each word has its own independent story and a stable room anchor.", guideStyle);
                 GUILayout.Space(10);
                 GUILayout.Label("Story", smallTitleStyle);
                 GUILayout.Label("The story is learner-facing text; images are local word pictures supplied under Resources/WordImages.", guideStyle);
@@ -9867,10 +9388,9 @@ namespace MemPalaceLLM
             liveMnemonicSourceForCurrentSession = string.Empty;
             currentItems = BuildPendingLlmStoryItems(words);
             currentStory = BuildPendingLlmStorySession();
-            llmStoryCandidates.Clear();
-            selectedLlmStoryCandidateIndex = -1;
-            llmStoryCandidateGenerationIndex = 0;
-            storyAuthoringStartTime = Time.unscaledTime;
+            llmGenerationStartTime = Time.unscaledTime;
+            llmGenerationDurationSeconds = 0f;
+            storyExposureTiming = null;
             storyAuthoringDurationSeconds = 0f;
             stage = ExperimentStage.Generation;
             StartLlmStoryGenerationRequest();
@@ -9979,19 +9499,16 @@ namespace MemPalaceLLM
             liveMnemonicProviderLabelForCurrentSession = string.Empty;
             liveMnemonicModelForCurrentSession = string.Empty;
             liveMnemonicSourceForCurrentSession = string.Empty;
-            llmStoryCandidates.Clear();
-            selectedLlmStoryCandidateIndex = -1;
-            llmStoryCandidateGenerationIndex = 0;
             if (currentStory == null || !string.Equals(currentStory.storySource, "llm_story_pending", StringComparison.OrdinalIgnoreCase))
             {
                 currentStory = BuildPendingLlmStorySession();
             }
 
             stage = ExperimentStage.Generation;
-            statusMessage = $"Generating {LlmStoryCandidateCount} complete story candidates with {GetSelectedLiveMnemonicProviderLabel()}.";
+            statusMessage = $"Generating one independent story per word with {GetSelectedLiveMnemonicProviderLabel()}.";
             isGenerating = true;
             StartCoroutine(RunLlmGeneration());
-            LogInteraction("llm_story_candidate_generation_started", string.Empty, string.Empty, $"{statusMessage} Attempt {llmStoryGenerationAttemptCount}.");
+            LogInteraction("llm_isolated_story_generation_started", string.Empty, string.Empty, $"{statusMessage} Attempt {llmStoryGenerationAttemptCount}.");
         }
 
         private IEnumerator RunLlmGeneration()
@@ -9999,49 +9516,26 @@ namespace MemPalaceLLM
             var words = activeWordSet?.words ?? new List<WordEntry>();
             yield return new WaitForSecondsRealtime(0.2f);
             var service = CreateLlmService();
-            var errors = new List<string>();
-            for (var candidateIndex = 0; candidateIndex < LlmStoryCandidateCount; candidateIndex++)
-            {
-                llmStoryCandidateGenerationIndex = candidateIndex;
-                statusMessage = $"Generating LLM story {candidateIndex + 1} / {LlmStoryCandidateCount}…";
-                StorySessionData generatedStory = null;
-                string error = null;
-                yield return StartCoroutine(service.GenerateStory(
-                    GetSelectedLlmEndpoint(),
-                    GetSelectedLiveMnemonicModelLabel(),
-                    words,
-                    story => generatedStory = story,
-                    err => error = err));
-
-                if (generatedStory != null && string.IsNullOrWhiteSpace(error))
-                {
-                    generatedStory.storyProvider = GetSelectedLiveMnemonicProviderLabel();
-                    generatedStory.storyModel = GetSelectedLiveMnemonicModelLabel();
-                    generatedStory.storySource = (generatedStory.storySource ?? GetSelectedLiveMnemonicSourceTag())
-                        .Replace("ollama", providerMode == LlmProviderMode.GptLuna ? "gpt_luna" : "claude");
-                    llmStoryCandidates.Add(generatedStory);
-                    LogInteraction("llm_story_candidate_generated", string.Empty, string.Empty, $"Candidate {candidateIndex + 1} generated.");
-                }
-                else
-                {
-                    errors.Add($"Candidate {candidateIndex + 1}: {BuildShortPreview(error)}");
-                }
-            }
-
+            StorySessionData generatedStory = null;
+            string error = null;
+            yield return StartCoroutine(service.GenerateStory(
+                GetSelectedLlmEndpoint(), GetSelectedLiveMnemonicModelLabel(), words,
+                story => generatedStory = story, err => error = err));
             isGenerating = false;
-            if (llmStoryCandidates.Count == 0)
+            if (generatedStory == null || !string.IsNullOrWhiteSpace(error))
             {
                 currentStory = BuildPendingLlmStorySession();
                 usedLiveLlmForCurrentSession = false;
-                generationError = GetSelectedLiveMnemonicProviderLabel() + " did not return a usable candidate. " + string.Join(" ", errors);
-                statusMessage = "No story candidate was usable. Retry generation.";
-                LogInteraction("llm_story_candidate_generation_failed", string.Empty, string.Empty, generationError);
+                generationError = GetSelectedLiveMnemonicProviderLabel() + " could not prepare all stories. " + BuildShortPreview(error);
+                statusMessage = "Stories are not ready. Retry generation.";
+                LogInteraction("llm_story_generation_failed", string.Empty, string.Empty, generationError);
                 yield break;
             }
-
-            generationError = errors.Count == 0 ? string.Empty : string.Join(" ", errors);
-            statusMessage = $"Generated {llmStoryCandidates.Count} story candidate(s). The participant must select one complete story.";
-            LogInteraction("llm_story_candidate_generation_completed", string.Empty, string.Empty, statusMessage);
+            generatedStory.storyProvider = GetSelectedLiveMnemonicProviderLabel();
+            generatedStory.storyModel = GetSelectedLiveMnemonicModelLabel();
+            generatedStory.storySource = (generatedStory.storySource ?? GetSelectedLiveMnemonicSourceTag())
+                .Replace("ollama", providerMode == LlmProviderMode.GptLuna ? "gpt_luna" : "claude");
+            AcceptGeneratedIsolatedStories(generatedStory);
         }
 
         private StorySessionData BuildLocalFallbackStorySession(List<WordEntry> words, List<AnchorDefinition> anchors, string failureReason)
@@ -10454,8 +9948,8 @@ namespace MemPalaceLLM
             if (currentItems.Count > 0)
             {
                 statusMessage = placeholderCount == 0
-                    ? "Continuous story is ready and all local word images were loaded."
-                    : $"Continuous story is ready. {placeholderCount} word image(s) are using the placeholder.";
+                    ? "Per-word stories are ready and all local word images were loaded."
+                    : $"Per-word stories are ready. {placeholderCount} word image(s) are using the placeholder.";
             }
         }
 
@@ -11821,6 +11315,11 @@ namespace MemPalaceLLM
 
         private void BeginFurnitureAssignmentFlow()
         {
+            if (storyExposureTiming != null && !storyExposureTiming.completed)
+            {
+                statusMessage = "Complete the 10-minute story phase before assigning furniture.";
+                return;
+            }
             if (!ConditionUsesStoryNarration() || currentItems == null || currentItems.Count == 0)
             {
                 statusMessage = "A generated or participant-written story is required before furniture assignment.";
@@ -12119,6 +11618,7 @@ namespace MemPalaceLLM
 
         private bool IsStoryReadyForStudy()
         {
+            if (storyExposureTiming != null && !storyExposureTiming.completed) return false;
             if (!ConditionUsesStoryNarration())
             {
                 return true;
@@ -12152,6 +11652,8 @@ namespace MemPalaceLLM
 
         private string GetStoryReadinessHint()
         {
+            if (storyExposureTiming != null && !storyExposureTiming.completed)
+                return "Complete the 10-minute story phase before entering study.";
             if (!ConditionUsesStoryNarration())
             {
                 return "This condition does not use a story or furniture-word assignment before HMD entry.";
@@ -12376,8 +11878,8 @@ namespace MemPalaceLLM
             }
 
             // Spatial assignment must never change the original LLM/participant story order.
-            currentStory.orderedItems ??= new List<WordImageItemData>();
-            currentStory.orderedItems.Clear();
+            var originalStoryItems = currentStory.orderedItems;
+            currentStory.orderedItems = new List<WordImageItemData>();
             for (var i = 0; i < currentItems.Count; i++)
             {
                 var item = currentItems[i];
@@ -12390,6 +11892,7 @@ namespace MemPalaceLLM
                     anchorType = item.anchorType,
                     storyOrder = i + 1,
                     storySegment = item.mnemonic ?? string.Empty,
+                    originalStory = originalStoryItems?.Find(original => original.word == item.word)?.originalStory,
                     imageResourcePath = WordImageCatalog.BuildResourcePath(item.word),
                     imageFilePath = item.imageCuePath,
                     imageLoaded = HasReadyImageCue(item)
@@ -12556,8 +12059,10 @@ namespace MemPalaceLLM
             BuildStudyRoom();
             SetStudyNavigationMode(true);
             stage = ExperimentStage.Study;
+            PreparePhysicalRoomEntry();
             studyStartTime = 0f;
             studyDurationSeconds = 0f;
+            studyExposureTiming = null;
             studyRoomReadyTime = Time.unscaledTime;
             studyAwaitingParticipantStart = true;
             selectedStudyItem = null;
@@ -12568,6 +12073,12 @@ namespace MemPalaceLLM
 
         private void BeginLearningAfterParticipantReady()
         {
+            if (UsesFixedPhysicalFrame)
+            {
+                if (ResumePhysicalLearning()) return;
+                if (!CanStartPhysicalLearning(out var entryReason))
+                { physicalEntryStatus = entryReason; return; }
+            }
             if (stage != ExperimentStage.Study || (!studyAwaitingParticipantStart && studyStartTime > 0f))
             {
                 return;
@@ -12577,9 +12088,12 @@ namespace MemPalaceLLM
                 ? Mathf.Max(0f, Time.unscaledTime - studyRoomReadyTime)
                 : 0f;
             studyAwaitingParticipantStart = false;
+            if (UsesFixedPhysicalRoom) SetPhysicalGhost(false);
             vrStartButtonHoverStartedAt = -1f;
             studyStartTime = Time.unscaledTime;
             studyDurationSeconds = 0f;
+            studyExposureTiming = new ExposureTimingData { activity = "vr_learning", targetSeconds = StudyPhaseTargetSeconds, maximumSeconds = StudyExposureMaximumSeconds };
+            BeginVrStudyRecording();
 
             if (vrStudyStartPanelRoot != null)
             {
@@ -12613,6 +12127,13 @@ namespace MemPalaceLLM
 
         private void RemoveVrPreLearningPanels()
         {
+            if (UsesFixedPhysicalRoom)
+            {
+                // Keep the Ready panel available for explicit recovery after tracking loss.
+                if (vrStudyStartPanelRoot != null) vrStudyStartPanelRoot.gameObject.SetActive(false);
+                if (vrStudyPanelRoot != null) vrStudyPanelRoot.gameObject.SetActive(false);
+                return;
+            }
             // Older/rebuilt XR sessions can leave more than one ready or mnemonic panel in
             // the scene. Clear every scene instance by name after Start, not only the two
             // transforms currently referenced by this controller.
@@ -12661,7 +12182,7 @@ namespace MemPalaceLLM
 
         private void StartVoiceRoute()
         {
-            EndVrStudyFocus("Voice route restarted; find and click its first furniture.");
+            EndVrStudyFocus("Current learning round restarted; find and click its first target.");
             ConfigureElevenLabsSpeech();
             textToSpeech?.Stop();
             narratedStoryWords.Clear();
@@ -12899,11 +12420,11 @@ namespace MemPalaceLLM
 
             if (string.IsNullOrWhiteSpace(claudeApiKey))
             {
-                Debug.LogError("Claude Haiku is not configured. Add the ignored AnthropicLocalConfig resource before running an LLM-story condition.");
+                Debug.LogError("Claude is not configured. Add the ignored AnthropicLocalConfig resource before running an LLM-story condition.");
             }
             else
             {
-                Debug.Log($"Claude Haiku backend ready: {claudeModel} via {new Uri(claudeBaseUrl).Host}.");
+                Debug.Log($"Claude backend ready: {claudeModel} via {new Uri(claudeBaseUrl).Host}.");
             }
         }
 
@@ -13051,6 +12572,9 @@ namespace MemPalaceLLM
                     $"guide to {(string.IsNullOrWhiteSpace(item.anchorLabel) ? "anchor " + (i + 1) : item.anchorLabel)}",
                     "en",
                     false);
+                if (enableVrStudyMode)
+                    AddVoicePreloadEntry(entries, seenTexts, BuildSpanishWordGuideText(item),
+                        "Spanish-word search for " + item.word, "en", false);
                 AddVoicePreloadEntry(
                     entries,
                     seenTexts,
@@ -13105,6 +12629,36 @@ namespace MemPalaceLLM
             return $"Now walk to {anchor}. You will see {imageDescription}.";
         }
 
+        private bool HasCompletedRequiredVoicePasses()
+        {
+            return voiceRouteInitialPassCompleted && (!enableVrStudyMode || voiceRouteSpanishPassCompleted);
+        }
+
+        private bool IsSpanishWordLearningPass()
+        {
+            return enableVrStudyMode && voiceRouteInitialPassCompleted && !voiceRouteSpanishPassCompleted;
+        }
+
+        private string BuildSpanishWordGuideText(MnemonicItemData item)
+        {
+            var word = string.IsNullOrWhiteSpace(item?.word) ? "the next word" : item.word.Trim();
+            return $"Please find the Spanish word {word}.";
+        }
+
+        private string BuildCurrentVoiceGuideText(MnemonicItemData item)
+        {
+            // Missing-snapshot revisits happen after both rounds, using furniture cues again.
+            return IsSpanishWordLearningPass() ? BuildSpanishWordGuideText(item) : BuildVoiceGuideText(item);
+        }
+
+        private string GetStudyLearningPhaseLabel()
+        {
+            if (IsVrReviewPhaseActive()) return "Review & missing snapshots";
+            if (!ConditionUsesStoryNarration() || !enableVoiceGuidance) return "Learn & capture";
+            if (!enableVrStudyMode) return "Learn by furniture";
+            return IsSpanishWordLearningPass() ? "Round 2/2: Spanish words" : "Round 1/2: Furniture";
+        }
+
         private sealed class VoicePreloadEntry
         {
             public string Text;
@@ -13123,11 +12677,13 @@ namespace MemPalaceLLM
             }
 
             var anchor = string.IsNullOrWhiteSpace(item.anchorLabel) ? "the next anchor" : item.anchorLabel.Trim();
-            var guide = BuildVoiceGuideText(item);
+            var guide = BuildCurrentVoiceGuideText(item);
 
             voiceRoutePhase = VoiceRoutePhase.GuidingToAnchor;
             expectedVoiceUtteranceId = BuildVoiceUtteranceId("guide", item);
-            voiceRouteStatus = $"Guiding to {anchor} ({voiceRouteIndex + 1}/{currentItems.Count}).";
+            voiceRouteStatus = IsSpanishWordLearningPass()
+                ? $"Round 2/2: find the Spanish word {item.word} ({voiceRouteIndex + 1}/{currentItems.Count})."
+                : $"Guiding to {anchor} ({voiceRouteIndex + 1}/{currentItems.Count}).";
             currentVoiceSubtitle = guide;
             if (textToSpeech == null)
             {
@@ -13142,7 +12698,7 @@ namespace MemPalaceLLM
                 return;
             }
 
-            LogInteraction("voice_anchor_guide", item.word, item.anchorId, guide);
+            LogInteraction(IsSpanishWordLearningPass() ? "voice_spanish_word_guide" : "voice_anchor_guide", item.word, item.anchorId, guide);
         }
 
         private void UpdateVoiceRoute()
@@ -13262,7 +12818,9 @@ namespace MemPalaceLLM
                 voiceRoutePhase = VoiceRoutePhase.WaitingForTargetView;
                 voiceRouteStatus = item == null
                     ? "Waiting for the next word image."
-                    : $"Walk to {item.anchorLabel} and inspect the {item.word} image.";
+                    : IsSpanishWordLearningPass()
+                        ? $"Find the Spanish word {item.word}, then select its furniture to learn again."
+                        : $"Walk to {item.anchorLabel} and inspect the {item.word} image.";
                 return;
             }
 
@@ -13298,7 +12856,7 @@ namespace MemPalaceLLM
         private void AdvanceVoiceRouteAfterStorySegment(bool stopCurrentSpeech)
         {
             // A clicked VR learning card stays open until its narration has actually finished.
-            if (IsVrStudyFocusActive() &&
+            if ((enableVrStudyMode || IsVrStudyFocusActive()) &&
                 (voiceRoutePhase != VoiceRoutePhase.WaitingForStoryAdvance || isCapturingSnapshot)) return;
             if (voiceRoutePhase != VoiceRoutePhase.PlayingStorySegment &&
                 voiceRoutePhase != VoiceRoutePhase.WaitingForStoryAdvance)
@@ -13352,13 +12910,44 @@ namespace MemPalaceLLM
 
         private void CompleteVoiceRoute()
         {
+            if (currentItems == null || currentItems.Count == 0 || voiceRouteIndex < currentItems.Count)
+            {
+                voiceRoutePhase = VoiceRoutePhase.Error;
+                voiceRouteStatus = "Finish every target in the current learning round before continuing.";
+                return;
+            }
+            if (!voiceRouteInitialPassCompleted)
+            {
+                voiceRouteInitialPassCompleted = true;
+                LogInteraction("voice_learning_round_complete", string.Empty, string.Empty, "Round 1: furniture cues completed.");
+                if (enableVrStudyMode)
+                {
+                    EndVrStudyFocus("Furniture round complete; begin the required Spanish-word round.");
+                    textToSpeech?.Stop();
+                    expectedVoiceUtteranceId = string.Empty;
+                    currentVoiceSubtitle = string.Empty;
+                    selectedStudyItem = null;
+                    narratedStoryWords.Clear();
+                    voiceRouteIndex = 0;
+                    // Do not restart learning time, gaze, trajectory, or saved snapshots.
+                    LogInteraction("voice_learning_round_started", string.Empty, string.Empty, "Round 2: Spanish-word cues.");
+                    SpeakCurrentVoiceGuide();
+                    return;
+                }
+            }
+            else if (IsSpanishWordLearningPass())
+            {
+                voiceRouteSpanishPassCompleted = true;
+                LogInteraction("voice_learning_round_complete", string.Empty, string.Empty, "Round 2: Spanish-word cues completed.");
+            }
             EndVrStudyFocus("Voice route complete; free room review unlocked.");
             textToSpeech?.Stop();
             expectedVoiceUtteranceId = string.Empty;
             currentVoiceSubtitle = string.Empty;
             voiceRoutePhase = VoiceRoutePhase.Complete;
-            voiceRouteInitialPassCompleted = true;
-            voiceRouteStatus = $"Voice route complete: {narratedStoryWords.Count}/{currentItems.Count} story segments played.";
+            voiceRouteStatus = enableVrStudyMode
+                ? "Both learning rounds complete. Review the room and capture any missing furniture snapshots."
+                : $"Voice route complete: {narratedStoryWords.Count}/{currentItems.Count} story segments played.";
             LogInteraction("voice_route_complete", string.Empty, string.Empty, voiceRouteStatus);
         }
 
@@ -13468,6 +13057,8 @@ namespace MemPalaceLLM
             {
                 voiceRouteIndex = -1;
                 narratedStoryWords.Clear();
+                voiceRouteInitialPassCompleted = false;
+                voiceRouteSpanishPassCompleted = false;
             }
         }
 
@@ -13505,14 +13096,16 @@ namespace MemPalaceLLM
         private string BuildVoiceUtteranceId(string kind, MnemonicItemData item)
         {
             var word = string.IsNullOrWhiteSpace(item?.word) ? "item" : item.word.Trim();
-            return $"voice_{kind}_{voiceRouteIndex}_{word}_{sessionId}";
+            var pass = HasCompletedRequiredVoicePasses() ? "review" : IsSpanishWordLearningPass() ? "spanish" : "furniture";
+            return $"voice_{pass}_{kind}_{voiceRouteIndex}_{word}_{sessionId}";
         }
 
         private bool IsReadyForPostStudyShowcase()
         {
             return !finalTestCompleted &&
+                   StudyExposureTimeComplete() &&
                    !studyAwaitingParticipantStart &&
-                   studyStartTime > 0f &&
+                   (studyExposureTiming != null || studyStartTime > 0f) &&
                    ConditionUsesStoryNarration() &&
                    currentItems != null &&
                    currentItems.Count > 0 &&
@@ -13529,7 +13122,7 @@ namespace MemPalaceLLM
 
             if (ConditionUsesStoryNarration() && enableVoiceGuidance)
             {
-                return voiceRouteInitialPassCompleted;
+                return HasCompletedRequiredVoicePasses();
             }
 
             return currentItems != null && currentItems.Count > 0 && viewedWords.Count >= currentItems.Count;
@@ -13664,10 +13257,25 @@ namespace MemPalaceLLM
 
         private void BeginSnapshotTest(bool finalPhase)
         {
+            if (PhysicalRoomHolding) { statusMessage = "Resolve physical room entry before continuing."; return; }
+            if (stage == ExperimentStage.Study && enableVrStudyMode && ConditionUsesStoryNarration() &&
+                enableVoiceGuidance && !HasCompletedRequiredVoicePasses() &&
+                !(studyExposureTiming?.maximumReached ?? false))
+            {
+                statusMessage = "Complete both learning rounds before starting the test.";
+                return;
+            }
+            if (stage == ExperimentStage.Study && !StudyExposureTimeComplete())
+            {
+                statusMessage = "Continue learning for the full 10 minutes before starting the test.";
+                return;
+            }
+            CompleteExposureRecord(studyExposureTiming, studyStartTime);
+            EndVrStudyRecording(true);
             finalPhase = true;
             studyDurationSeconds = GetStudyElapsedSeconds();
             PauseVoiceRoute("Voice route paused during the immediate post-test.");
-            ClearVrStudyRuntime();
+            ResetVrUiForPhysicalTransition();
             stage = ExperimentStage.Recall;
             Cursor.visible = true;
             Cursor.lockState = CursorLockMode.None;
@@ -13728,6 +13336,16 @@ namespace MemPalaceLLM
             if (testKind == RecognitionTestKind.SpatialAnchor &&
                 recognitionQueue.Count < MinimumRecognitionSnapshotCount)
             {
+                // The hard learning limit takes precedence over collecting more snapshots.
+                // Mark the unavailable block instead of returning to learning or inventing scores.
+                if (studyExposureTiming != null && studyExposureTiming.maximumReached)
+                {
+                    studyExposureTiming.spatialAssessmentUnavailable = true;
+                    LogInteraction("spatial_test_unavailable_after_study_limit", string.Empty, string.Empty,
+                        $"Only {recognitionQueue.Count} spatial options at the 12-minute limit; continue with the word-image block.");
+                    StartRecognitionBlock(RecognitionTestKind.WordImage);
+                    return;
+                }
                 statusMessage = "Not enough scene snapshots were available to build a three-option spatial-anchor question.";
                 stage = ExperimentStage.Study;
                 if (enableVrStudyMode)
@@ -13971,6 +13589,7 @@ namespace MemPalaceLLM
 
         private void CompleteImmediatePostTest(string message, string logType)
         {
+            EndBirdViewRecording(true);
             postTestDurationSeconds = Mathf.Max(0f, Time.unscaledTime - postTestStartTime);
             finalTestCompleted = true;
             awaitingRecognitionAdvance = false;
@@ -14300,7 +13919,9 @@ namespace MemPalaceLLM
             if (AreAllCurrentSnapshotsSaved())
             {
                 statusMessage = IsVrReviewPhaseActive()
-                    ? $"Snapshot stored for {item.word}. All furniture snapshots are saved; Finish learning is unlocked."
+                    ? StudyExposureTimeComplete()
+                        ? $"Snapshot stored for {item.word}. All furniture snapshots are saved; Finish learning is unlocked."
+                        : $"Snapshot stored for {item.word}. All furniture snapshots are saved; continue reviewing until 10:00."
                     : $"Snapshot stored for {item.word}. All furniture snapshots are saved; finish the learning route to enter review.";
             }
             else
@@ -18374,6 +17995,7 @@ namespace MemPalaceLLM
 
         private void FinalizeAndExport()
         {
+            EndBirdViewRecording(true);
             studyDurationSeconds = studyDurationSeconds <= 0f ? GetStudyElapsedSeconds() : studyDurationSeconds;
             var export = BuildExportPayload();
             WriteExportFiles(export);
@@ -18383,6 +18005,7 @@ namespace MemPalaceLLM
 
         private ExperimentSessionExport BuildExportPayload()
         {
+            if (stage != ExperimentStage.Study) EndVrStudyRecording(false);
             var spatialCorrect = CountSnapshotResponses(FinalSpatialAnchorPhaseId, true);
             var spatialTotal = CountSnapshotResponses(FinalSpatialAnchorPhaseId, null);
             var wordImageCorrect = CountSnapshotResponses(FinalWordImagePhaseId, true);
@@ -18436,6 +18059,10 @@ namespace MemPalaceLLM
                 immediatePostTestDurationSeconds = postTestDurationSeconds,
                 questionnaireDurationSeconds = questionnaireDurationSeconds,
                 storyAuthoringDurationSeconds = storyAuthoringDurationSeconds,
+                roomExposureTiming = CopyExposureTiming(roomExposureTiming),
+                storyExposureTiming = CopyExposureTiming(storyExposureTiming),
+                studyExposureTiming = CopyExposureTiming(studyExposureTiming),
+                llmGenerationDurationSeconds = llmGenerationDurationSeconds,
                 selfChoiceDurationSeconds = selfChoiceDurationSeconds,
                 preTestScreenedWordCount = preTestScreenedWordCount,
                 preTestRandomSeed = preTestRandomSeed,
@@ -18460,12 +18087,14 @@ namespace MemPalaceLLM
                 questionnaireJoinId = sessionId,
                 questionnaire = null,
                 storySession = currentStory,
-                llmStoryCandidates = new List<StorySessionData>(llmStoryCandidates),
-                selectedLlmStoryCandidateIndex = selectedLlmStoryCandidateIndex,
+                llmStoryCandidates = new List<StorySessionData>(),
+                selectedLlmStoryCandidateIndex = -1,
                 recallResponses = new List<RecallResponse>(recallResponses),
                 snapshotTestResponses = new List<SnapshotTestResponse>(snapshotTestResponses),
                 interactionLogs = new List<InteractionLog>(interactionLogs)
             };
+            vrFurnitureGaze.CopyTo(export);
+            export.birdView = birdViewRecorder.Snapshot();
 
             for (var i = 0; i < currentItems.Count; i++)
             {
@@ -18632,8 +18261,18 @@ namespace MemPalaceLLM
             export.exportPath = lastJsonExportPath;
             File.WriteAllText(lastJsonExportPath, JsonUtility.ToJson(export, true), Encoding.UTF8);
             File.WriteAllText(lastCsvExportPath, BuildRecallCsv(export), Encoding.UTF8);
+            var gazePrefix = Path.Combine(exportFolder, Path.GetFileNameWithoutExtension(lastJsonExportPath));
+            var gazeTotalsCsv = FurnitureGazeRecorder.BuildSummaryCsv(export);
+            File.WriteAllText(gazePrefix + "_furniture_gaze_totals.csv", gazeTotalsCsv, Encoding.UTF8);
+            File.WriteAllText(gazePrefix + "_furniture_gaze.csv", gazeTotalsCsv, Encoding.UTF8);
+            File.WriteAllText(gazePrefix + "_furniture_gaze_segments.csv", FurnitureGazeRecorder.BuildSegmentsCsv(export), Encoding.UTF8);
+            if (export.birdView.started)
+            {
+                File.WriteAllText(gazePrefix + "_trajectory.csv", BirdViewRecorder.BuildCsv(export), Encoding.UTF8);
+                File.WriteAllText(gazePrefix + "_birdview.svg", BirdViewDrawing.BuildSvg(export.birdView, export.sessionId), Encoding.UTF8);
+            }
 
-            exportMessage = "JSON and CSV were written successfully.";
+            exportMessage = "Session results and research recordings were written successfully.";
         }
 
         private static string GetExperimentExportFolder()
@@ -18649,7 +18288,7 @@ namespace MemPalaceLLM
         private string BuildRecallCsv(ExperimentSessionExport export)
         {
             var builder = new StringBuilder();
-            builder.AppendLine("participant_id,session_id,condition,condition_label,room_source,story_source,story_workflow,story_status,furniture_assignment_status,furniture_assignment_count,furniture_assignment_total,hmd_entry_status,hmd_entry_ready,provider,llm_attempts,llm_error,room_id,room_name,pre_test_screened_word_count,pre_test_random_seed,phase,target_word,expected_meaning,target_anchor_id,option_words,option_labels,chosen_word,chosen_label,response_time_seconds,is_correct");
+            builder.AppendLine("participant_id,session_id,condition,condition_label,room_source,story_source,story_workflow,story_status,furniture_assignment_status,furniture_assignment_count,furniture_assignment_total,hmd_entry_status,hmd_entry_ready,provider,llm_attempts,llm_error,room_id,room_name,pre_test_screened_word_count,pre_test_random_seed,room_target_seconds,room_actual_seconds,room_overtime_seconds,room_incomplete_at_deadline,room_timing_deviation,room_exposure_completed,story_target_seconds,story_actual_seconds,story_overtime_seconds,story_incomplete_at_deadline,story_timing_deviation,story_exposure_completed,study_target_seconds,study_actual_seconds,study_overtime_seconds,study_incomplete_at_deadline,study_timing_deviation,study_exposure_completed,study_maximum_seconds,study_maximum_reached,study_incomplete_at_maximum,llm_generation_wait_seconds,phase,target_word,expected_meaning,target_anchor_id,option_words,option_labels,chosen_word,chosen_label,response_time_seconds,is_correct");
 
             for (int i = 0; i < export.snapshotTestResponses.Count; i++)
             {
@@ -18691,6 +18330,16 @@ namespace MemPalaceLLM
 
         private void ResetSessionState()
         {
+            roomExposureTiming = null;
+            storyExposureTiming = null;
+            studyExposureTiming = null;
+            llmGenerationStartTime = 0f;
+            llmGenerationDurationSeconds = 0f;
+            participantWordStories.Clear();
+            EndBirdViewRecording(false);
+            birdViewRecorder = new BirdViewRecorder();
+            EndVrStudyRecording(false);
+            vrFurnitureGaze.Reset();
             ClearVrStudyRuntime();
             SetStudyNavigationMode(false);
             StopAllCoroutines();
@@ -18701,7 +18350,6 @@ namespace MemPalaceLLM
             preTestCandidateWords.Clear();
             preTestUnknownWords.Clear();
             snapshotTestResponses.Clear();
-            llmStoryCandidates.Clear();
             interactionLogs.Clear();
             viewedWords.Clear();
             memorizedWords.Clear();
@@ -18738,13 +18386,6 @@ namespace MemPalaceLLM
             postTestAnswer = string.Empty;
             questionnaireStartTime = 0f;
             questionnaireDurationSeconds = 0f;
-            selectedLlmStoryCandidateIndex = -1;
-            llmStoryCandidateGenerationIndex = 0;
-            participantFullStoryText = string.Empty;
-            participantStorySentenceSourceText = string.Empty;
-            participantStorySegments.Clear();
-            participantStorySentences.Clear();
-            participantStorySentenceWordIndexes.Clear();
             storyAuthoringStartTime = 0f;
             storyAuthoringDurationSeconds = 0f;
             allPhotoShowcaseActive = false;
@@ -18754,6 +18395,7 @@ namespace MemPalaceLLM
             ResetStableStudyWordImageFocus();
             ResetContextInstruction();
             voiceRouteInitialPassCompleted = false;
+            voiceRouteSpanishPassCompleted = false;
             isCapturingSnapshot = false;
             usedLiveLlmForCurrentSession = false;
             usedLocalFallbackForCurrentSession = false;
@@ -18814,6 +18456,11 @@ namespace MemPalaceLLM
 
         private void ClearStudyRoom()
         {
+            ReleasePhysicalRoomAnchors();
+            physicalRoomSessionActive = false;
+            physicalCalibration.valid = false;
+            EndBirdViewRecording(false);
+            EndVrStudyRecording(false);
             StopVoiceRoute("Voice route stopped.", true);
             ClearVrStudyRuntime();
             SetStudyNavigationMode(false);
@@ -18833,7 +18480,9 @@ namespace MemPalaceLLM
 
         private void ClearVrStudyRuntime()
         {
-            ClearVrStudyTrackingCalibration();
+            ClearPhysicalGhost();
+            SuspendVrStudyRecording("vr_runtime_cleared");
+            if (!physicalPreserveTrackingReference) ClearVrStudyTrackingCalibration();
             ClearVrStudyFocusRuntime();
             DismissVrSnapshotPreviewImmediately();
             DismissVrSnapshotFlashImmediately();
@@ -19423,6 +19072,13 @@ namespace MemPalaceLLM
                 .Append(QuoteCsv(export.roomName)).Append(',')
                 .Append(export.preTestScreenedWordCount).Append(',')
                 .Append(export.preTestRandomSeed).Append(',');
+            AppendCsvExposureTiming(builder, export.roomExposureTiming);
+            AppendCsvExposureTiming(builder, export.storyExposureTiming);
+            AppendCsvExposureTiming(builder, export.studyExposureTiming);
+            builder.Append(export.studyExposureTiming == null ? "" : export.studyExposureTiming.maximumSeconds.ToString("F3", System.Globalization.CultureInfo.InvariantCulture)).Append(',')
+                .Append(export.studyExposureTiming == null ? "" : export.studyExposureTiming.maximumReached ? "1" : "0").Append(',')
+                .Append(export.studyExposureTiming == null ? "" : export.studyExposureTiming.incompleteAtMaximum ? "1" : "0").Append(',');
+            builder.Append(export.llmGenerationDurationSeconds.ToString("F3", System.Globalization.CultureInfo.InvariantCulture)).Append(',');
         }
 
         private string BuildWordMeaningListSummary(List<WordEntry> words)
@@ -23323,6 +22979,7 @@ namespace MemPalaceLLM
                 return;
             }
 
+            EnsureBirdViewRecording(Time.realtimeSinceStartupAsDouble);
             HideVrStudyUntilCalibrated();
             if (!TryActivateVrRuntimeForCurrentStage())
             {
@@ -23334,7 +22991,7 @@ namespace MemPalaceLLM
 
         private void SetupVrRecallRuntime()
         {
-            ClearVrStudyRuntime();
+            ResetVrUiForPhysicalTransition();
             if (!enableVrStudyMode || runtimeCamera == null || stage != ExperimentStage.Recall)
             {
                 return;
@@ -23387,6 +23044,14 @@ namespace MemPalaceLLM
             }
 
             UpdateVrHeadPose();
+            if (PhysicalRoomHolding)
+            {
+                UpdatePhysicalEntryUi();
+                UpdateVrComfortVignette(false);
+                UpdateVrGeneralPanelRayTargets();
+                HandleVrPointer();
+                return;
+            }
             if (!vrHeadTrackingActive)
             {
                 if (vrStudyHudRoot != null)
@@ -23477,6 +23142,9 @@ namespace MemPalaceLLM
 
         private void ApplyVrPhysicalWalkingGain(Vector3 headLocalPosition, Quaternion headLocalRotation)
         {
+            // Native head tracking is the whole motion in the calibrated physical mode.
+            // Neither virtual collision clamps nor jump compensation may move its reference frame.
+            if (UsesFixedPhysicalFrame) return;
             if (vrRigRoot == null ||
                 (stage != ExperimentStage.Study && stage != ExperimentStage.SelfAuthoring))
             {
@@ -23554,7 +23222,7 @@ namespace MemPalaceLLM
         private void HandleVrLocomotion()
         {
             if (vrRigRoot == null || runtimeCamera == null ||
-                (stage == ExperimentStage.Study && UsesStandingVrStudy))
+                UsesFixedPhysicalFrame)
             {
                 UpdateVrComfortVignette(false);
                 return;
@@ -23796,6 +23464,8 @@ namespace MemPalaceLLM
                 return false;
             }
 
+            EnsureBirdViewRecording(Time.realtimeSinceStartupAsDouble);
+
             if (stage == ExperimentStage.Recall || stage == ExperimentStage.Result)
             {
                 BuildVrRecallPanel();
@@ -23846,8 +23516,10 @@ namespace MemPalaceLLM
                 pointedInteractable = FindStudyInteractable(ray, VrPointerDistance, out itemHitPoint);
             }
             var pointedItem = pointedFurniture ?? pointedInteractable?.Data;
+            if (PhysicalRoomHolding) pointedItem = null;
             var pointedButton = FindVrPanelButton(ray, VrPointerDistance, out var buttonHitPoint);
             var pointedProgress = FindVrAudioProgress(ray, VrPointerDistance, out var progressHitPoint);
+            if (PhysicalRoomHolding) pointedProgress = null;
 
             var itemDistance = pointedItem != null ? Vector3.Distance(ray.origin, itemHitPoint) : float.PositiveInfinity;
             var buttonDistance = pointedButton != null ? Vector3.Distance(ray.origin, buttonHitPoint) : float.PositiveInfinity;
@@ -23897,10 +23569,17 @@ namespace MemPalaceLLM
             var press = ResolveVrPointerPress(triggerPressed, primaryPressed, gripPressed,
                 editorMousePressed || editorKeyPressed);
 
-            if (stage == ExperimentStage.Study && studyAwaitingParticipantStart)
+            if (stage == ExperimentStage.Study && studyAwaitingParticipantStart || PhysicalRoomHolding)
             {
+                if (PhysicalRoomHolding && press == VrPointerPress.Select && pointedButton != null && pointedButton.Enabled &&
+                    (pointedButton.Action == VrPanelButtonAction.CalibrateRoom || pointedButton.Action == VrPanelButtonAction.ResetRoomCalibration))
+                {
+                    HandleVrPanelButtonPress(pointedButton);
+                    return;
+                }
                 var pointingAtStart = buttonHasPriority &&
                                       pointedButton != null &&
+                                      pointedButton.Enabled &&
                                       pointedButton.Action == VrPanelButtonAction.StartLearning;
                 if (pointingAtStart)
                 {
@@ -23916,7 +23595,7 @@ namespace MemPalaceLLM
                     vrStartButtonHoverStartedAt = -1f;
                 }
 
-                var dwellConfirmed = pointingAtStart &&
+                var dwellConfirmed = !UsesFixedPhysicalRoom && pointingAtStart &&
                                      vrStartButtonHoverStartedAt >= 0f &&
                                      Time.unscaledTime - vrStartButtonHoverStartedAt >= VrStartButtonDwellSeconds;
                 if (dwellConfirmed)
@@ -24048,6 +23727,12 @@ namespace MemPalaceLLM
 
             switch (button.Action)
             {
+                case VrPanelButtonAction.CalibrateRoom:
+                    CapturePhysicalCalibrationPoint();
+                    break;
+                case VrPanelButtonAction.ResetRoomCalibration:
+                    ResetPhysicalCalibration();
+                    break;
                 case VrPanelButtonAction.StartLearning:
                     BeginLearningAfterParticipantReady();
                     break;
@@ -24129,6 +23814,7 @@ namespace MemPalaceLLM
             UpdateVrPanelButtonVisual(vrReplayVoiceButton, hoveredButton == vrReplayVoiceButton);
             UpdateVrPanelButtonVisual(vrRestartVoiceButton, hoveredButton == vrRestartVoiceButton);
             UpdateVrPanelButtonVisual(vrStartLearningButton, hoveredButton == vrStartLearningButton);
+            if (PhysicalRoomHolding && vrStudyStartGate != null) vrStudyStartGate.SetPhysicalPointerHover(hoveredButton);
             UpdateVrPanelButtonVisual(vrStudyHudAdvanceButton, hoveredButton == vrStudyHudAdvanceButton);
             UpdateVrPanelButtonVisual(vrStudyHudFinishButton, hoveredButton == vrStudyHudFinishButton);
             UpdateVrPanelButtonVisual(vrStudyHudReplayButton, hoveredButton == vrStudyHudReplayButton);
@@ -24145,7 +23831,7 @@ namespace MemPalaceLLM
 
         private void FinishLearningFromVrHud()
         {
-            if (stage != ExperimentStage.Study || studyAwaitingParticipantStart || !IsVrReviewPhaseActive())
+            if (stage != ExperimentStage.Study || studyAwaitingParticipantStart || !IsVrReviewPhaseActive() || !StudyExposureTimeComplete())
             {
                 return;
             }
@@ -24252,6 +23938,7 @@ namespace MemPalaceLLM
 
         private bool TryInitializeVrRig()
         {
+            RequestPhysicalFloorOrigin();
             if (vrRigRoot != null || runtimeCamera == null)
             {
                 return vrRigRoot != null;
@@ -24289,7 +23976,12 @@ namespace MemPalaceLLM
                 : ResolveVrEntryEyeHeight(trackedEyeHeight);
             appliedVrViewHeightOffset = NormalizeVrViewHeightOffset(vrViewHeightOffset);
             var desiredYaw = enteringStudy ? cameraYaw : cameraPose.rotation.eulerAngles.y;
-            PlaceVrRigAtEyePose(desiredCameraPosition, desiredYaw, headLocalPosition, headLocalRotation);
+            if (UsesFixedPhysicalFrame)
+            {
+                EnsurePhysicalRoomGeometry();
+                if (physicalCalibration.valid) ApplyPhysicalRoomMapping();
+            }
+            else PlaceVrRigAtEyePose(desiredCameraPosition, desiredYaw, headLocalPosition, headLocalRotation);
             if (metaCameraRig == null)
             {
                 runtimeCamera.transform.SetParent(vrRigRoot, false);
@@ -24393,6 +24085,7 @@ namespace MemPalaceLLM
 
         private void UpdateVrViewHeightOffset()
         {
+            if (UsesFixedPhysicalFrame) return;
             vrViewHeightOffset = NormalizeVrViewHeightOffset(vrViewHeightOffset);
             if (vrRigRoot == null || Mathf.Approximately(vrViewHeightOffset, appliedVrViewHeightOffset))
             {
@@ -25240,6 +24933,7 @@ namespace MemPalaceLLM
             }
 
             var showHud = stage == ExperimentStage.Study &&
+                          !PhysicalRoomHolding &&
                           !studyAwaitingParticipantStart &&
                           !allPhotoShowcaseActive && !IsVrStudyFocusActive();
             if (vrStudyHudRoot.activeSelf != showHud)
@@ -25276,12 +24970,14 @@ namespace MemPalaceLLM
                 var elapsed = GetStudyElapsedSeconds();
                 var remaining = Mathf.Max(0f, StudyPhaseTargetSeconds - elapsed);
                 var total = Mathf.Max(0, currentItems?.Count ?? 0);
-                var learned = Mathf.Clamp(viewedWords.Count, 0, total);
+                var learnedCount = ConditionUsesStoryNarration() && enableVoiceGuidance && !HasCompletedRequiredVoicePasses()
+                    ? narratedStoryWords.Count : viewedWords.Count;
+                var learned = Mathf.Clamp(learnedCount, 0, total);
                 var unlearned = Mathf.Max(0, total - learned);
                 var captured = GetSavedSnapshotCount();
-                var phaseLabel = IsVrReviewPhaseActive() ? "Phase 2 Review" : "Phase 1 Learn & capture";
+                var phaseLabel = GetStudyLearningPhaseLabel();
                 vrStudyHudTimerText.text =
-                    $"{phaseLabel}  |  {FormatPhaseTime(remaining)} left\n" +
+                    $"{phaseLabel}  |  " + (elapsed < StudyPhaseTargetSeconds ? $"{FormatPhaseTime(remaining)} left" : $"Overtime +{FormatPhaseTime(elapsed - StudyPhaseTargetSeconds)}") + $"  |  Ends at 12:00\n" +
                     $"Unlearned {unlearned}  |  Learned {learned}  |  Snapshots {captured}";
             }
 
@@ -25315,7 +25011,10 @@ namespace MemPalaceLLM
             if (vrStudyHudLearningPhaseText != null)
             {
                 vrStudyHudLearningPhaseText.text =
-                    "Phase 1 - Follow the route, learn every furniture anchor, and save its clean snapshot.";
+                    !hasNarratedRoute ? "Explore the furniture, learn each word, and save a clean snapshot."
+                    : IsSpanishWordLearningPass()
+                        ? "Round 2/2 - Find each Spanish word, select its furniture, and listen to its story again."
+                        : "Round 1/2 - Follow furniture cues, learn each word and story, and save a clean snapshot.";
             }
             UpdateVrHudLearningButtons(!showReviewProgress, hasNarratedRoute);
             if (vrStudyHudProgressRoot != null && vrStudyHudProgressRoot.activeSelf != showReviewProgress)
@@ -25325,7 +25024,7 @@ namespace MemPalaceLLM
             if (vrStudyHudProgressInteractable != null)
             {
                 vrStudyHudProgressInteractable.Enabled =
-                    showReviewProgress && hasNarratedRoute && voiceRouteInitialPassCompleted && CanNavigateVoiceRoute();
+                    showReviewProgress && hasNarratedRoute && HasCompletedRequiredVoicePasses() && CanNavigateVoiceRoute();
             }
             if (vrStudyHudFinishButton != null)
             {
@@ -25333,9 +25032,8 @@ namespace MemPalaceLLM
             }
             if (vrStudyHudProgressText != null)
             {
-                var missingSummary = BuildMissingSnapshotSummary();
                 vrStudyHudProgressText.text = showReviewProgress
-                    ? $"Phase 2 - Review  |  {GetVoiceRouteProgressLabel()}  |  Point at bar + A to jump\n{missingSummary}"
+                    ? $"Review  |  {GetVoiceRouteProgressLabel()}  |  Point at bar + A to jump\n{BuildMissingSnapshotSummary()}"
                     : string.Empty;
             }
             if (vrStudyHudProgressFill != null)
@@ -25418,7 +25116,6 @@ namespace MemPalaceLLM
                 return;
             }
 
-            var allSnapshotsSaved = AreAllCurrentSnapshotsSaved();
             vrStudyHudFinishButton.gameObject.SetActive(showReviewProgress);
             if (!showReviewProgress)
             {
@@ -25426,10 +25123,11 @@ namespace MemPalaceLLM
                 return;
             }
 
+            var allSnapshotsSaved = AreAllCurrentSnapshotsSaved();
             if (allSnapshotsSaved)
             {
                 vrStudyHudFinishButton.Action = VrPanelButtonAction.FinishLearning;
-                SetVrButtonState(vrStudyHudFinishButton, true, "Finish learning");
+                SetVrButtonState(vrStudyHudFinishButton, StudyExposureTimeComplete(), StudyExposureTimeComplete() ? "Finish learning" : "Review until 10:00");
                 vrStudyHudFinishButton.Background.color = new Color(0.08f, 0.48f, 0.52f, 0.98f);
                 return;
             }
@@ -25764,7 +25462,7 @@ namespace MemPalaceLLM
             var showRouteBar = stage == ExperimentStage.Study &&
                                ConditionUsesStoryNarration() &&
                                enableVoiceGuidance &&
-                               voiceRouteInitialPassCompleted;
+                               HasCompletedRequiredVoicePasses();
             if (vrAudioProgressRoot != null && vrAudioProgressRoot.activeSelf != showRouteBar)
             {
                 vrAudioProgressRoot.SetActive(showRouteBar);
@@ -25858,9 +25556,9 @@ namespace MemPalaceLLM
             if (stage == ExperimentStage.Study)
             {
                 if (vrStudyStartPanelRoot != null &&
-                    vrStudyStartPanelRoot.gameObject.activeSelf != studyAwaitingParticipantStart)
+                    vrStudyStartPanelRoot.gameObject.activeSelf != (studyAwaitingParticipantStart || PhysicalRoomHolding))
                 {
-                    vrStudyStartPanelRoot.gameObject.SetActive(studyAwaitingParticipantStart);
+                    vrStudyStartPanelRoot.gameObject.SetActive(studyAwaitingParticipantStart || PhysicalRoomHolding);
                 }
 
                 if (vrStudyPanelRoot != null && vrStudyPanelRoot.gameObject.activeSelf)
@@ -27196,6 +26894,7 @@ namespace MemPalaceLLM
 
         private void SetRuntimeCameraPose(Vector3 position, Quaternion rotation)
         {
+            if (UsesFixedPhysicalFrame) return;
             var cameraTransform = runtimeCamera.transform;
             var origin = enableVrStudyMode && metaCameraRig != null ? metaCameraRig.transform : null;
             if (origin == null)
@@ -27226,6 +26925,7 @@ namespace MemPalaceLLM
             }
 
             runtimeCamera.orthographic = false;
+            if (UsesFixedPhysicalRoom) return; // Calibrated room frame determines entry, never the virtual door.
             if (!enableVrStudyMode)
             {
                 var studyCamera = RoomSpecCatalog.CurrentRoom.studyCamera;
@@ -29182,7 +28882,7 @@ namespace MemPalaceLLM
 
         private string GetSelectedLiveMnemonicProviderLabel()
         {
-            return providerMode == LlmProviderMode.GptLuna ? "GPT_Luna" : "Claude Haiku";
+            return providerMode == LlmProviderMode.GptLuna ? "GPT_Luna" : "Claude";
         }
 
         private string GetSelectedLiveMnemonicModelLabel()
@@ -29192,7 +28892,7 @@ namespace MemPalaceLLM
 
         private string GetSelectedLiveMnemonicSourceTag()
         {
-            return providerMode == LlmProviderMode.GptLuna ? "gpt_luna_live" : "claude_haiku_live";
+            return providerMode == LlmProviderMode.GptLuna ? "gpt_luna_live" : "claude_live";
         }
 
         private string ResolveGeminiApiKey()
@@ -29227,7 +28927,7 @@ namespace MemPalaceLLM
         {
             if (ConditionUsesParticipantStory())
             {
-                return "This run uses a participant-written whole story, sentence-to-word classification, and participant-defined furniture mapping; no LLM was called.";
+                return "This run uses one participant-written independent story per word and participant-defined furniture mapping; no LLM was called.";
             }
             if (usedLocalFallbackForCurrentSession && usedLiveLlmForCurrentSession)
             {
@@ -29236,7 +28936,7 @@ namespace MemPalaceLLM
 
             if (IsUsingLiveLlm())
             {
-                return $"This run uses a local causal-plan pass followed by a {GetCurrentLiveMnemonicProviderLabel()} story-writing pass.";
+                return $"This run uses {GetCurrentLiveMnemonicProviderLabel()} to generate one independent story per word.";
             }
 
             if (usedLocalFallbackForCurrentSession)
@@ -29246,10 +28946,10 @@ namespace MemPalaceLLM
 
             if (!string.IsNullOrWhiteSpace(generationError))
             {
-                return "Story generation failed before a fallback story could be produced.";
+                return "Story generation failed. Retry generation before continuing.";
             }
 
-            return $"This run is configured for one direct {GetSelectedLiveMnemonicProviderLabel()} story generation call.";
+            return $"This run is configured to generate one independent {GetSelectedLiveMnemonicProviderLabel()} story per word.";
         }
 
         private static Texture2D MakeTexture(Color color)
@@ -29909,7 +29609,9 @@ namespace MemPalaceLLM
         RestartVoiceRoute,
         AdvanceVoiceRoute,
         RecognitionOption,
-        RecognitionAdvance
+        RecognitionAdvance,
+        CalibrateRoom,
+        ResetRoomCalibration
     }
 
     public sealed class VrPanelButtonInteractable : MonoBehaviour

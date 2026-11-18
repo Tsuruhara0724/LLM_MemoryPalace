@@ -34,7 +34,7 @@ namespace MemPalaceLLM
 
         private void UpdateVrGeneralPanelRayTargets()
         {
-            var facing = stage == ExperimentStage.Recall || stage == ExperimentStage.Result
+            var facing = PhysicalRoomHolding ? vrStudyStartGateFacing : stage == ExperimentStage.Recall || stage == ExperimentStage.Result
                 ? vrRecallPanelFacing
                 : studyAwaitingParticipantStart ? vrStudyStartGateFacing : vrStudyHudFacing;
             var generalPanelMoved = UpdateVrHandPanelPose(facing);

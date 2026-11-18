@@ -117,6 +117,8 @@ namespace MemPalaceLLM
 
         private void OnVrStudyTrackingOriginUpdated(XRInputSubsystem subsystem)
         {
+            if (UsesFixedPhysicalFrame)
+                InvalidatePhysicalCalibration("Tracking origin changed. Stop walking and recalibrate the room.");
             vrStudyEntryStableSince = -1f;
             vrStudyOriginChangeUntil = Time.unscaledTime + VrStudyOriginChangeGraceSeconds;
         }
@@ -154,6 +156,7 @@ namespace MemPalaceLLM
 
         private void MaintainVrStudyEyeHeight(Vector3 localEye, TrackingOriginModeFlags origin, float now)
         {
+            if (UsesFixedPhysicalRoom) return; // Preserve the calibrated floor and native eye height.
             if (!vrStudyHeightBaselineReady || vrRigRoot == null || !IsFiniteVrHeadPosition(localEye))
                 return;
 

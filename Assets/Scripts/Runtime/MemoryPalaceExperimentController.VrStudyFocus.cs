@@ -48,7 +48,7 @@ namespace MemPalaceLLM
                 !studyItemRevealPoints.TryGetValue(item.word, out var revealPoint) ||
                 !IsWithinStudyMarkerRevealDistance(item, revealPoint)) return false;
 
-            // Preserve the first-pass route order. Review and no-voice sessions remain free-choice.
+            // Both required rounds follow the route order. Review and no-voice sessions remain free-choice.
             var routeItem = GetCurrentVoiceRouteItem();
             var routeRequiresTarget = enableVoiceGuidance && voiceRoutePhase != VoiceRoutePhase.Disabled &&
                                       voiceRoutePhase != VoiceRoutePhase.Complete && routeItem != null;

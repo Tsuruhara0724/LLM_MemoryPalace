@@ -233,7 +233,6 @@ namespace MemPalaceLLM
         [Serializable]
         private class CausalStoryPlanEnvelope
         {
-            public string goal;
             public CausalStoryPlanItem[] items;
         }
 
@@ -241,10 +240,8 @@ namespace MemPalaceLLM
         private class CausalStoryPlanItem
         {
             public string word;
-            public string need;
             public string action;
-            public string result;
-            public string goal_link;
+            public string cue;
         }
 
         [Serializable]
@@ -346,7 +343,7 @@ namespace MemPalaceLLM
 
             if (!string.IsNullOrWhiteSpace(causalPlanRequestError))
             {
-                onError?.Invoke("Online causal-plan request failed: " + causalPlanRequestError);
+                onError?.Invoke("Online scene-plan request failed: " + causalPlanRequestError);
                 yield break;
             }
 
@@ -355,7 +352,7 @@ namespace MemPalaceLLM
                 // Smaller local models sometimes return only the first array item despite a valid JSON response.
                 // The story writer and its repair pass still validate the actual participant-facing output, so
                 // use a complete structural plan here rather than abandoning the participant's session.
-                Debug.LogWarning("Online causal plan was incomplete; using a structural fallback. " + causalPlanError);
+                Debug.LogWarning("Online scene plan was incomplete; using a structural fallback. " + causalPlanError);
                 preparedCausalPlanJson = BuildStructuralFallbackCausalPlan(words);
             }
 
@@ -420,6 +417,7 @@ namespace MemPalaceLLM
                     yield break;
                 }
 
+                repairedResponse = PreserveValidIsolatedItems(storyResponse, repairedResponse, words);
                 if (!TryParseAndBuildStoryResponse(repairedResponse, words, model.Trim(), out story, out validationError))
                 {
                     onError?.Invoke("Online story repair still failed validation: " + validationError + "\nRaw response preview:\n" + BuildPreview(repairedResponse));
@@ -472,13 +470,13 @@ namespace MemPalaceLLM
 
             if (!string.IsNullOrWhiteSpace(requestError))
             {
-                onError?.Invoke("Gemini causal-plan request failed: " + requestError);
+                onError?.Invoke("Gemini scene-plan request failed: " + requestError);
                 yield break;
             }
 
             if (!TryPrepareCausalStoryPlan(causalPlanJson, words, out var preparedCausalPlanJson, out var causalPlanError))
             {
-                Debug.LogWarning("Gemini causal plan was incomplete; using a structural fallback. " + causalPlanError);
+                Debug.LogWarning("Gemini scene plan was incomplete; using a structural fallback. " + causalPlanError);
                 preparedCausalPlanJson = BuildStructuralFallbackCausalPlan(words);
             }
 
@@ -525,6 +523,7 @@ namespace MemPalaceLLM
                 }
 
                 resolvedModel = string.IsNullOrWhiteSpace(GeminiModelsUsedSummary) ? model.Trim() : GeminiModelsUsedSummary;
+                repairedResponse = PreserveValidIsolatedItems(storyResponse, repairedResponse, words);
                 if (!TryParseAndBuildStoryResponse(repairedResponse, words, resolvedModel, out story, out validationError))
                 {
                     onError?.Invoke("Gemini story repair still failed validation: " + validationError + "\nRaw response preview:\n" + BuildPreview(repairedResponse));
@@ -536,9 +535,7 @@ namespace MemPalaceLLM
 
             story.storyProvider = "Gemini Online";
             story.storyModel = resolvedModel;
-            story.storySource = string.Equals(story.storySource, "ollama_story_repaired", StringComparison.Ordinal)
-                ? "gemini_story_repaired"
-                : "gemini_story";
+            story.storySource = story.storySource.Replace("ollama", "gemini");
             onSuccess?.Invoke(story);
         }
 
@@ -974,123 +971,45 @@ namespace MemPalaceLLM
             return MnemonicStoryPrompts.BuildPlan(words);
         }
 
-        private static bool TryPrepareCausalStoryPlan(
-            string json,
-            List<WordEntry> words,
-            out string preparedJson,
-            out string error)
+        // Retain the private entry-point names for existing tooling; IM-1.0 has no causal links.
+        private static bool TryPrepareCausalStoryPlan(string json, List<WordEntry> words,
+            out string preparedJson, out string error)
         {
             preparedJson = string.Empty;
             error = string.Empty;
-            if (string.IsNullOrWhiteSpace(json))
-            {
-                error = "The causal plan is empty.";
-                return false;
-            }
-
             CausalStoryPlanEnvelope plan;
-            try
+            try { plan = JsonUtility.FromJson<CausalStoryPlanEnvelope>(NormalizeJsonCandidate(json)); }
+            catch (Exception ex) { error = "Invalid per-word scene plan JSON: " + ex.Message; return false; }
+            if (plan?.items == null || plan.items.Length != words.Count)
             {
-                plan = JsonUtility.FromJson<CausalStoryPlanEnvelope>(NormalizeJsonCandidate(json));
-            }
-            catch (Exception ex)
-            {
-                error = "The causal plan JSON could not be parsed: " + ex.Message;
+                error = "The plan must contain exactly one independent scene per target.";
                 return false;
             }
-
-            if (plan == null || string.IsNullOrWhiteSpace(plan.goal) || plan.items == null || plan.items.Length != words.Count)
-            {
-                error = "The plan must contain one goal and exactly one item per target word.";
-                return false;
-            }
-
-            var expectedWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
             for (var i = 0; i < words.Count; i++)
             {
-                expectedWords.Add(words[i].word);
-            }
-
-            var usedWords = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            for (var i = 0; i < plan.items.Length; i++)
-            {
                 var item = plan.items[i];
-                if (item == null || string.IsNullOrWhiteSpace(item.word) ||
-                    string.IsNullOrWhiteSpace(item.need) || string.IsNullOrWhiteSpace(item.action) ||
-                    string.IsNullOrWhiteSpace(item.result) || string.IsNullOrWhiteSpace(item.goal_link))
+                if (item == null || !string.Equals(item.word, words[i].word, StringComparison.Ordinal) ||
+                    string.IsNullOrWhiteSpace(item.action) || string.IsNullOrWhiteSpace(item.cue))
                 {
-                    error = "Plan item " + (i + 1) + " is missing word, need, action, result, or goal_link.";
+                    error = $"Plan item {i + 1} needs the supplied word, an independent action and a cue.";
                     return false;
                 }
-
-                var word = item.word.Trim();
-                if (!expectedWords.Contains(word) || !usedWords.Add(word))
-                {
-                    error = "The plan contains an unknown or repeated word: " + word;
-                    return false;
-                }
-
-                if (i > 0)
-                {
-                    var previousResult = NormalizePlanLink(plan.items[i - 1].result);
-                    var currentNeed = NormalizePlanLink(item.need);
-                    if (!string.Equals(previousResult, currentNeed, StringComparison.Ordinal))
-                    {
-                        // Smaller local models often preserve the causal meaning while paraphrasing the link.
-                        // Canonicalize that field instead of discarding an otherwise complete plan.
-                        item.need = plan.items[i - 1].result.Trim();
-                    }
-                }
             }
-
-            if (usedWords.Count != expectedWords.Count)
-            {
-                error = "The plan does not contain every selected target word exactly once.";
-                return false;
-            }
-
             preparedJson = JsonUtility.ToJson(plan);
             return true;
         }
 
         private static string BuildStructuralFallbackCausalPlan(List<WordEntry> words)
         {
-            var plan = new CausalStoryPlanEnvelope
-            {
-                goal = "Finish one simple everyday task with a clear result.",
-                items = new CausalStoryPlanItem[words.Count]
-            };
-
-            var priorResult = "Choose one everyday task that fits all supplied target meanings.";
+            var plan = new CausalStoryPlanEnvelope { items = new CausalStoryPlanItem[words.Count] };
             for (var i = 0; i < words.Count; i++)
-            {
-                var entry = words[i];
-                var word = string.IsNullOrWhiteSpace(entry?.word) ? "target" : entry.word.Trim();
-                var meaning = string.IsNullOrWhiteSpace(entry?.meaning) ? "supplied meaning" : entry.meaning.Trim();
-                var isLast = i == words.Count - 1;
-                var result = isLast
-                    ? "Resolve the chosen everyday goal through the final meaning-faithful event."
-                    : "Ground a natural consequence or continuing situation that cues the next event.";
-
                 plan.items[i] = new CausalStoryPlanItem
                 {
-                    word = word,
-                    need = priorResult,
-                    action = "Plan one distinct event expressing " + meaning + "; do not force an action or state to become a tool.",
-                    result = result,
-                    goal_link = isLast
-                        ? "Complete the same simple task."
-                        : "Keep this episode meaningfully connected to the same task."
+                    word = words[i].word,
+                    action = "Invent a self-contained event accurately expressing " + words[i].meaning + ".",
+                    cue = "Choose one concrete sensory detail or result within this scene only."
                 };
-                priorResult = result;
-            }
-
             return JsonUtility.ToJson(plan);
-        }
-
-        private static string NormalizePlanLink(string value)
-        {
-            return Regex.Replace(value ?? string.Empty, @"\s+", " ").Trim().ToLowerInvariant();
         }
 
         private static string BuildStoryPrompt(List<WordEntry> words, string causalPlanJson)
@@ -1107,21 +1026,90 @@ namespace MemPalaceLLM
             return MnemonicStoryPrompts.BuildRepair(words, causalPlanJson, rejectedResponse, validationError);
         }
 
-        private static bool TryParseAndBuildStoryResponse(
-            string response,
-            List<WordEntry> words,
-            string model,
-            out StorySessionData story,
-            out string error)
+        private static bool TryParseAndBuildStoryResponse(string response, List<WordEntry> words,
+            string model, out StorySessionData story, out string error)
         {
             story = null;
-            if (!TryParseStoryEnvelope(response, out var envelope, out var parseError))
+            if (!TryValidateDistinctRouteWords(words, out error)) return false;
+            if (!TryParseIsolatedEnvelope(response, out var envelope, out error)) return false;
+            if (envelope.items.Length != words.Count)
             {
-                error = "Failed to parse story JSON: " + parseError;
+                error = "Return exactly one item per target word; no candidates or missing items.";
                 return false;
             }
+            var expected = new HashSet<string>(words.ConvertAll(w => w.word), StringComparer.Ordinal);
+            var byWord = new Dictionary<string, string>(StringComparer.Ordinal);
+            foreach (var item in envelope.items)
+            {
+                if (item == null || item.word == null || !expected.Contains(item.word) || byWord.ContainsKey(item.word))
+                {
+                    error = "Unknown, missing or duplicate item word: " + item?.word;
+                    return false;
+                }
+                byWord.Add(item.word, item.storySegment);
+            }
+            var texts = new List<string>();
+            var failures = new List<string>();
+            foreach (var target in words)
+            {
+                var raw = byWord[target.word];
+                texts.Add(raw);
+                if (!ValidateGeneratedIsolatedItem(raw, target, words, out var issue))
+                    failures.Add(target.word + ": " + issue);
+            }
+            if (failures.Count > 0) { error = string.Join("\n", failures); return false; }
+            // Stable experiment order, independent of JSON array order; never extract sentences from fullStory.
+            return IsolatedMnemonicStories.TryBuild(words, texts, false, model, out story, out error);
+        }
 
-            return TryBuildStorySession(envelope, words, model, out story, out error);
+        private static bool TryParseIsolatedEnvelope(string response, out GeneratedStoryEnvelope envelope, out string error)
+        {
+            envelope = null;
+            error = string.Empty;
+            try { envelope = JsonUtility.FromJson<GeneratedStoryEnvelope>(NormalizeJsonCandidate(response)); }
+            catch (Exception ex) { error = "Invalid per-word story JSON: " + ex.Message; return false; }
+            if (envelope?.items != null) return true;
+            error = "Story JSON must contain an items array with explicit storySegment text.";
+            return false;
+        }
+
+        private static bool ValidateGeneratedIsolatedItem(string raw, WordEntry target, List<WordEntry> words, out string error)
+        {
+            if (!IsolatedMnemonicStories.Validate(raw, target, out error)) return false;
+            foreach (var other in words)
+            {
+                // English/Spanish homographs are allowed as English words; annotations are always added locally.
+                if (!string.Equals(other.word, other.meaning, StringComparison.OrdinalIgnoreCase) &&
+                    Regex.IsMatch(raw, @"(?<![\p{L}\p{N}])" + Regex.Escape(other.word) + @"(?![\p{L}\p{N}])", RegexOptions.IgnoreCase))
+                {
+                    error = "Write English only; do not insert the Spanish token " + other.word + ".";
+                    return false;
+                }
+            }
+            if (Regex.IsMatch(raw, @"\b(?:assigned (?:location|furniture)|locus number|next anchor|now walk to)\b", RegexOptions.IgnoreCase))
+            {
+                error = "Remove experimental furniture or route instructions.";
+                return false;
+            }
+            return true;
+        }
+
+        private static string PreserveValidIsolatedItems(string originalResponse, string repairedResponse, List<WordEntry> words)
+        {
+            if (!TryParseIsolatedEnvelope(originalResponse, out var original, out _) ||
+                !TryParseIsolatedEnvelope(repairedResponse, out var repaired, out _)) return repairedResponse;
+            foreach (var word in words)
+            {
+                var matches = Array.FindAll(original.items, i => i != null && i.word == word.word);
+                if (matches.Length != 1 || !ValidateGeneratedIsolatedItem(matches[0].storySegment, word, words, out _)) continue;
+                // Preserve valid original text even if the repair model rewrites or omits it.
+                var retained = new List<GeneratedStoryItem>();
+                foreach (var item in repaired.items)
+                    if (item == null || item.word != word.word) retained.Add(item);
+                retained.Add(matches[0]);
+                repaired.items = retained.ToArray();
+            }
+            return JsonUtility.ToJson(repaired);
         }
 
         private static bool TryBuildStorySession(
