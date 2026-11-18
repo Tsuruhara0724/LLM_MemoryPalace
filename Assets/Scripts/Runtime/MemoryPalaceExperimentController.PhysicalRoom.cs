@@ -8,11 +8,11 @@ namespace MemPalaceLLM
     public sealed partial class MemoryPalaceExperimentController
     {
         [Header("Fixed Room Calibration / Ghost Entry")]
-        [Tooltip("Measured inset of A/B/C floor markers from the two adjacent walls, in meters.")]
-        [SerializeField, Min(0.1f)] private float physicalMarkerInset = 0.5f;
+        [Tooltip("Inset of A/B/C from the usable walking-area boundary, not the real walls. Zero puts the markers at three corners.")]
+        [SerializeField, Min(0f)] private float physicalMarkerInset = 0f;
         [Tooltip("Maximum A-B length and independent C verification error. No scale correction is used.")]
         [SerializeField, Range(0.03f, 0.3f)] private float physicalCalibrationTolerance = 0.15f;
-        [Tooltip("Minimum distance of the head/body centre from the measured classroom boundary.")]
+        [Tooltip("Additional head/body-centre clearance inside the usable walking area during learning. Does not change A/B/C distances.")]
         [SerializeField, Min(0.3f)] private float physicalBoundaryMargin = 0.5f;
         [SerializeField, Range(0.2f, 0.5f)] private float physicalBodyRadius = 0.3f;
         private FixedRoomCalibration physicalCalibration = new();
@@ -481,7 +481,7 @@ namespace MemPalaceLLM
                 : new Vector2(physicalMarkerInset, PhysicalRoomSize.y - physicalMarkerInset);
             var instruction = physicalCalibration.valid
                 ? "GHOST ENTRY - real walking only\nCyan: floor. Orange: occupied. Yellow: classroom margin.\n" + physicalEntryStatus
-                : $"ROOM CALIBRATION ({PhysicalRoomSize.x:F1} x {PhysicalRoomSize.y:F1} m)\n" +
+                : $"USABLE AREA CALIBRATION ({PhysicalRoomSize.x:F1} x {PhysicalRoomSize.y:F1} m)\n" +
                   $"Headset above marker {(char)('A' + index)}: ({point.x:F2}, {point.y:F2}) m.\nAim at Record {(char)('A' + index)} and press A.\n" + physicalEntryStatus;
             if (!physicalCalibration.valid && !physicalAnchorManual)
                 instruction = "RESTORE CLASSROOM - same headset/account\n" + physicalAnchorStatus +

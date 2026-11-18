@@ -18,7 +18,7 @@ namespace MemPalaceLLM
             error = "Saved classroom profile is incompatible. Recalibrate A/B/C.";
             if (version != 1 || !float.IsFinite(size.x) || !float.IsFinite(size.y) || !float.IsFinite(inset) ||
                 !float.IsFinite(roomSize.x) || !float.IsFinite(roomSize.y) ||
-                !float.IsFinite(markerInset) || markerInset <= 0 || roomSize.x - 2 * markerInset < 1 ||
+                !float.IsFinite(markerInset) || markerInset < 0 || roomSize.x - 2 * markerInset < 1 ||
                 roomSize.y - 2 * markerInset < 1 || (roomSize - size).sqrMagnitude > .000001f ||
                 Mathf.Abs(markerInset - inset) > .0001f || anchorIds == null || anchorIds.Length != 3) return false;
             var ids = new System.Collections.Generic.HashSet<Guid>();

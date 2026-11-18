@@ -29323,6 +29323,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 83a7fbf9680f46b4ea6a8d5041f61ea5, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  physicalMarkerInset: 0
   vrStudyHudPrefab: {fileID: 726054361649726460, guid: 889f6b80cfb0a534d93d0a8f7e5e515b, type: 3}
   vrStudyStartGatePrefab: {fileID: 8141914881010316538, guid: 3d29ee617e3a7f64c9ff1f75706752c3, type: 3}
   vrGeneralUiHandOffset: {x: 0, y: 0.18, z: 0.16}
@@ -29336,8 +29337,8 @@ MonoBehaviour:
   vrPeripheralBlurRadius: 3.5
   vrPeripheralDarkness: 1
   vrStudyPanelPrefab: {fileID: 2099380655138685264, guid: 9b70149394004884eba601eca91ee022, type: 3}
-  selfRoomPhysicalLengthMeters: 12
-  selfRoomPhysicalWidthMeters: 6
+  selfRoomPhysicalLengthMeters: 10.5
+  selfRoomPhysicalWidthMeters: 5
   selfRoomVirtualMetersPerPhysicalMeter: 1
   showSelfRoomBuildAreaBoundary: 1
   vrPhysicalWalkingGain: 1

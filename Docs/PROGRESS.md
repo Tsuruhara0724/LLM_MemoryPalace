@@ -1,5 +1,11 @@
 # Progress
 
+### 2026-11-18 — measured usable walking area
+
+- Updated Controller defaults and saved `SampleScene` to 10.5 × 5 m at scale 1. Calibration marker inset is zero: A=(0,0), B=(10.5,0), C=(0,5), measured from the usable-area corner rather than the real classroom walls. Existing 0.5 m runtime centre clearance remains separate from calibration spans.
+- Builder outline and exported frame retain 10.5 × 5 m; the unchanged one-metre grid fits 10 × 5 complete tiles. Existing larger layouts, including the approximately 5.83 m-wide prepared room, require editing before standing-mode learning; no automatic scaling or cropping.
+- Unity compilation passed; PhysicalRoomChecks (77 assertions), PhysicalRoomPersistenceChecks, ExperimentRegressionChecks, VrLearningRoundChecks and BirdViewChecks passed. Saved scene values were read back as 10.5 / 5 / inset 0 / scale 1. No headset tracking or physical-room acceptance claimed.
+
 > This is the collaboration snapshot imported with JL PR #5 on 2026-11-18. For additional local features and integration verification, see [VR_COLLABORATION_INTEGRATION.md](VR_COLLABORATION_INTEGRATION.md).
 
 Current status of the VR interaction work, plus a dated log. Open work: [TO_BE_IMPLEMENTED.md](TO_BE_IMPLEMENTED.md). Finished items: [FINISHED_FEATURES.md](FINISHED_FEATURES.md). Bugs: [BUGS_TO_FIX.md](BUGS_TO_FIX.md).

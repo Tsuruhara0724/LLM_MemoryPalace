@@ -110,13 +110,13 @@ namespace MemPalaceLLM
         private const string LatestVRSessionPackageFileName = "session_package_latest.json";
 
         [Header("Self Room Physical Build Area")]
-        [Tooltip("Real tracked-space length on Unity X, in meters.")]
+        [Tooltip("Measured usable walking-area length on Unity X, in meters; excludes the buffer to the real walls.")]
         [SerializeField, Range(0.5f, 12.0f)]
-        private float selfRoomPhysicalLengthMeters = 12.0f;
+        private float selfRoomPhysicalLengthMeters = 10.5f;
 
-        [Tooltip("Real tracked-space width on Unity Z, in meters.")]
+        [Tooltip("Measured usable walking-area width on Unity Z, in meters; excludes the buffer to the real walls.")]
         [SerializeField, Range(0.5f, 12.0f)]
-        private float selfRoomPhysicalWidthMeters = 6.0f;
+        private float selfRoomPhysicalWidthMeters = 5.0f;
 
         [Tooltip("Virtual build-area meters represented by one physical meter. Keep this at 1.0 to make the yellow construction boundary match the measured room at real scale.")]
         [SerializeField, Range(1.0f, 12.0f)]
@@ -5365,7 +5365,7 @@ namespace MemPalaceLLM
             return
                 $"Physical build area (Inspector): {selfRoomPhysicalLengthMeters:F2} m X x " +
                 $"{selfRoomPhysicalWidthMeters:F2} m Z  |  build scale {selfRoomVirtualMetersPerPhysicalMeter:F2}x -> " +
-                $"yellow boundary {lengthCells} x {widthCells} virtual meters  |  walking {vrPhysicalWalkingGain:F2}x.";
+                $"whole floor tiles {lengthCells} x {widthCells} (1 m grid)  |  walking {vrPhysicalWalkingGain:F2}x.";
         }
 
         private void NormalizeGridRoomLayout()
@@ -19728,9 +19728,9 @@ namespace MemPalaceLLM
                 out var minZ,
                 out var maxZExclusive);
             var minWorldX = minX * GridRoomCellSize;
-            var maxWorldX = maxXExclusive * GridRoomCellSize;
+            var maxWorldX = minWorldX + selfRoomPhysicalLengthMeters * selfRoomVirtualMetersPerPhysicalMeter;
             var minWorldZ = minZ * GridRoomCellSize;
-            var maxWorldZ = maxZExclusive * GridRoomCellSize;
+            var maxWorldZ = minWorldZ + selfRoomPhysicalWidthMeters * selfRoomVirtualMetersPerPhysicalMeter;
             var centerX = (minWorldX + maxWorldX) * 0.5f;
             var centerZ = (minWorldZ + maxWorldZ) * 0.5f;
             var sizeX = maxWorldX - minWorldX;

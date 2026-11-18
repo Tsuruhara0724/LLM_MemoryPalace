@@ -18,6 +18,7 @@ namespace MemPalaceLLM.Editor
             if (Application.isPlaying) throw new InvalidOperationException("Run outside Play Mode.");
             checks = 0;
             CheckMapping();
+            CheckUsableWalkingArea();
             CheckFloors();
             CheckController();
             CheckBuiltRoom();
@@ -51,6 +52,60 @@ namespace MemPalaceLLM.Editor
             Expect(!FixedRoomCalibration.InsideSafeRoom(new(.2f, 3), new(12, 6), .5f), "Measured-room margin remains enforced during ghost entry.");
         }
 
+        private static void CheckUsableWalkingArea()
+        {
+            var size = new Vector2(10.5f, 5);
+            foreach (var yaw in new[] { 0f, 37f, -92f })
+            {
+                var rotation = Quaternion.Euler(0, yaw, 0);
+                var offset = new Vector3(8, 0, -4);
+                Vector3 Raw(Vector3 p) => offset + rotation * p;
+                var calibration = new FixedRoomCalibration();
+                Expect(calibration.TryCalibrate(Raw(new(0, 1.6f, 0)), Raw(new(10.5f, 1.6f, 0)),
+                    Raw(new(0, 1.6f, 5)), size, 0, .15f, out _), "Usable-area corner markers accept AB=10.5 m and AC=5 m.");
+                var a = calibration.ToRoom(Raw(new(3, 1.6f, 2)));
+                var b = calibration.ToRoom(Raw(new(4, 1.6f, 2)));
+                Expect(Vector3.Distance(a, new Vector3(3, 1.6f, 2)) < .0001f &&
+                    Mathf.Abs(Vector3.Distance(a, b) - 1) < .0001f, "Corner calibration retains the measured position and 1:1 distance.");
+                Expect(!calibration.TryCalibrate(Raw(Vector3.zero), Raw(new(11, 0, 0)), Raw(new(0, 0, 5)),
+                    size, 0, .15f, out _), "The old 11 m span cannot silently rescale the new area.");
+                Expect(!calibration.TryCalibrate(Raw(Vector3.zero), Raw(new(10.5f, 0, 0)), Raw(new(0, 0, -5)),
+                    size, 0, .15f, out _), "Corner calibration still rejects mirrored C.");
+            }
+            var root = new GameObject("Usable walking area checks") { hideFlags = HideFlags.HideAndDontSave };
+            root.SetActive(false);
+            try
+            {
+                var controller = root.AddComponent<MemoryPalaceExperimentController>();
+                object Get(string name) => controller.GetType().GetField(name, Private).GetValue(controller);
+                object Call(string name, params object[] args) => controller.GetType().GetMethod(name, Private).Invoke(controller, args);
+                Expect((float)Get("selfRoomPhysicalLengthMeters") == 10.5f && (float)Get("selfRoomPhysicalWidthMeters") == 5 &&
+                    (float)Get("physicalMarkerInset") == 0 && (float)Get("selfRoomVirtualMetersPerPhysicalMeter") == 1,
+                    "Controller defaults use the measured area, zero corner inset and unit scale.");
+                object[] bounds = { 0, 0, 0, 0 }; Call("GetSelfRoomBuildAreaCellBounds", bounds);
+                var minX = (int)bounds[0]; var maxX = (int)bounds[1]; var minZ = (int)bounds[2]; var maxZ = (int)bounds[3];
+                Expect(maxX - minX == 10 && maxZ - minZ == 5, "Whole one-metre floor tiles fit conservatively within 10.5 x 5 m.");
+                Expect((bool)Call("IsGridCellInsideSelfRoomBuildArea", new Vector2Int(minX, minZ)) &&
+                    !(bool)Call("IsGridCellInsideSelfRoomBuildArea", new Vector2Int(maxX, minZ)), "An eleventh tile cannot cross the measured length.");
+                var room = (RoomSpecDefinition)Call("BuildRoomSpecFromGridLayout");
+                Expect(room.hasPhysicalBuildArea && room.physicalBuildAreaSize == size &&
+                    room.physicalBuildAreaOrigin == new Vector2(minX, minZ), "Exported room frame uses the same measured boundary as calibration.");
+                Call("CreateSelfRoomBuildAreaBoundary", root.transform);
+                var left = root.transform.Find("PhysicalBuildAreaLeft"); var right = root.transform.Find("PhysicalBuildAreaRight");
+                var bottom = root.transform.Find("PhysicalBuildAreaBottom"); var top = root.transform.Find("PhysicalBuildAreaTop");
+                Expect(Mathf.Abs(right.position.x - left.position.x - .32f - size.x) < .0001f &&
+                    Mathf.Abs(top.position.z - bottom.position.z - .32f - size.y) < .0001f,
+                    "Builder outline preserves the half-metre remainder instead of rounding the area down.");
+                var profile = new SavedPhysicalRoom { roomSize = size, markerInset = 0,
+                    anchorIds = new[] { Guid.NewGuid().ToString(), Guid.NewGuid().ToString(), Guid.NewGuid().ToString() } };
+                Expect(profile.Matches(size, 0, out _), "A corner-marker profile supports zero inset.");
+                Expect(!profile.Matches(new Vector2(12, 6), .5f, out _), "A profile from different dimensions cannot be reused.");
+                Expect(!new FixedRoomCalibration().TryCalibrate(Vector3.zero, Vector3.right, Vector3.forward,
+                    size, -.1f, .15f, out _), "Negative insets remain invalid.");
+            }
+            finally { UnityEngine.Object.DestroyImmediate(root); }
+        }
+
         private static void CheckFloors()
         {
             var floors = new List<Rect> { new(0, 0, 1, 1), new(1, 0, 1, 1) };
@@ -79,6 +134,8 @@ namespace MemPalaceLLM.Editor
             try
             {
                 controller = root.AddComponent<MemoryPalaceExperimentController>();
+                Set("selfRoomPhysicalLengthMeters", 12f); Set("selfRoomPhysicalWidthMeters", 6f);
+                Set("physicalMarkerInset", .5f); // Legacy configuration remains supported.
                 Set("enableVrStudyMode", true);
                 var movement = controller.GetType().GetField("vrStudyMovement", Private);
                 movement.SetValue(controller, Enum.Parse(movement.FieldType, "PhysicalStanding"));
@@ -184,6 +241,7 @@ namespace MemPalaceLLM.Editor
             object Call(string name, params object[] args) => controller.GetType().GetMethod(name, Private).Invoke(controller, args);
             try
             {
+                Set("selfRoomPhysicalLengthMeters", 12f); Set("selfRoomPhysicalWidthMeters", 6f);
                 RoomSpecCatalog.ReloadResourceRoom();
                 Set("currentItems", new List<MnemonicItemData>());
                 Call("BuildStudyRoom");
@@ -206,6 +264,10 @@ namespace MemPalaceLLM.Editor
                         if ((bool)Call("ValidatePhysicalStandingPosition", args)) clear++; else blocked++;
                     }
                 Expect(clear > 0 && blocked > 0, "The actual room must expose both clear entry positions and blocked walls/furniture/missing floor.");
+                Set("selfRoomPhysicalLengthMeters", 10.5f); Set("selfRoomPhysicalWidthMeters", 5f);
+                Set("physicalGeometryReady", false); Call("EnsurePhysicalRoomGeometry");
+                Expect(!string.IsNullOrEmpty((string)Get("physicalGeometryError")),
+                    "The existing prepared room exceeds the new five-metre width and is blocked without rescaling.");
             }
             finally
             {

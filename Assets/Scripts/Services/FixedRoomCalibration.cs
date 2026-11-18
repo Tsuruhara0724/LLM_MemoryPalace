@@ -24,12 +24,12 @@ namespace MemPalaceLLM
             error = "";
             if (!Finite(a) || !Finite(b) || !Finite(c) || !float.IsFinite(dimensions.x) ||
                 !float.IsFinite(dimensions.y) || !float.IsFinite(inset) || !float.IsFinite(tolerance) ||
-                inset <= 0 || tolerance <= 0 || dimensions.x - 2 * inset < 1 || dimensions.y - 2 * inset < 1)
+                inset < 0 || tolerance <= 0 || dimensions.x - 2 * inset < 1 || dimensions.y - 2 * inset < 1)
             { error = "Invalid room dimensions or tracking samples."; return false; }
             a.y = b.y = c.y = 0; // Requires a validated Floor tracking origin.
             var longEdge = b - a;
             if (Mathf.Abs(longEdge.magnitude - (dimensions.x - 2 * inset)) > tolerance)
-            { error = "A-B distance does not match the floor markers. Record A and B again."; return false; }
+            { error = $"A-B measured {longEdge.magnitude:F2} m; expected {dimensions.x - 2 * inset:F2} m (+/-{tolerance:F2} m). Record A and B again."; return false; }
             var yaw = Mathf.Atan2(longEdge.z, longEdge.x) * Mathf.Rad2Deg;
             trackingToRoom = Quaternion.Euler(0, yaw, 0);
             trackingOrigin = a - Quaternion.Inverse(trackingToRoom) * new Vector3(inset, 0, inset);
