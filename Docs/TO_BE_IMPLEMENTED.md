@@ -1,6 +1,6 @@
 # To be implemented
 
-> 2026-11-18 pilot update: manual A/B/C calibration, Ghost entry and fixed 1:1 standing movement are implemented; see [physical room calibration](PHYSICAL_ROOM_CALIBRATION.md). Saved Meta anchors are implemented but disabled pending Link hardware acceptance. The Stage-boundary approach below remains an alternative proposal. Researcher size-entry UI and hardware acceptance remain open.
+> 2026-11-18 pilot update: manual room calibration (now two points with the right controller, kept for the whole app session), Ghost entry and fixed 1:1 standing movement are implemented; see [physical room calibration](PHYSICAL_ROOM_CALIBRATION.md). Saved Meta anchors are implemented but disabled pending Link hardware acceptance. The Stage-boundary approach below remains an alternative proposal. Researcher size-entry UI and hardware acceptance remain open.
 
 Open VR work only. Finished items are in [FINISHED_FEATURES.md](FINISHED_FEATURES.md); status and dated history are in [PROGRESS.md](PROGRESS.md). Consolidated **2026-11-17**. Source: the researcher's requests, including their adviser's recommendation to replace joystick navigation with physical walking.
 

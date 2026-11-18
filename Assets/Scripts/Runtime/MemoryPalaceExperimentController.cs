@@ -1004,6 +1004,7 @@ namespace MemPalaceLLM
         private void OnDestroy()
         {
             ReleasePhysicalRoomAnchors();
+            UnhookPhysicalRecenterEvent();
             ClearPhysicalGhost();
             EndBirdViewRecording(false);
             EndVrStudyRecording(false);
@@ -18458,7 +18459,8 @@ namespace MemPalaceLLM
         {
             ReleasePhysicalRoomAnchors();
             physicalRoomSessionActive = false;
-            physicalCalibration.valid = false;
+            // Keep a valid room calibration for the next study in this app session. It describes the
+            // real room, not the virtual one; origin changes and "Recalibrate room" still discard it.
             EndBirdViewRecording(false);
             EndVrStudyRecording(false);
             StopVoiceRoute("Voice route stopped.", true);
@@ -23571,6 +23573,13 @@ namespace MemPalaceLLM
 
             if (stage == ExperimentStage.Study && studyAwaitingParticipantStart || PhysicalRoomHolding)
             {
+                // Room calibration: the researcher rests the right controller on a floor marker and
+                // pulls the trigger. The pointer target is irrelevant because the controller is on the floor.
+                if (press == VrPointerPress.Next && PhysicalCalibrationAcceptsPoint)
+                {
+                    CapturePhysicalCalibrationPoint();
+                    return;
+                }
                 if (PhysicalRoomHolding && press == VrPointerPress.Select && pointedButton != null && pointedButton.Enabled &&
                     (pointedButton.Action == VrPanelButtonAction.CalibrateRoom || pointedButton.Action == VrPanelButtonAction.ResetRoomCalibration))
                 {

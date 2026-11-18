@@ -1,6 +1,6 @@
 # Progress
 
-> 2026-11-18 pilot update: manual A/B/C calibration, Ghost entry and fixed 1:1 standing movement are implemented; see [physical room calibration](PHYSICAL_ROOM_CALIBRATION.md). Saved Meta anchors are implemented but disabled pending Link hardware acceptance. The Stage-boundary approach below remains an alternative proposal. Researcher size-entry UI and hardware acceptance remain open.
+> 2026-11-18 pilot update: manual room calibration (now two points with the right controller, kept for the whole app session), Ghost entry and fixed 1:1 standing movement are implemented; see [physical room calibration](PHYSICAL_ROOM_CALIBRATION.md). Saved Meta anchors are implemented but disabled pending Link hardware acceptance. The Stage-boundary approach below remains an alternative proposal. Researcher size-entry UI and hardware acceptance remain open.
 
 Current status of the VR interaction work, plus a dated log. Open work: [TO_BE_IMPLEMENTED.md](TO_BE_IMPLEMENTED.md). Finished items: [FINISHED_FEATURES.md](FINISHED_FEATURES.md). Bugs: [BUGS_TO_FIX.md](BUGS_TO_FIX.md).
 
@@ -22,6 +22,14 @@ VR-05 (headset build and PC-to-headset session handoff) was removed from scope o
 ## Log
 
 Newest first. Record what changed, what was verified, and what was not.
+
+### 2026-11-18 room calibration for the real study room
+
+- Room size set to the measured study room: `selfRoomPhysicalLengthMeters` 10.5, `selfRoomPhysicalWidthMeters` 5 in `SampleScene` (measured 10.5 × 4.96 m; 5.0 keeps whole 1 m Builder tiles, and 4 cm is within the 0.15 m calibration tolerance). The Quest boundary there is 9.43 × 3.97 m, which roughly matches the usable area inside the 0.5 m margin (9.5 × 4.0 m). Meta publishes no maximum boundary size; user reports put it around 7.6–9 m per side, so a single boundary cannot cover the 10.5 m length.
+- Example room shrunk from 10 × 6 to 10 × 5 m: the bathtub alcove (three floor tiles, ceilings, side walls and trims) was removed, its back wall now closes the bathroom, and the bathtub moved against that wall (z −2.5 → −1.58). Furniture IDs and model keys are unchanged.
+- Calibration is now two points with the right controller: rest it on floor marker A, pull the trigger, then B (C is an optional check that invalidates the calibration if it is off). A point is only accepted with the controller below 0.3 m. Errors report measured and expected distances.
+- The calibration is kept for the whole app session, across studies and room rebuilds. Lost headset tracking and long frames pause learning instead of discarding it; a tracking-origin change, a headset recenter, a sudden pose jump between frames or **Recalibrate room** still discard it.
+- Verification: Unity compilation passed; **Check Fixed Room and Ghost Entry** passed (65, including new two-point, C-check, session-keep and recenter checks); the other offline check groups passed, except `PreparationExposureChecks`, which already fails on `7d3e1ce` because `SkipExposureForTesting` is on. Not tested on Quest: controller tracking over Air Link, the trigger capture, relocalization after the headset is removed, and the recenter event all still need a headset check.
 
 ### 2026-11-17
 
