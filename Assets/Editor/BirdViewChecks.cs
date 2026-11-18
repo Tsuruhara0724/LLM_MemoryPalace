@@ -112,7 +112,7 @@ namespace MemPalaceLLM.Editor
             BirdViewDrawing.Draw(canvas, data, 1200, 900);
             Expect(canvas.circles == 2 && canvas.labels.Contains("START") && canvas.labels.Contains("END"), "Map contains circular user and start markers with labels.");
             Expect(canvas.routeSegments == 2, "Tracking gaps create separate polylines.");
-            Expect(canvas.routeWidth == 1.5f && canvas.movementArrows > 0, "Route uses thin lines and movement arrows.");
+            Expect(canvas.routeWidth == 2.5f && canvas.movementArrows > 0, "Route uses readable thicker lines and movement arrows.");
             var early = new SpyCanvas();
             BirdViewDrawing.Draw(early, data, 1200, 900, 0.5);
             Expect(!early.labels.Contains("END") && early.routeSegments < canvas.routeSegments, "Replay hides future route samples.");
@@ -221,7 +221,7 @@ namespace MemPalaceLLM.Editor
             var svg = BirdViewDrawing.BuildSvg(data, "two-round fixture", double.PositiveInfinity, secondOptions);
             var document = new XmlDocument(); document.LoadXml(svg);
             var ns = new XmlNamespaceManager(document.NameTable); ns.AddNamespace("s", "http://www.w3.org/2000/svg");
-            var svgRoutes = document.SelectNodes("//s:polyline[@stroke-width='1.5']", ns).Cast<XmlNode>()
+            var svgRoutes = document.SelectNodes("//s:polyline[@stroke-width='2.5']", ns).Cast<XmlNode>()
                 .Where(n => new[] { BirdViewDrawing.RoundOneColor, BirdViewDrawing.RoundTwoColor, BirdViewDrawing.OtherPhaseColor }.Contains(n.Attributes["stroke"].Value));
             Expect(svgRoutes.Any() && svgRoutes.All(n => n.Attributes["stroke"].Value == BirdViewDrawing.RoundTwoColor),
                 "SVG export respects the selected round, including its colour.");
@@ -394,10 +394,10 @@ namespace MemPalaceLLM.Editor
             public void Text(Vector2 point, string text, string color, int size, bool centered = false) => labels.Add(text);
             public void Line(Vector2[] points, string color, float width)
             {
-                if (width == 1.5f && (color == BirdViewDrawing.RoundOneColor || color == BirdViewDrawing.RoundTwoColor || color == BirdViewDrawing.OtherPhaseColor))
+                if (width == 2.5f && (color == BirdViewDrawing.RoundOneColor || color == BirdViewDrawing.RoundTwoColor || color == BirdViewDrawing.OtherPhaseColor))
                     routeColors.Add(color);
-                if (color == "#2563eb" && width == 1.5f) { routeSegments++; routeWidth = width; routePoints += points.Length; }
-                if (color == "#2563eb" && width == 1.4f && points.Length == 3) movementArrows++;
+                if (color == "#2563eb" && width == 2.5f) { routeSegments++; routeWidth = width; routePoints += points.Length; }
+                if (color == "#2563eb" && width == 2f && points.Length == 3) movementArrows++;
             }
         }
 

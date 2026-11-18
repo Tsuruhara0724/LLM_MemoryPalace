@@ -23,6 +23,13 @@ namespace MemPalaceLLM
 
         public string GeminiModelsUsedSummary => string.Join(", ", geminiModelsUsed);
 
+        private void RecordClaudeUsage(UnityWebRequest request)
+        {
+            if (string.IsNullOrWhiteSpace(request.GetRequestHeader("anthropic-version"))) return;
+            // Other backends may also use this service; only Messages envelopes carry this type.
+            ClaudeCostLedger.Record(request.downloadHandler?.text, request.responseCode);
+        }
+
         public OllamaLlmService(
             string claudeApiKey = "",
             string claudeEndpoint = "",
@@ -573,6 +580,7 @@ namespace MemPalaceLLM
             request.SetRequestHeader("Content-Type", "application/json");
 
             yield return request.SendWebRequest();
+            RecordClaudeUsage(request);
 
             if (request.result != UnityWebRequest.Result.Success)
             {
@@ -666,6 +674,7 @@ namespace MemPalaceLLM
             }
 
             yield return request.SendWebRequest();
+            RecordClaudeUsage(request);
 
             if (request.result != UnityWebRequest.Result.Success)
             {
@@ -761,6 +770,7 @@ namespace MemPalaceLLM
             request.SetRequestHeader("Authorization", "Bearer " + openAiApiKey);
 
             yield return request.SendWebRequest();
+            RecordClaudeUsage(request);
 
             if (request.result != UnityWebRequest.Result.Success)
             {
@@ -2532,6 +2542,7 @@ namespace MemPalaceLLM
                 ConfigureProviderRequestHeaders(request);
 
                 yield return request.SendWebRequest();
+                RecordClaudeUsage(request);
 
                 if (request.result != UnityWebRequest.Result.Success)
                 {
@@ -2650,6 +2661,7 @@ namespace MemPalaceLLM
                 ConfigureProviderRequestHeaders(request);
 
                 yield return request.SendWebRequest();
+                RecordClaudeUsage(request);
 
                 if (request.result != UnityWebRequest.Result.Success)
                 {
@@ -2716,6 +2728,7 @@ namespace MemPalaceLLM
                 ConfigureProviderRequestHeaders(request);
 
                 yield return request.SendWebRequest();
+                RecordClaudeUsage(request);
 
                 if (request.result != UnityWebRequest.Result.Success)
                 {
@@ -2932,6 +2945,7 @@ namespace MemPalaceLLM
                         request.SetRequestHeader("x-goog-api-key", apiKey);
 
                         yield return request.SendWebRequest();
+                        RecordClaudeUsage(request);
 
                         var responseText = request.downloadHandler == null ? string.Empty : request.downloadHandler.text;
                         if (request.result != UnityWebRequest.Result.Success)

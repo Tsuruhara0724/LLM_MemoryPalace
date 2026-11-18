@@ -213,7 +213,7 @@ namespace MemPalaceLLM
                     var color = RouteColor(pathRound, labelled);
                     if (pathRound == 2 && options.roundFilter == BirdViewRoundFilter.All)
                         DashedRoute(canvas, mapped, color); // Let blue remain visible where both rounds overlap exactly.
-                    else canvas.Line(mapped, color, 1.5f);
+                    else canvas.Line(mapped, color, 2.5f);
                     var untilArrow = ArrowSpacingMeters;
                     for (var i = 1; i < clean.Count; i++)
                     {
@@ -254,7 +254,7 @@ namespace MemPalaceLLM
                 previous = sample;
             }
             Flush();
-            foreach (var arrow in arrows) Arrow(canvas, arrow.points[0], arrow.points[1], arrow.color, 1.4f);
+            foreach (var arrow in arrows) Arrow(canvas, arrow.points[0], arrow.points[1], arrow.color, 2f);
             if (first != null && last != null)
             {
                 var start = Map(BirdViewRecorder.Xz(first.position));
@@ -300,7 +300,7 @@ namespace MemPalaceLLM
                 {
                     var step = Mathf.Min(remaining, length - distance);
                     if (ink) canvas.Line(new[] { points[i - 1] + delta.normalized * distance,
-                        points[i - 1] + delta.normalized * (distance + step) }, color, 1.5f);
+                        points[i - 1] + delta.normalized * (distance + step) }, color, 2.5f);
                     distance += step;
                     remaining -= step;
                     if (remaining <= .001f) { ink = !ink; remaining = ink ? 8f : 5f; }

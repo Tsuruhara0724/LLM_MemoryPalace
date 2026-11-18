@@ -48,7 +48,7 @@ namespace MemPalaceLLM
 
         // A calibration marker is recorded with the right controller resting on the floor. The height
         // limit keeps an ordinary trigger pull (Next, or a participant's hand) from recording a point.
-        private const float PhysicalControllerFloorMaxHeight = 0.3f;
+        private const float PhysicalControllerFloorMaxHeight = 0.8f;
 
         [Serializable]
         private sealed class PhysicalRoomCalibrationAudit
@@ -233,7 +233,7 @@ namespace MemPalaceLLM
                 {
                     if (!PhysicalMappingIntact())
                         InvalidatePhysicalCalibration("Room size or tracking frame changed. Recalibrate with 1:1 tracking.");
-                    else if (!ValidatePhysicalStandingPosition(runtimeCamera.transform.position, raw, out physicalEntryStatus))
+                    else if (!ValidatePhysicalCurrentPosition(runtimeCamera.transform.position, raw, out physicalEntryStatus))
                     {
                         physicalEntryValidSince = -1;
                         if (stage != ExperimentStage.Study || !studyAwaitingParticipantStart) SuspendPhysicalLearning(physicalEntryStatus);
@@ -410,6 +410,14 @@ namespace MemPalaceLLM
         }
 
         private bool ValidatePhysicalStandingPosition(Vector3 eye, Vector3 raw, out string reason)
+            => ValidatePhysicalRoomPosition(eye, raw, true, out reason);
+
+        // Virtual obstacles/floor coverage gate entry and explicit recovery only. Once running,
+        // tracked movement can pass through virtual geometry without interrupting learning or recall.
+        private bool ValidatePhysicalCurrentPosition(Vector3 eye, Vector3 raw, out string reason)
+            => ValidatePhysicalRoomPosition(eye, raw, PhysicalRoomHolding, out reason);
+
+        private bool ValidatePhysicalRoomPosition(Vector3 eye, Vector3 raw, bool requireClearVirtualPosition, out string reason)
         {
             EnsurePhysicalRoomGeometry();
             reason = physicalGeometryError;
@@ -419,6 +427,7 @@ namespace MemPalaceLLM
             if (!FixedRoomCalibration.InsideSafeRoom(new Vector2(position.x, position.z), PhysicalRoomSize,
                 Mathf.Max(radius, physicalBoundaryMargin)))
             { reason = "Near/outside the measured classroom boundary. STOP and move inward with assistance."; return false; }
+            if (!requireClearVirtualPosition) { reason = "Clear"; return true; }
             if (!FixedRoomCalibration.FloorCoversBody(physicalFloors, new Vector2(eye.x, eye.z), radius))
             { reason = "Outside usable virtual floor. Move physically into a cyan floor outline."; return false; }
             var lower = new Vector3(eye.x, physicalVirtualOrigin.y + radius + 0.03f, eye.z);

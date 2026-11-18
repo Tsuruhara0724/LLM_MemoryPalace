@@ -1,5 +1,7 @@
 # Finished features
 
+2026-11-18 Ghost behavior update: virtual furniture, walls and floor coverage gate entry/recovery; they do not interrupt active physical learning or recall. Real-boundary and tracking/reference-loss interruptions remain. See [operating and acceptance steps](PHYSICAL_ROOM_CALIBRATION.md).
+
 2026-11-18 measured-area update: the Controller defaults and `SampleScene` now use a 10.5 × 5 m usable area, unit build scale, and zero marker inset (A/B/C at three usable-area corners). Calibration accepts zero inset without fitting scale; saved profiles reject different dimensions/insets. The Builder outline/export retain the exact dimensions while the existing 1 m grid admits 10 × 5 whole tiles. Oversized existing layouts are rejected rather than resized. Dedicated room checks: 77 assertions passed in Unity; headset acceptance remains pending. See [calibration operations](PHYSICAL_ROOM_CALIBRATION.md).
 
 Items moved here from the [backlog](TO_BE_IMPLEMENTED.md) once they are implemented in source and covered by offline checks. Open work stays in the backlog, and [PROGRESS.md](PROGRESS.md) tracks status and history.

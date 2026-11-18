@@ -1,5 +1,10 @@
 # Progress
 
+### 2026-11-18 — Ghost checks limited to entry/recovery
+
+- Virtual floor coverage, furniture colliders and render-bound checks now gate START and explicit recovery only. Active Study/Recall can pass through virtual geometry without triggering Ghost, stopping narration/timers, or offsetting the 1:1 frame. Real-area margin, tracking and calibration-frame protections remain active.
+- Unity compilation and five check groups passed (PhysicalRoomChecks, PhysicalRoomPersistenceChecks, VrLearningRoundChecks, BirdViewChecks, FurnitureGazeChecks). A separate Play Mode synthetic scene passed 10 assertions for entry clearance, active Study/Recall virtual overlaps, real-boundary rejection and recovery. Editor returned to stopped mode; auto tick enabled. Test scripts are under the outer workspace `outputs/check-ghost-entry*.cs`. No headset acceptance claimed. Existing `FitFurnitureCollidersToRenderedGeometry` calls to `Destroy` during the built-room Edit Mode fixture emit cleanup errors; those logs were inspected and the unrelated cleanup code was left unchanged.
+
 ### 2026-11-18 — collaboration main / PR #7 integration
 
 - Merged JeanLuc's `8db44ec` controller calibration and session retention, preserving the local zero-inset corner markers, measured room dimensions, default room and BirdView comparison work. Pre-update checkpoint: `595ba86`.

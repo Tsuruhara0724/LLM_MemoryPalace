@@ -184,6 +184,28 @@ namespace MemPalaceLLM.Editor
                 furniture.GetComponent<Collider>().enabled = false;
                 ((List<Bounds>)Get("physicalObstacleBounds")).Add(furniture.GetComponent<Renderer>().bounds);
                 Expect(!Valid(new(2, 1.6f, 2)), "Furniture with missing physics remains excluded by its render bounds.");
+                bool CurrentValid(Vector3 p) { object[] args = { p, p, null }; return (bool)Call("ValidatePhysicalCurrentPosition", args); }
+                Expect(!CurrentValid(new(2, 1.6f, 2)) && !CurrentValid(new(7, 1.6f, 3)),
+                    "Initial Ghost entry still rejects furniture and walls.");
+                Set("studyAwaitingParticipantStart", false);
+                var runningRigPosition = rig.position; var runningRigRotation = rig.rotation;
+                foreach (var runningStage in new[] { ExperimentStage.Study, ExperimentStage.Recall })
+                {
+                    Set("stage", runningStage); Set("physicalRoomSessionActive", true);
+                    Expect(CurrentValid(new(2, 1.6f, 2)) && CurrentValid(new(7, 1.6f, 3)),
+                        "Started learning and recall allow virtual furniture/walls without a Ghost transition.");
+                    Expect(!CurrentValid(new(.2f, 1.6f, 3)), "The physical-area margin still applies after START.");
+                    ((List<Rect>)Get("physicalFloors")).Clear();
+                    Expect(CurrentValid(new(4, 1.6f, 3)), "Missing virtual floor does not interrupt an active session within the real area.");
+                    ((List<Rect>)Get("physicalFloors")).Add(new Rect(0, 0, 12, 6));
+                }
+                Expect(rig.position == runningRigPosition && rig.rotation == runningRigRotation && !(bool)Get("physicalLearningSuspended"),
+                    "Virtual overlaps neither offset the rig nor suspend the active session.");
+                Set("physicalLearningSuspended", true);
+                Expect(!CurrentValid(new(2, 1.6f, 2)) && CurrentValid(new(4, 1.6f, 3)),
+                    "Explicit recovery still requires a clear standing position.");
+                Set("physicalLearningSuspended", false); Set("physicalRoomSessionActive", false);
+                Set("stage", ExperimentStage.Study); Set("studyAwaitingParticipantStart", true);
                 var before = rig.position; var yaw = rig.rotation;
                 Call("ApplyVrPhysicalWalkingGain", new Vector3(20, 1.6f, 20), Quaternion.Euler(0, 90, 0));
                 Call("SetRuntimeCameraPose", new Vector3(100, 2, 100), Quaternion.Euler(0, 180, 0));

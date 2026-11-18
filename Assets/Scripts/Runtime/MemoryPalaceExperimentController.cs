@@ -314,8 +314,8 @@ namespace MemPalaceLLM
             new("bathtub", "Bathtub", "bathtub", "bathtub", GridFurnitureSnapType.Floor, new Vector3(2.500000f, 0.940000f, 0.800000f), "#DDE7EF", true, 0.0f, true),
             new("sofa", "Sofa", "sofa", "sofa", GridFurnitureSnapType.Floor, new Vector3(1.500000f, 0.809614f, 0.850000f), "#6A5C72", true, 0.0f, true),
             new("television", "Television", "television", "television", GridFurnitureSnapType.Wall, new Vector3(1.220000f, 0.716928f, 0.120180f), "#252A32", false, 1.35f),
-            new("air_conditioner", "Air Conditioner", "air_conditioner", "air_conditioner", GridFurnitureSnapType.Wall, new Vector3(0.900000f, 0.231833f, 0.200151f), "#E6ECEF", false, 2.45f),
-            new("window", "Window", "window", "window", GridFurnitureSnapType.Wall, new Vector3(1.200000f, 1.259227f, 0.068381f), "#779CCB", false, 1.45f),
+            new("air_conditioner", "Air Conditioner", "air_conditioner", "air_conditioner", GridFurnitureSnapType.Wall, new Vector3(0.900000f, 0.231833f, 0.200151f), "#E6ECEF", false, 2.25f),
+            new("window", "Window", "window", "window", GridFurnitureSnapType.Wall, new Vector3(1.200000f, 1.259227f, 0.068381f), "#779CCB", false, 1.90f),
             new("lamp", "Lamp", "lamp", "lamp", GridFurnitureSnapType.Floor, new Vector3(0.428262f, 1.650000f, 0.428262f), "#FFD98A", true, 0.0f),
             new("plant", "Plant", "plant", "plant", GridFurnitureSnapType.Floor, new Vector3(0.645474f, 1.200000f, 0.660488f), "#6F8F5D", true, 0.0f),
             new("toilet", "Toilet", "toilet", "toilet", GridFurnitureSnapType.Floor, new Vector3(0.714852f, 1.600000f, 1.263606f), "#E9ECEF", true, 0.0f, true)
@@ -574,10 +574,10 @@ namespace MemPalaceLLM
         private float builderFeedbackUntil;
         private string participantId = "P001";
         private string ollamaBaseUrl = "http://localhost:11434/api/generate";
-        private string claudeBaseUrl = "https://apiclaude.cc/v1/messages";
+        private string claudeBaseUrl = "https://api.anthropic.com/v1/messages";
         private string claudeModel = "claude-haiku-4-5-20251001";
         private string claudeApiKey = string.Empty;
-        private string claudeAuthMode = "bearer";
+        private string claudeAuthMode = "x-api-key";
         private string openAiBaseUrl = "https://apiclaude.cc/v1/responses";
         private string openAiModel = "gpt-5.6-luna";
         private string openAiApiKey = string.Empty;
