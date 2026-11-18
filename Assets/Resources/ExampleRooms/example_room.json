@@ -1,9 +1,9 @@
 {
     "roomId": "grid_room_20261117_221544",
-    "roomName": "12 x 6 Clear Room",
+    "roomName": "10 x 5 Example Room",
     "generatedBy": "Deterministic grid room editor",
     "sourcePrompt": "User-authored grid layout. LLM is intentionally not used for room or furniture creation.",
-    "summary": "Grid room: 51 floor cell(s), 14 fixed furniture anchor(s).",
+    "summary": "Grid room: 48 floor cell(s), 14 fixed furniture anchor(s).",
     "overviewCamera": {
         "position": {
             "x": 4.5,
@@ -329,29 +329,6 @@
             "labelHeight": 0.6000000238418579
         },
         {
-            "id": "grid_floor_-3_-3",
-            "label": "Grid Floor Cell",
-            "primitiveShape": "Cube",
-            "colorHex": "#E7D9C1",
-            "position": {
-                "x": -2.5,
-                "y": 0.029999999329447748,
-                "z": -2.5
-            },
-            "scale": {
-                "x": 1.0,
-                "y": 0.05999999865889549,
-                "z": 1.0
-            },
-            "rotationEuler": {
-                "x": 0.0,
-                "y": 0.0,
-                "z": 0.0
-            },
-            "showLabel": false,
-            "labelHeight": 0.6000000238418579
-        },
-        {
             "id": "grid_floor_-3_-2",
             "label": "Grid Floor Cell",
             "primitiveShape": "Cube",
@@ -467,29 +444,6 @@
             "labelHeight": 0.6000000238418579
         },
         {
-            "id": "grid_floor_-2_-3",
-            "label": "Grid Floor Cell",
-            "primitiveShape": "Cube",
-            "colorHex": "#E2D0B7",
-            "position": {
-                "x": -1.5,
-                "y": 0.029999999329447748,
-                "z": -2.5
-            },
-            "scale": {
-                "x": 1.0,
-                "y": 0.05999999865889549,
-                "z": 1.0
-            },
-            "rotationEuler": {
-                "x": 0.0,
-                "y": 0.0,
-                "z": 0.0
-            },
-            "showLabel": false,
-            "labelHeight": 0.6000000238418579
-        },
-        {
             "id": "grid_floor_-2_-2",
             "label": "Grid Floor Cell",
             "primitiveShape": "Cube",
@@ -590,29 +544,6 @@
                 "x": -1.5,
                 "y": 0.029999999329447748,
                 "z": 2.5
-            },
-            "scale": {
-                "x": 1.0,
-                "y": 0.05999999865889549,
-                "z": 1.0
-            },
-            "rotationEuler": {
-                "x": 0.0,
-                "y": 0.0,
-                "z": 0.0
-            },
-            "showLabel": false,
-            "labelHeight": 0.6000000238418579
-        },
-        {
-            "id": "grid_floor_-1_-3",
-            "label": "Grid Floor Cell",
-            "primitiveShape": "Cube",
-            "colorHex": "#E7D9C1",
-            "position": {
-                "x": -0.5,
-                "y": 0.029999999329447748,
-                "z": -2.5
             },
             "scale": {
                 "x": 1.0,
@@ -1394,7 +1325,7 @@
             "position": {
                 "x": -1.5,
                 "y": 0.07000000029802323,
-                "z": -3.0
+                "z": -2.0
             },
             "scale": {
                 "x": 3.0,
@@ -1417,7 +1348,7 @@
             "position": {
                 "x": -1.5,
                 "y": 1.5,
-                "z": -3.049999952316284
+                "z": -2.049999952316284
             },
             "scale": {
                 "x": 3.0,
@@ -1510,98 +1441,6 @@
                 "x": -4.050000190734863,
                 "y": 1.5,
                 "z": 2.5
-            },
-            "scale": {
-                "x": 0.10000000149011612,
-                "y": 3.0,
-                "z": 1.0
-            },
-            "rotationEuler": {
-                "x": 0.0,
-                "y": 0.0,
-                "z": 0.0
-            },
-            "showLabel": false,
-            "labelHeight": 0.6000000238418579
-        },
-        {
-            "id": "grid_floor_border_v_7",
-            "label": "Grid Floor Border",
-            "primitiveShape": "Cube",
-            "colorHex": "#B98A58",
-            "position": {
-                "x": -3.0,
-                "y": 0.07000000029802323,
-                "z": -2.5
-            },
-            "scale": {
-                "x": 0.05000000074505806,
-                "y": 0.05000000074505806,
-                "z": 1.0
-            },
-            "rotationEuler": {
-                "x": 0.0,
-                "y": 0.0,
-                "z": 0.0
-            },
-            "showLabel": false,
-            "labelHeight": 0.6000000238418579
-        },
-        {
-            "id": "grid_wall_v_7",
-            "label": "Grid Outer Wall",
-            "primitiveShape": "Cube",
-            "colorHex": "#F7F4EC",
-            "position": {
-                "x": -3.049999952316284,
-                "y": 1.5,
-                "z": -2.5
-            },
-            "scale": {
-                "x": 0.10000000149011612,
-                "y": 3.0,
-                "z": 1.0
-            },
-            "rotationEuler": {
-                "x": 0.0,
-                "y": 0.0,
-                "z": 0.0
-            },
-            "showLabel": false,
-            "labelHeight": 0.6000000238418579
-        },
-        {
-            "id": "grid_floor_border_v_8",
-            "label": "Grid Floor Border",
-            "primitiveShape": "Cube",
-            "colorHex": "#B98A58",
-            "position": {
-                "x": 0.0,
-                "y": 0.07000000029802323,
-                "z": -2.5
-            },
-            "scale": {
-                "x": 0.05000000074505806,
-                "y": 0.05000000074505806,
-                "z": 1.0
-            },
-            "rotationEuler": {
-                "x": 0.0,
-                "y": 0.0,
-                "z": 0.0
-            },
-            "showLabel": false,
-            "labelHeight": 0.6000000238418579
-        },
-        {
-            "id": "grid_wall_v_8",
-            "label": "Grid Outer Wall",
-            "primitiveShape": "Cube",
-            "colorHex": "#F7F4EC",
-            "position": {
-                "x": 0.05000000074505806,
-                "y": 1.5,
-                "z": -2.5
             },
             "scale": {
                 "x": 0.10000000149011612,
@@ -2038,7 +1877,7 @@
             "position": {
                 "x": -1.5,
                 "y": 3.0350000858306886,
-                "z": -3.049999952316284
+                "z": -2.049999952316284
             },
             "scale": {
                 "x": 3.0799999237060549,
@@ -2085,52 +1924,6 @@
                 "x": -4.050000190734863,
                 "y": 3.0350000858306886,
                 "z": 2.5
-            },
-            "scale": {
-                "x": 0.18000000715255738,
-                "y": 0.054999999701976779,
-                "z": 1.0800000429153443
-            },
-            "rotationEuler": {
-                "x": 0.0,
-                "y": 0.0,
-                "z": 0.0
-            },
-            "showLabel": false,
-            "labelHeight": 0.6000000238418579
-        },
-        {
-            "id": "cap_grid_wall_v_7",
-            "label": "Wall Top Trim",
-            "primitiveShape": "Cube",
-            "colorHex": "#A87552",
-            "position": {
-                "x": -3.049999952316284,
-                "y": 3.0350000858306886,
-                "z": -2.5
-            },
-            "scale": {
-                "x": 0.18000000715255738,
-                "y": 0.054999999701976779,
-                "z": 1.0800000429153443
-            },
-            "rotationEuler": {
-                "x": 0.0,
-                "y": 0.0,
-                "z": 0.0
-            },
-            "showLabel": false,
-            "labelHeight": 0.6000000238418579
-        },
-        {
-            "id": "cap_grid_wall_v_8",
-            "label": "Wall Top Trim",
-            "primitiveShape": "Cube",
-            "colorHex": "#A87552",
-            "position": {
-                "x": 0.05000000074505806,
-                "y": 3.0350000858306886,
-                "z": -2.5
             },
             "scale": {
                 "x": 0.18000000715255738,
@@ -2744,29 +2537,6 @@
             "labelHeight": 0.800000011920929
         },
         {
-            "id": "ceiling_grid_floor__3__3",
-            "label": "Ceiling",
-            "primitiveShape": "Cube",
-            "colorHex": "#F3F0E8",
-            "position": {
-                "x": -2.5,
-                "y": 3.049999952316284,
-                "z": -2.5
-            },
-            "scale": {
-                "x": 1.0,
-                "y": 0.10000000149011612,
-                "z": 1.0
-            },
-            "rotationEuler": {
-                "x": 0.0,
-                "y": 0.0,
-                "z": 0.0
-            },
-            "showLabel": false,
-            "labelHeight": 0.800000011920929
-        },
-        {
             "id": "ceiling_grid_floor__3__2",
             "label": "Ceiling",
             "primitiveShape": "Cube",
@@ -2882,29 +2652,6 @@
             "labelHeight": 0.800000011920929
         },
         {
-            "id": "ceiling_grid_floor__2__3",
-            "label": "Ceiling",
-            "primitiveShape": "Cube",
-            "colorHex": "#F3F0E8",
-            "position": {
-                "x": -1.5,
-                "y": 3.049999952316284,
-                "z": -2.5
-            },
-            "scale": {
-                "x": 1.0,
-                "y": 0.10000000149011612,
-                "z": 1.0
-            },
-            "rotationEuler": {
-                "x": 0.0,
-                "y": 0.0,
-                "z": 0.0
-            },
-            "showLabel": false,
-            "labelHeight": 0.800000011920929
-        },
-        {
             "id": "ceiling_grid_floor__2__2",
             "label": "Ceiling",
             "primitiveShape": "Cube",
@@ -3005,29 +2752,6 @@
                 "x": -1.5,
                 "y": 3.049999952316284,
                 "z": 2.5
-            },
-            "scale": {
-                "x": 1.0,
-                "y": 0.10000000149011612,
-                "z": 1.0
-            },
-            "rotationEuler": {
-                "x": 0.0,
-                "y": 0.0,
-                "z": 0.0
-            },
-            "showLabel": false,
-            "labelHeight": 0.800000011920929
-        },
-        {
-            "id": "ceiling_grid_floor__1__3",
-            "label": "Ceiling",
-            "primitiveShape": "Cube",
-            "colorHex": "#F3F0E8",
-            "position": {
-                "x": -0.5,
-                "y": 3.049999952316284,
-                "z": -2.5
             },
             "scale": {
                 "x": 1.0,
@@ -3773,7 +3497,7 @@
             "position": {
                 "x": -1.5,
                 "y": 0.5274999737739563,
-                "z": -2.5
+                "z": -1.58
             },
             "scale": {
                 "x": 2.5,
