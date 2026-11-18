@@ -16,6 +16,8 @@ namespace MemPalaceLLM
         void Text(Vector2 point, string text, string color, int size, bool centered = false);
     }
 
+    public enum BirdViewRoundFilter { All = 0, Round1 = 1, Round2 = 2 }
+
     [Serializable]
     public sealed class BirdViewDisplayOptions
     {
@@ -23,6 +25,7 @@ namespace MemPalaceLLM
         public bool showArrows = true;
         public bool namesOnMap;
         public float recentSeconds; // Zero shows the entire route up to the replay cursor.
+        public BirdViewRoundFilter roundFilter;
     }
 
     public static class BirdViewDrawing
@@ -30,9 +33,39 @@ namespace MemPalaceLLM
         private const string Ink = "#25364b";
         private const string Muted = "#62758b";
         private const string Blue = "#2563eb";
+        public const string RoundOneColor = Blue;
+        public const string RoundTwoColor = "#d97706";
+        public const string OtherPhaseColor = "#788799";
         private const string Green = "#16856a";
         public const float DisplayToleranceMeters = 0.08f;
         private const float ArrowSpacingMeters = 2f;
+
+        public static bool HasRoundLabels(BirdViewRecording data) => data.recordsLearningRounds ||
+            data.samples.Exists(s => s.learningRound == 1 || s.learningRound == 2);
+
+        private static bool MatchesRound(BirdViewSample sample, BirdViewRoundFilter filter) =>
+            filter == BirdViewRoundFilter.All || sample.learningRound == (int)filter;
+
+        private static string RouteColor(int round, bool labelled) => round == 1 ? RoundOneColor
+            : round == 2 ? RoundTwoColor : labelled ? OtherPhaseColor : Blue;
+
+        public static double DisplayedDistance(BirdViewRecording data, double throughSeconds, BirdViewDisplayOptions options)
+        {
+            var time = Math.Min(data.durationSeconds, throughSeconds);
+            var from = options.recentSeconds > 0 ? Math.Max(0, time - options.recentSeconds) : 0;
+            BirdViewSample previous = null;
+            double distance = 0;
+            foreach (var sample in data.samples)
+            {
+                if (sample.elapsedSeconds > throughSeconds) break;
+                if (!sample.trackingValid || !MatchesRound(sample, options.roundFilter) || sample.elapsedSeconds < from)
+                { previous = null; continue; }
+                if (previous != null && previous.segmentId == sample.segmentId)
+                    distance += Vector2.Distance(BirdViewRecorder.Xz(previous.position), BirdViewRecorder.Xz(sample.position));
+                previous = sample;
+            }
+            return distance;
+        }
 
         // Iterative Ramer-Douglas-Peucker: bounded display error, preserved endpoints
         // and corners, no averaging across tracking gaps or changes to research data.
@@ -99,14 +132,27 @@ namespace MemPalaceLLM
             var world = WorldBounds(data);
             var furniture = data.layout.FindAll(item => item.kind == "furniture" && item.vertices.Length >= 3);
             var keyWidth = !options.namesOnMap && furniture.Count > 0 ? 168f : 0f;
-            var area = new Rect(36, 88, Mathf.Max(50, width - 72 - keyWidth), Mathf.Max(50, height - 164));
+            var area = new Rect(36, 108, Mathf.Max(50, width - 72 - keyWidth), Mathf.Max(50, height - 184));
             var scale = Mathf.Min(area.width / world.width, area.height / world.height);
             Vector2 Map(Vector2 p) => new(area.center.x + (p.x - world.center.x) * scale, area.center.y - (p.y - world.center.y) * scale);
             canvas.Text(new Vector2(28, 32), "BIRDVIEW", Ink, 22);
             var time = Math.Min(data.durationSeconds, throughSeconds);
             var fromSeconds = options.recentSeconds > 0 ? Math.Max(0, time - options.recentSeconds) : 0;
-            var subtitle = (data.roomName ?? data.roomId ?? "Room") + "  |  " + Format(time) + " s  |  " + Format(data.totalDistanceMeters) + " m sampled path";
+            var labelled = HasRoundLabels(data);
+            var filterLabel = options.roundFilter == BirdViewRoundFilter.All ? "Total view" : "Round " + (int)options.roundFilter;
+            var subtitle = (data.roomName ?? data.roomId ?? "Room") + "  |  " + Format(time) + " s  |  " +
+                Format(DisplayedDistance(data, throughSeconds, options)) + " m shown  |  " + filterLabel;
             canvas.Text(new Vector2(28, 56), subtitle, Muted, 12);
+            if (labelled)
+            {
+                canvas.Line(new[] { new Vector2(28, 80), new Vector2(48, 80) }, RoundOneColor, 3);
+                canvas.Text(new Vector2(55, 84), "R1: furniture", RoundOneColor, 11);
+                canvas.Line(new[] { new Vector2(175, 80), new Vector2(195, 80) }, RoundTwoColor, 3);
+                canvas.Text(new Vector2(202, 84), options.roundFilter == BirdViewRoundFilter.All ? "R2: Spanish (dashed)" : "R2: Spanish", RoundTwoColor, 11);
+                canvas.Line(new[] { new Vector2(365, 80), new Vector2(385, 80) }, OtherPhaseColor, 3);
+                canvas.Text(new Vector2(392, 84), "Other phases", OtherPhaseColor, 11);
+            }
+            else if (data.started) canvas.Text(new Vector2(28, 84), "Unclassified route: this recording has no learning-round labels.", Muted, 11);
 
             var gridStep = Math.Max(1, Math.Ceiling(Math.Max(world.width, world.height) / 30));
             for (var x = Math.Ceiling(world.xMin / gridStep) * gridStep; x <= world.xMax; x += gridStep)
@@ -152,10 +198,11 @@ namespace MemPalaceLLM
 
             BirdViewSample first = null, last = null, previous = null;
             var path = new List<Vector2>();
-            var arrows = new List<Vector2[]>();
+            var arrows = new List<(Vector2[] points, string color)>();
             var arrowLocations = new List<Vector2>();
             var lastDisplayDirection = Vector2.zero;
             var validAtCursor = false;
+            var pathRound = 0;
             void Flush()
             {
                 var clean = options.simplifyPath ? SimplifyPath(path, DisplayToleranceMeters) : new List<Vector2>(path);
@@ -163,7 +210,10 @@ namespace MemPalaceLLM
                 {
                     var mapped = new Vector2[clean.Count];
                     for (var i = 0; i < clean.Count; i++) mapped[i] = Map(clean[i]);
-                    canvas.Line(mapped, Blue, 1.5f);
+                    var color = RouteColor(pathRound, labelled);
+                    if (pathRound == 2 && options.roundFilter == BirdViewRoundFilter.All)
+                        DashedRoute(canvas, mapped, color); // Let blue remain visible where both rounds overlap exactly.
+                    else canvas.Line(mapped, color, 1.5f);
                     var untilArrow = ArrowSpacingMeters;
                     for (var i = 1; i < clean.Count; i++)
                     {
@@ -177,7 +227,7 @@ namespace MemPalaceLLM
                             // Repeated passes must not stack arrowheads in the same small area.
                             if (!options.showArrows || arrowLocations.Exists(p => Vector2.Distance(p, point) < 42)) continue;
                             var direction = new Vector2(delta.x, -delta.y).normalized;
-                            arrows.Add(new[] { point - direction * 12, point });
+                            arrows.Add((new[] { point - direction * 12, point }, color));
                             arrowLocations.Add(point);
                         }
                         untilArrow = Mathf.Repeat(untilArrow - length, ArrowSpacingMeters);
@@ -189,28 +239,29 @@ namespace MemPalaceLLM
             foreach (var sample in data.samples)
             {
                 if (sample.elapsedSeconds > throughSeconds) break;
-                validAtCursor = sample.trackingValid;
-                if (!sample.trackingValid) { Flush(); previous = null; lastDisplayDirection = Vector2.zero; continue; }
+                validAtCursor = sample.trackingValid && MatchesRound(sample, options.roundFilter);
+                if (!validAtCursor) { Flush(); previous = null; lastDisplayDirection = Vector2.zero; continue; }
                 first ??= sample;
-                last = sample;
                 if (sample.elapsedSeconds < fromSeconds) continue;
+                last = sample;
                 var point = BirdViewRecorder.Xz(sample.position);
-                if (previous == null || previous.segmentId != sample.segmentId)
+                if (previous == null || previous.segmentId != sample.segmentId || previous.learningRound != sample.learningRound)
                 {
                     Flush(); lastDisplayDirection = Vector2.zero;
+                    pathRound = sample.learningRound;
                 }
                 if (path.Count == 0 || path[path.Count - 1] != point) path.Add(point);
                 previous = sample;
             }
             Flush();
-            foreach (var arrow in arrows) Arrow(canvas, arrow[0], arrow[1], Blue, 1.4f);
-            if (first != null)
+            foreach (var arrow in arrows) Arrow(canvas, arrow.points[0], arrow.points[1], arrow.color, 1.4f);
+            if (first != null && last != null)
             {
                 var start = Map(BirdViewRecorder.Xz(first.position));
                 canvas.Circle(start, 10, "#ffffff", Green, 2);
-                canvas.Text(start + new Vector2(0, 25), "START", Green, 11, true);
+                canvas.Text(start + new Vector2(0, 25), options.roundFilter == BirdViewRoundFilter.All ? "START" : "START R" + (int)options.roundFilter, Green, 11, true);
                 var user = Map(BirdViewRecorder.Xz(last.position));
-                var color = validAtCursor ? Blue : Muted;
+                var color = validAtCursor || options.roundFilter != BirdViewRoundFilter.All ? RouteColor(last.learningRound, labelled) : Muted;
                 canvas.Circle(user, 7, color, "#ffffff", 2);
                 if (options.showArrows && lastDisplayDirection.sqrMagnitude > 0.01f && validAtCursor)
                 {
@@ -218,9 +269,12 @@ namespace MemPalaceLLM
                     Arrow(canvas, user + direction * 10, user + direction * 31, color, 2);
                 }
                 var atEnd = data.completed && throughSeconds >= data.durationSeconds;
-                canvas.Text(user + new Vector2(0, -17), !validAtCursor ? "LAST VALID" : atEnd ? "END" : "USER", color, 11, true);
+                var userLabel = options.roundFilter != BirdViewRoundFilter.All ? "LAST R" + (int)options.roundFilter
+                    : !validAtCursor ? "LAST VALID" : atEnd ? "END" : "USER";
+                canvas.Text(user + new Vector2(0, -17), userLabel, color, 11, true);
             }
-            else canvas.Text(area.center, "Waiting for a valid headset position", Muted, 14, true);
+            else canvas.Text(area.center, options.roundFilter == BirdViewRoundFilter.All ? "Waiting for a valid headset position"
+                : !labelled ? "Round labels unavailable in this recording" : "No samples for this round in the selected time range", Muted, 13, true);
 
             Arrow(canvas, new Vector2(width - 42, 55), new Vector2(width - 42, 30), Ink, 1.5f);
             canvas.Text(new Vector2(width - 42, 20), "+Z", Ink, 11, true);
@@ -231,6 +285,27 @@ namespace MemPalaceLLM
             canvas.Text(new Vector2(width * 0.5f, height - 40), (options.simplifyPath ? "Display simplified (8 cm)" : "Raw sampled route")
                 + "  |  " + Format(fromSeconds) + "–" + Format(time) + " s", Muted, 11, true);
             canvas.Text(new Vector2(width * 0.5f, height - 20), "Circle: user   |   Arrows: movement   |   Gaps: interrupted tracking", Muted, 11, true);
+        }
+
+        private static void DashedRoute(IBirdViewCanvas canvas, Vector2[] points, string color)
+        {
+            var ink = true;
+            var remaining = 8f;
+            for (var i = 1; i < points.Length; i++)
+            {
+                var delta = points[i] - points[i - 1];
+                var length = delta.magnitude;
+                var distance = 0f;
+                while (distance < length - .001f)
+                {
+                    var step = Mathf.Min(remaining, length - distance);
+                    if (ink) canvas.Line(new[] { points[i - 1] + delta.normalized * distance,
+                        points[i - 1] + delta.normalized * (distance + step) }, color, 1.5f);
+                    distance += step;
+                    remaining -= step;
+                    if (remaining <= .001f) { ink = !ink; remaining = ink ? 8f : 5f; }
+                }
+            }
         }
 
         private static void Arrow(IBirdViewCanvas canvas, Vector2 from, Vector2 to, string color, float width)

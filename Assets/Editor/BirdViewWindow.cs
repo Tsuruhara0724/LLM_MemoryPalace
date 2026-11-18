@@ -81,6 +81,10 @@ namespace MemPalaceLLM.Editor
             }
             selectedTab = GUILayout.Toolbar(selectedTab, new[] { "Trajectory", "Furniture gaze totals" });
             if (selectedTab == 1) { DrawGazeTotals(); return; }
+            display.roundFilter = (BirdViewRoundFilter)GUILayout.Toolbar((int)display.roundFilter,
+                new[] { "Total view", "Round 1 · Furniture", "Round 2 · Spanish" });
+            if (cached.started && !BirdViewDrawing.HasRoundLabels(cached))
+                EditorGUILayout.HelpBox("This recording has no round labels. Total view remains available; individual rounds cannot be inferred reliably.", MessageType.Info);
             using (new EditorGUILayout.HorizontalScope())
             {
                 display.simplifyPath = GUILayout.Toggle(display.simplifyPath, "Clean path", GUILayout.Width(88));
@@ -135,6 +139,7 @@ namespace MemPalaceLLM.Editor
             if (export?.birdView == null || !export.birdView.started || export.birdView.layout == null || export.birdView.samples == null)
                 throw new InvalidDataException("This session does not contain a BirdView recording.");
             cached = export.birdView;
+            if (!BirdViewDrawing.HasRoundLabels(cached)) display.roundFilter = BirdViewRoundFilter.All;
             gazeSessionId = export.sessionId;
             gazeTotals = FurnitureGazeRecorder.CalculateTotals(export.furnitureGazeSummaries, export.furnitureGazeSegments);
             // A segments-only archive still has named furniture in its layout, including unseen items.

@@ -17,12 +17,15 @@ namespace MemPalaceLLM
         private Vector3 pendingForward;
         private string pendingPhase;
         private string pendingAnchor;
+        private int pendingLearningRound;
         private bool previousValid;
         private int segmentId = -1;
 
-        public void Begin(BirdViewRecording layout, double now, double interval, double maxGap, float maxStep)
+        public void Begin(BirdViewRecording layout, double now, double interval, double maxGap, float maxStep, bool recordsLearningRounds = false)
         {
             Data = layout;
+            Data.schemaVersion = 2;
+            Data.recordsLearningRounds = recordsLearningRounds;
             Data.samples.Clear();
             Data.started = IsRecording = true;
             Data.completed = false;
@@ -35,6 +38,8 @@ namespace MemPalaceLLM
             startTime = previousTime = now;
             previousValid = false;
             segmentId = -1;
+            pendingLearningRound = 0;
+            pendingPhase = null;
         }
 
         public void MarkLearningStart(double now)
@@ -48,13 +53,15 @@ namespace MemPalaceLLM
                 Data.learningEndSeconds = Math.Max(Data.learningStartSeconds, now - startTime);
         }
 
-        public void Observe(double now, Vector3 position, Vector3 forward, bool valid, string phase, string anchorId)
+        public void Observe(double now, Vector3 position, Vector3 forward, bool valid, string phase, string anchorId, int learningRound = 0)
         {
             if (!IsRecording || !double.IsFinite(now) || now < previousTime) return;
+            learningRound = learningRound == 1 || learningRound == 2 ? learningRound : 0;
+            if (learningRound > 0) Data.recordsLearningRounds = true;
             Data.durationSeconds = Math.Max(Data.durationSeconds, now - startTime);
             if (!valid || !Finite(position) || !Finite(forward))
             {
-                Suspend(now, "tracking_unavailable", phase);
+                Suspend(now, "tracking_unavailable", phase, learningRound);
                 return;
             }
 
@@ -70,19 +77,22 @@ namespace MemPalaceLLM
             else Data.validTrackingSeconds += gap;
 
             var phaseChanged = phase != pendingPhase;
+            var roundChanged = learningRound != pendingLearningRound;
+            if (roundChanged) StorePending(); // Preserve the end of the previous round between normal sample ticks.
             pendingElapsed = now - startTime;
             pendingPosition = position;
             pendingForward = forward;
             pendingPhase = phase;
             pendingAnchor = anchorId;
+            pendingLearningRound = learningRound;
             previousTime = now;
             previousValid = true;
             var last = Data.samples.Count > 0 ? Data.samples[Data.samples.Count - 1] : null;
-            if (!continuous || phaseChanged || last == null || pendingElapsed - last.elapsedSeconds >= Data.sampleIntervalSeconds - 0.000001)
+            if (!continuous || phaseChanged || roundChanged || last == null || pendingElapsed - last.elapsedSeconds >= Data.sampleIntervalSeconds - 0.000001)
                 StorePending(!continuous ? (last == null ? "start" : reason) : null);
         }
 
-        public void Suspend(double now, string reason, string phase)
+        public void Suspend(double now, string reason, string phase, int learningRound = 0)
         {
             if (!IsRecording || !double.IsFinite(now) || now < previousTime) return;
             StorePending();
@@ -90,7 +100,7 @@ namespace MemPalaceLLM
                 Data.samples.Add(new BirdViewSample
                 {
                     elapsedSeconds = Math.Max(0, now - startTime), trackingValid = false,
-                    segmentId = segmentId, phase = phase, breakReason = reason
+                    segmentId = segmentId, phase = phase, breakReason = reason, learningRound = learningRound
                 });
             previousValid = false;
             previousTime = now;
@@ -101,7 +111,8 @@ namespace MemPalaceLLM
         {
             if (!previousValid) return;
             var last = Data.samples.Count > 0 ? Data.samples[Data.samples.Count - 1] : null;
-            if (last != null && last.trackingValid && last.elapsedSeconds == pendingElapsed) return;
+            if (last != null && last.trackingValid && last.elapsedSeconds == pendingElapsed &&
+                last.learningRound == pendingLearningRound && last.phase == pendingPhase) return;
             var movement = Vector2.zero;
             if (last != null && last.trackingValid && last.segmentId == segmentId)
             {
@@ -113,7 +124,7 @@ namespace MemPalaceLLM
             {
                 elapsedSeconds = pendingElapsed, position = pendingPosition, headForward = pendingForward,
                 movementDirection = movement, trackingValid = true, segmentId = segmentId,
-                phase = pendingPhase, lookingAtAnchorId = pendingAnchor, breakReason = reason
+                phase = pendingPhase, lookingAtAnchorId = pendingAnchor, breakReason = reason, learningRound = pendingLearningRound
             });
         }
 
@@ -137,7 +148,7 @@ namespace MemPalaceLLM
 
         public static string BuildCsv(ExperimentSessionExport export)
         {
-            var csv = new StringBuilder("participant_id,session_id,room_id,elapsed_seconds,phase,tracking_valid,segment_id,x_m,y_m,z_m,head_forward_x,head_forward_y,head_forward_z,movement_x,movement_z,looking_at_anchor_id,break_reason\n");
+            var csv = new StringBuilder("participant_id,session_id,room_id,elapsed_seconds,phase,tracking_valid,segment_id,x_m,y_m,z_m,head_forward_x,head_forward_y,head_forward_z,movement_x,movement_z,looking_at_anchor_id,break_reason,learning_round\n");
             if (export.birdView?.samples == null) return csv.ToString();
             foreach (var sample in export.birdView.samples)
             {
@@ -152,7 +163,7 @@ namespace MemPalaceLLM
                         .Append(Number(sample.movementDirection.x)).Append(',').Append(Number(sample.movementDirection.y)).Append(',');
                 }
                 else csv.Append(",,,,,,,,"); // No fabricated origin during tracking loss.
-                csv.Append(Quote(sample.lookingAtAnchorId)).Append(',').Append(Quote(sample.breakReason)).Append('\n');
+                csv.Append(Quote(sample.lookingAtAnchorId)).Append(',').Append(Quote(sample.breakReason)).Append(',').Append(sample.learningRound).Append('\n');
             }
             return csv.ToString();
         }

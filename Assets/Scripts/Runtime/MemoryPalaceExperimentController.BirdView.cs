@@ -23,7 +23,15 @@ namespace MemPalaceLLM
             if (!enableBirdViewRecording || !enableVrStudyMode || !IsBirdViewVrStage() ||
                 roomRoot == null || birdViewRecorder.Data.started) return;
             birdViewRecorder.Begin(BirdViewLayout.Capture(RoomSpecCatalog.CurrentRoom, studyFurnitureRoots), now,
-                1.0 / Mathf.Clamp(birdViewSampleRateHz, 2, 30), birdViewMaxSampleGap, birdViewDiscontinuityDistance);
+                1.0 / Mathf.Clamp(birdViewSampleRateHz, 2, 30), birdViewMaxSampleGap, birdViewDiscontinuityDistance, true);
+        }
+
+        private int BirdViewLearningRound()
+        {
+            if (stage != ExperimentStage.Study || studyAwaitingParticipantStart || PhysicalRoomHolding ||
+                !ConditionUsesStoryNarration() || !enableVoiceGuidance || debugSkipVoiceAudioForCurrentStudy ||
+                HasCompletedRequiredVoicePasses() || allPhotoShowcaseActive) return 0;
+            return IsSpanishWordLearningPass() ? 2 : 1;
         }
 
         private string BirdViewPhase()
@@ -47,7 +55,7 @@ namespace MemPalaceLLM
             birdViewRecorder.Observe(now,
                 poseValid ? runtimeCamera.transform.position : Vector3.zero,
                 poseValid ? runtimeCamera.transform.forward : Vector3.zero,
-                poseValid, BirdViewPhase(), vrFurnitureGaze.IsRecording ? vrFurnitureGaze.CurrentAnchorId : null);
+                poseValid, BirdViewPhase(), vrFurnitureGaze.IsRecording ? vrFurnitureGaze.CurrentAnchorId : null, BirdViewLearningRound());
         }
 
         private void EndBirdViewRecording(bool completed)

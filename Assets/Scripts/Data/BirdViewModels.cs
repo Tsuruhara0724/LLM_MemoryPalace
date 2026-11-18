@@ -23,6 +23,7 @@ namespace MemPalaceLLM
         public bool trackingValid;
         public int segmentId;
         public string phase;
+        public int learningRound; // 1: furniture cue, 2: Spanish-word cue, 0: other/legacy-unclassified.
         public string lookingAtAnchorId;
         public string breakReason;
     }
@@ -30,7 +31,8 @@ namespace MemPalaceLLM
     [Serializable]
     public sealed class BirdViewRecording
     {
-        public int schemaVersion = 1;
+        public int schemaVersion = 2;
+        public bool recordsLearningRounds; // False for archives that predate round labels.
         public string coordinateSystem = "unity_world_xz_meters";
         public string clock = "realtime_seconds_since_vr_room_entry";
         public string startedAtUtc;

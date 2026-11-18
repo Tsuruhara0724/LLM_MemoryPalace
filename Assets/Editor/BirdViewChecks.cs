@@ -24,6 +24,7 @@ namespace MemPalaceLLM.Editor
             CheckLayout();
             CheckDrawingAndExport();
             CheckDisplayFiltering();
+            CheckLearningRounds();
             CheckWindowImport();
             CheckLifecycle();
             Debug.Log("BIRDVIEW CHECKS PASSED: " + checks + " assertions; sampling, continuity, layout, direction, export and lifecycle fixtures.");
@@ -129,7 +130,7 @@ namespace MemPalaceLLM.Editor
                 Expect(svg.Contains("A&lt;&amp;B") && !svg.Contains("NaN"), "SVG is valid XML with escaped session text and finite geometry.");
                 var csv = BirdViewRecorder.BuildCsv(export);
                 var rows = csv.TrimEnd().Split('\n');
-                Expect(rows.All(row => row.Split(',').Length == 17), "Valid and invalid CSV rows have the same field count.");
+                Expect(rows.All(row => row.Split(',').Length == 18), "Valid and invalid CSV rows have the same field count, including learning_round.");
                 Expect(csv.Contains("0.100000") && rows.Length == data.samples.Count + 1, "CSV is invariant and includes interruption markers.");
                 var json = JsonUtility.ToJson(export);
                 var restored = JsonUtility.FromJson<ExperimentSessionExport>(json);
@@ -164,6 +165,71 @@ namespace MemPalaceLLM.Editor
             Expect(clean.movementArrows <= 5, "Direction arrows are sparse for a short room traversal.");
             Expect(clean.labels.Contains("FURNITURE") && clean.labels.Contains("1  Desk"), "Furniture labels are in a numbered key by default.");
             Expect(JsonUtility.ToJson(data) == before, "Display options never change original trajectory or research distance.");
+        }
+
+        private static void CheckLearningRounds()
+        {
+            var recorder = new BirdViewRecorder();
+            recorder.Begin(new BirdViewRecording(), 0, .1, .25, 1.5f, true);
+            recorder.Observe(0, Vector3.zero, Vector3.forward, true, "learning", null, 1);
+            recorder.Observe(.05, Vector3.right * .05f, Vector3.forward, true, "learning", null, 1);
+            recorder.Observe(.06, Vector3.right * .06f, Vector3.forward, true, "learning", null, 2);
+            Expect(recorder.Data.samples.Count == 3 && recorder.Data.samples[1].learningRound == 1 &&
+                recorder.Data.samples[2].learningRound == 2, "Round changes preserve both boundary samples even between recording ticks.");
+            Near(recorder.Data.samples[1].elapsedSeconds, .05, "The last first-round sample is retained.");
+            Near(recorder.Data.totalDistanceMeters, .06, "Labelling a new round does not discard continuous raw distance.");
+            var json = JsonUtility.ToJson(recorder.Snapshot());
+            var restored = JsonUtility.FromJson<BirdViewRecording>(json);
+            Expect(restored.recordsLearningRounds && restored.samples.Last().learningRound == 2, "Round labels survive JSON export and import.");
+            var csv = BirdViewRecorder.BuildCsv(new ExperimentSessionExport { birdView = restored });
+            Expect(csv.Split('\n')[0].EndsWith(",learning_round") && csv.TrimEnd().EndsWith(",2"), "CSV includes an explicit round column.");
+
+            var data = BirdViewLayout.Capture(DemoRoom(), null);
+            data.started = data.completed = data.recordsLearningRounds = true;
+            data.durationSeconds = 7;
+            var rounds = new[] { 1, 1, 2, 2, 0, 0, 1, 1 };
+            for (var i = 0; i < rounds.Length; i++) data.samples.Add(new BirdViewSample
+            { elapsedSeconds = i, trackingValid = true, segmentId = 0, position = new Vector3(i, 1.6f, 0),
+                learningRound = rounds[i], phase = rounds[i] == 0 ? "review" : "learning" });
+            var before = JsonUtility.ToJson(data);
+            var all = new SpyCanvas();
+            var first = new SpyCanvas();
+            var second = new SpyCanvas();
+            var firstOptions = new BirdViewDisplayOptions { roundFilter = BirdViewRoundFilter.Round1 };
+            var secondOptions = new BirdViewDisplayOptions { roundFilter = BirdViewRoundFilter.Round2 };
+            BirdViewDrawing.Draw(all, data, 1200, 900);
+            BirdViewDrawing.Draw(first, data, 1200, 900, double.PositiveInfinity, firstOptions);
+            BirdViewDrawing.Draw(second, data, 1200, 900, double.PositiveInfinity, secondOptions);
+            Expect(all.routeColors.Contains(BirdViewDrawing.RoundOneColor) && all.routeColors.Contains(BirdViewDrawing.RoundTwoColor) &&
+                all.routeColors.Contains(BirdViewDrawing.OtherPhaseColor), "Total view distinguishes both rounds from other phases.");
+            Expect(first.routeColors.Count == 2 && first.routeColors.All(c => c == BirdViewDrawing.RoundOneColor),
+                "Round-one filtering hides round two and review, without joining across omitted samples.");
+            Expect(second.routeColors.Count == 1 && second.routeColors[0] == BirdViewDrawing.RoundTwoColor,
+                "Round-two filtering renders only its orange path.");
+            Expect(first.labels.Contains("START R1") && second.labels.Contains("START R2") && second.labels.Contains("LAST R2"),
+                "Filtered markers belong to the selected round, not the whole session.");
+            Near(BirdViewDrawing.DisplayedDistance(data, double.PositiveInfinity, firstOptions), 2, "Round-one distance does not include hidden connecting paths.");
+            Near(BirdViewDrawing.DisplayedDistance(data, double.PositiveInfinity, secondOptions), 1, "Round-two distance uses only its samples.");
+            var early = new SpyCanvas();
+            BirdViewDrawing.Draw(early, data, 1200, 900, 1, secondOptions);
+            Expect(early.routeColors.Count == 0 && early.circles == 0, "Replay cannot expose the second round before it starts.");
+            var recent = new SpyCanvas();
+            BirdViewDrawing.Draw(recent, data, 1200, 900, double.PositiveInfinity,
+                new BirdViewDisplayOptions { roundFilter = BirdViewRoundFilter.Round1, recentSeconds = 1 });
+            Expect(recent.routeColors.Count == 1, "Round selection composes with the recent-time window.");
+            Expect(JsonUtility.ToJson(data) == before, "Round filters and colours never modify research samples.");
+            var svg = BirdViewDrawing.BuildSvg(data, "two-round fixture", double.PositiveInfinity, secondOptions);
+            var document = new XmlDocument(); document.LoadXml(svg);
+            var ns = new XmlNamespaceManager(document.NameTable); ns.AddNamespace("s", "http://www.w3.org/2000/svg");
+            var svgRoutes = document.SelectNodes("//s:polyline[@stroke-width='1.5']", ns).Cast<XmlNode>()
+                .Where(n => new[] { BirdViewDrawing.RoundOneColor, BirdViewDrawing.RoundTwoColor, BirdViewDrawing.OtherPhaseColor }.Contains(n.Attributes["stroke"].Value));
+            Expect(svgRoutes.Any() && svgRoutes.All(n => n.Attributes["stroke"].Value == BirdViewDrawing.RoundTwoColor),
+                "SVG export respects the selected round, including its colour.");
+            var legacy = JsonUtility.FromJson<BirdViewRecording>("{\"schemaVersion\":1,\"started\":true,\"samples\":[]}");
+            var legacyCanvas = new SpyCanvas();
+            BirdViewDrawing.Draw(legacyCanvas, legacy, 1200, 900, double.PositiveInfinity, firstOptions);
+            Expect(!BirdViewDrawing.HasRoundLabels(legacy) && legacyCanvas.labels.Contains("Round labels unavailable in this recording"),
+                "Old archives are not assigned guessed round boundaries.");
         }
 
         private static void CheckWindowImport()
@@ -231,6 +297,13 @@ namespace MemPalaceLLM.Editor
                 Expect(data.samples.Last().trackingValid && (bool)type.GetField("researchApplicationFocused", Private).GetValue(controller),
                     "Moving Editor focus to BirdView does not interrupt an otherwise valid headset recording.");
                 Set("studyAwaitingParticipantStart", false);
+                Set("enableVoiceGuidance", true);
+                Expect((int)Call("BirdViewLearningRound") == 1, "Runtime labels the furniture-cue pass as round one.");
+                Set("voiceRouteInitialPassCompleted", true);
+                Expect((int)Call("BirdViewLearningRound") == 2, "Runtime labels the Spanish-word pass as round two.");
+                Set("voiceRouteSpanishPassCompleted", true);
+                Expect((int)Call("BirdViewLearningRound") == 0, "Review and missing-snapshot work are outside the two required rounds.");
+                Set("voiceRouteInitialPassCompleted", false); Set("voiceRouteSpanishPassCompleted", false);
                 Call("BeginVrStudyRecording");
                 Expect(ReferenceEquals(data, controller.BirdViewData) && data.learningStartSeconds >= 0, "Start Learning preserves readiness trajectory and marks the shared clock.");
                 Call("EndVrStudyRecording", true);
@@ -315,11 +388,14 @@ namespace MemPalaceLLM.Editor
             public int circles, routeSegments, movementArrows, routePoints;
             public float routeWidth;
             public readonly List<string> labels = new();
+            public readonly List<string> routeColors = new();
             public void Polygon(Vector2[] points, string fill, string stroke, float width) { }
             public void Circle(Vector2 center, float radius, string fill, string stroke, float width) => circles++;
             public void Text(Vector2 point, string text, string color, int size, bool centered = false) => labels.Add(text);
             public void Line(Vector2[] points, string color, float width)
             {
+                if (width == 1.5f && (color == BirdViewDrawing.RoundOneColor || color == BirdViewDrawing.RoundTwoColor || color == BirdViewDrawing.OtherPhaseColor))
+                    routeColors.Add(color);
                 if (color == "#2563eb" && width == 1.5f) { routeSegments++; routeWidth = width; routePoints += points.Length; }
                 if (color == "#2563eb" && width == 1.4f && points.Length == 3) movementArrows++;
             }
