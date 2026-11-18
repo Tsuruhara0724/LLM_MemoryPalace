@@ -18,6 +18,8 @@
 控件通过唯一 GameObject 名称与原实验逻辑绑定。可以改位置、尺寸、锚点、字体、颜色、图片和布局组件，
 但不要修改控件 GameObject 名称。Inspector 中的 **Validate Unique Control Names** 可检查重名。
 
+桌面端的 11 个阶段（`Stage_*`）和 5 个覆盖层（`Overlay_*`）都是 `Assets/Prefabs/UI/` 下同名 prefab 的已连接实例。修改某个界面时，请在 Prefab Mode 中编辑对应 prefab（或应用实例覆盖），并保持控件名称不变。**Bake Legacy UI Into SampleScene** 会把这些实例替换为普通对象，并带回烘焙器中旧的尺寸。
+
 ## 重新烘焙
 
 `Tools > Memory Palace > Bake Legacy UI Into SampleScene` 会再次读取旧 UI 规格并完整替换
