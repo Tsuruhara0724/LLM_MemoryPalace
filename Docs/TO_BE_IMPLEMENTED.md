@@ -1,34 +1,30 @@
 # To be implemented
 
-Recorded and clarified: 2026-10-31. Progress reviewed: **2026-11-17**, against the current source (source review only; no new checks run). **VR-02 is complete in source and offline checks; only Quest acceptance remains. VR-01 standing study mode and VR-03 left-controller attachment are implemented in source; room fit, the hand-locked UI redesign, and Quest acceptance remain pending. VR-04 enforces the build area in the Builder but not the physical-scale, PC setup, or export/headset requirements.** The former VR-05 (headset build and PC-to-headset session handoff) was removed from this backlog on 2026-11-17. Source: the researcher's request in this chat, including their adviser's recommendation to replace joystick navigation with physical walking.
+> 2026-11-18 pilot update: manual room calibration (now two points with the right controller, kept for the whole app session), Ghost entry and fixed 1:1 standing movement are implemented; see [physical room calibration](PHYSICAL_ROOM_CALIBRATION.md). Saved Meta anchors are implemented but disabled pending Link hardware acceptance. The Stage-boundary approach below remains an alternative proposal. Researcher size-entry UI and hardware acceptance remain open.
 
-This is the persistent backlog for the requested VR interaction changes. It lists **open work only**: finished items are in [FINISHED_FEATURES.md](FINISHED_FEATURES.md), and status and history are in [PROGRESS.md](PROGRESS.md). The [setup and study guide](Onboarding/README.md) and [architecture walkthrough](Onboarding/ARCHITECTURE.md) describe the current implementation. Update those guides when the changes ship.
+Open VR work only. Finished items are in [FINISHED_FEATURES.md](FINISHED_FEATURES.md); status and dated history are in [PROGRESS.md](PROGRESS.md). Consolidated **2026-11-17**. Source: the researcher's requests, including their adviser's recommendation to replace joystick navigation with physical walking.
 
-## Requested behavior
+The **Self room / Example room × Self story / LLM story** design and eight screened target words remain the study baseline. Preserve condition values, screening, story content/order, assignments, and scoring. Extend package/configuration data compatibly; do not rename existing fields or break older packages.
 
-| ID | Change | Status |
+**Runtime:** the study runs from the PC and is streamed to the Quest over **Meta Horizon Air Link**, using Meta's PC OpenXR runtime. There is no standalone Quest build, so the room limits, the participant's room and the alignment all live in one PC process; nothing is handed off to the headset. Any Meta API used here (boundary, Stage space, scene data) must be confirmed to work over Link.
+
+## Open items
+
+| ID | Feature | What is left |
 | --- | --- | --- |
-| VR-01 | Replace joystick navigation with physically walking around the room. | Standing study mode implemented: 1:1 physical movement, no joystick translation or snap turns, vignette off, tracking-origin jumps cancelled. Room fit and Quest verification pending. |
-| VR-02 | Keep the method-of-loci learning panel world-anchored at its furniture/locus; allow billboard rotation toward the user without face attachment. | Finished in source ([details](FINISHED_FEATURES.md#vr-02-world-anchored-method-of-loci-learning-panel)). Only Quest acceptance remains. |
-| VR-03 | Redesign general VR UI to stay locked to the tracked hand/controller. The furniture learning panel follows VR-02. | Existing left-controller attachment implemented; hand-locked UI redesign pending. Offline checks passed for existing behavior; Quest interaction/recovery verification pending. |
-| VR-04 | Constrain Self room Builder width and length to the configured physical room dimensions. | Partial: the Builder rejects floor tiles and furniture/wall-item footprints outside the area, draws the boundary, and blocks Done for oversized or loaded layouts. Dimensions are Inspector-only, the virtual scale can still enlarge the area, and export/headset validation is missing. |
-| VR-06 | Remove room wall collisions for the participant so walking into a wall cannot shift the room calibration. | Implemented in source and offline checks ([details](FINISHED_FEATURES.md#vr-06-no-wall-collisions-for-the-participant)): tracked movement never collides; joystick collision is an Inspector toggle, off by default. Through-wall feedback and Quest acceptance remain. |
-
-Items that are implemented in source with offline coverage move to [FINISHED_FEATURES.md](FINISHED_FEATURES.md). Their Quest acceptance checks stay here until tested on the target headset and study floor.
-
-The existing **Self room / Example room × Self story / LLM story** design and eight screened target words remain the study baseline. This request changes locomotion, Builder bounds, and UI presentation. Preserve condition values, screening, story content/order, assignments, and scoring. Extend package/configuration data compatibly where the room limits require it; do not silently rename existing fields or break older packages.
+| VR-01 | Physical walking | Fit the room into the measured walking area; Quest review of turning, recentering and tracking recovery |
+| VR-03 | Controller-attached general UI | Hand-locked UI redesign and its Quest checks |
+| VR-04 | Physical room bounds in Self room Builder | PC setup for dimensions (or read from the play area), scale limit, recheck at Study start |
+| VR-07 | Room alignment (calibration) | Not started; planned approach is Stage tracking on the Quest boundary, with a manual fallback |
+| — | Quest acceptance of finished features | VR-02 and VR-06 (and the finished parts of VR-01, VR-03, VR-04) |
 
 ## VR-01: Physical walking
 
-**Requirement:** participants navigate by physically walking around the room instead of using the joystick to translate through it, particularly during method-of-loci learning.
-
-Standing physical-walking mode, tracking during focus, and mode-specific instructions are finished; see [FINISHED_FEATURES.md](FINISHED_FEATURES.md#vr-01-physical-walking). Those do not establish room fit or physical reachability.
-
-Implementation work:
+**Requirement:** participants navigate by physically walking around the room instead of using the joystick, particularly during method-of-loci learning.
 
 - [ ] Map the virtual room and all required furniture targets into the available physical walking area. Review Self room Builder bounds and Example room placement together.
-- [ ] Review snap turning, walking gain, recentering, tracking-loss recovery, and the movement vignette under the physical-walking design. Partly addressed in source: standing Study disables snap turns, forces gain 1, keeps the joystick vignette off, and cancels one-frame tracking-origin jumps after recentering or tracking recovery. Not yet reviewed on Quest.
-- [ ] Verify standing-mode joystick blocking, turning, tracking continuity, and instructions on Quest, including before/during/after furniture focus.
+- [ ] Review snap turning, walking gain, recentering, tracking-loss recovery, and the movement vignette on Quest under the physical-walking design.
+- [ ] Verify standing-mode joystick blocking, turning, tracking continuity, and instructions on Quest, before, during and after furniture focus.
 
 Acceptance checks:
 
@@ -37,30 +33,11 @@ Acceptance checks:
 - Head rotation, physical translation, and controller tracking remain correct before, during, and after opening a learning panel.
 - Boundary fit and reachability are checked on the actual study floor for both room conditions; a virtual Builder boundary alone does not establish physical clearance.
 
-## VR-02: World-anchored method-of-loci learning panel
-
-Finished in source; the requirement, implementation, and completed items are in [FINISHED_FEATURES.md](FINISHED_FEATURES.md#vr-02-world-anchored-method-of-loci-learning-panel).
-
-Implementation work:
-
-- [ ] Run Quest acceptance for the checks below, including revisiting furniture and room rebuilds, which have no dedicated offline check.
-
-Acceptance checks:
-
-- Open a panel, turn the head, move the controller, and take a few physical steps: the panel remains at its furniture/locus.
-- Walk to another viewing angle: the panel can rotate to face the participant while its world position stays fixed. Turning the head away does not pull it back into the center of view.
-- The panel is legible and its displayed controls can be selected from intended viewing positions.
-- Content, narration, route progression, and snapshot requirements still operate on the correct word/furniture assignment.
-
 ## VR-03: Controller-attached general UI
 
-**Requirement:** general participant VR UI follows a tracked controller. The word/story panel described in VR-02 remains world-anchored.
+**Requirement:** general participant VR UI follows a tracked controller. The furniture learning panel stays world-anchored (VR-02).
 
-**Redesign requested 2026-11-10:** redesign the general UI layout and presentation for use while locked to the tracked hand/controller. Its position and orientation should remain relative to that hand, rather than being repositioned by head yaw or automatically turned toward the camera. The redesign has not been implemented.
-
-The method-of-loci persistent HUD (timer, route/review controls, subtitles, and instructions) and Ready gate instantiate `Resources/UI/VrStudyHud.prefab` and `Resources/UI/VrStudyStartGate.prefab`, using `VrStudyHudView` and `VrStudyStartGateView`. `MountVrGeneralPanel()` attaches Ready, study HUD, word-image, and recall/result panels to `vrLeftControllerAnchor` through `FloatNearHand`; `FaceCamera` handles viewer-facing orientation. The positional offset is expressed using head yaw, so head rotation can change that offset even though the parent is the controller. Fully head-independent placement and handedness behavior still need review. Furniture learning panels remain world-anchored. The existing left-controller attachment is recorded in [FINISHED_FEATURES.md](FINISHED_FEATURES.md#vr-03-controller-attached-general-ui).
-
-Implementation work:
+**Redesign requested 2026-11-10:** lay out general UI for use while locked to the hand/controller. Its position and orientation should stay relative to that hand, not be repositioned by head yaw or turned toward the camera. Today `MountVrGeneralPanel()` parents panels to `vrLeftControllerAnchor` through `FloatNearHand`, but the offset uses head yaw and `FaceCamera` turns them toward the viewer. The HUD and Ready gate come from `Resources/UI/VrStudyHud.prefab` and `VrStudyStartGate.prefab`.
 
 - [ ] Inventory participant VR panels and HUDs across Ready, Study, Recall, and Result, including runtime-created UI and scene-authored templates.
 - [ ] Redesign general UI layout, sizing, spacing, and controls for hand-locked use.
@@ -72,71 +49,79 @@ Implementation work:
 
 Acceptance checks:
 
-- General UI moves with its assigned controller, independently of head rotation.
 - Turning the head while holding the hand still does not move or rotate the general UI; moving or rotating the hand carries the UI with it.
 - The world-anchored furniture learning card remains fixed when that controller moves.
 - Required controls remain reachable and legible, and tracking recovery produces no duplicate or stranded panels.
 
 ## VR-04: Physical room bounds in Self room Builder
 
-**Requirement:** configure the physical room's usable width and length in meters before building. The participant cannot create a Self room wider or longer than those dimensions.
+**Requirement:** configure the physical room's usable width and length in meters before building; the participant cannot create a Self room wider or longer than that.
 
-Current implementation has `selfRoomPhysicalLengthMeters`, `selfRoomPhysicalWidthMeters`, and `selfRoomVirtualMetersPerPhysicalMeter` on the controller Inspector (0.5–12 m, NaN/infinity normalized; `SampleScene` saves 12 × 6 m at scale 1). `GetSelfRoomBuildAreaCellCounts()` rounds down to whole cells. `PaintGridFloorCell()` and the furniture/wall-item preview reject cells outside the area, using rotated footprints. `TryValidateSelfRoomBuildArea()` blocks **Done** with an explanation, is re-run when the Inspector values change, and applies to loaded layouts, which are re-centered but not clipped. The grid limit multiplies physical dimensions by the virtual scale (1–12), so a scale above 1 still enlarges the area beyond the measured room. Inspector defaults are not measurements of the study floor. The finished Builder outline, revalidation, and nine-furniture gate are in [FINISHED_FEATURES.md](FINISHED_FEATURES.md#vr-04-physical-room-bounds-in-self-room-builder).
+Limits today are Inspector fields on the controller (`selfRoomPhysicalLengthMeters`, `selfRoomPhysicalWidthMeters`, `selfRoomVirtualMetersPerPhysicalMeter`), and the Builder already enforces them while building and on **Done**. Because building and the headset session run in the same PC process over Air Link, the limits do not need to be exported to or revalidated on a separate headset build.
 
-Implementation work:
-
-- [ ] Provide a clear PC setup for the researcher to enter usable physical width and length, rejecting zero, negative, or invalid input. Currently Inspector-only, with values clamped to 0.5–12 m rather than rejected.
-- [ ] Enforce virtual room width <= configured physical width and virtual room length <= configured physical length in the physical-walking layout. Grid rounding already rounds down; the scale multiplier above 1 still enlarges the allowed room beyond the measured space.
-- [ ] Apply the same limits to drawing/resizing walls, placement, rotation, loaded layouts, finalization, and session export. Include full furniture footprints, not only their center points, when checking bounds. Done for floor painting, furniture and wall-item placement with rotated footprints, loaded layouts, and finalization; session export does not check or record the bounds.
-- [ ] Record the bounds and room geometry in the session package and validate them again before headset learning. Confirm the actual usable area/alignment on the headset.
-- [ ] Check Example room fit separately under VR-01; this Self room constraint does not establish that a preset room fits.
+- [ ] Provide a PC setup for the researcher to enter usable width and length, rejecting zero, negative, or invalid input (today values are clamped to 0.5–12 m instead). If VR-07 can read the play-area size over Link, offer it as the default or as a check against the typed values.
+- [ ] Stop the virtual scale (above 1) from enlarging the allowed room beyond the measured space.
+- [ ] Recheck the room against the limits when Study starts (for example after loading a saved room), and record the limits in the session log/export for analysis.
+- [ ] Check Example room fit separately (VR-01); this Self room constraint does not cover a preset room.
 
 Acceptance checks:
 
-- For a configured width W and length L, attempts to build, load, or export a room exceeding either dimension are blocked.
+- For a configured width W and length L, attempts to build or load a room exceeding either dimension are blocked, and Study cannot start with one.
 - A room at the representable grid limit fits within W × L; rounding and rotated furniture do not cross the boundary.
-- Changing limits below an existing layout's size blocks completion until corrected.
-- The headset receives the same room dimensions/geometry and all required learning locations fit the measured area.
+- All required learning locations fit the measured area (the taped area and the Quest play area).
 
-## VR-06: No wall collisions for the participant
+## VR-07: Room alignment (calibration)
 
-**Requested 2026-11-17:** remove wall collisions for rooms, so that the participant colliding with a virtual wall does not break the room calibration (the alignment between the virtual room and the physical floor).
+**Requested 2026-11-17:** line the virtual room up with the physical study floor (position and heading), not just with where the participant happens to stand, preferably without a calibration step for each participant.
 
-Implemented 2026-11-17; the finished items are in [FINISHED_FEATURES.md](FINISHED_FEATURES.md#vr-06-no-wall-collisions-for-the-participant). Remaining work:
+**Study flow:** the researcher sets up the space once (taped area, Quest boundary, room limits) → the participant builds the room on the PC → the participant puts on the headset → the room appears aligned → the researcher confirms with an outline check.
 
-- [ ] Decide what the participant sees when their head passes through a virtual wall (for example fade or warning), if anything. Currently nothing happens; the camera simply passes through.
+Today the camera rig's tracking origin is **Eye Level** (`OVRManager` `_trackingOriginType: 0` in `SampleScene`). When Study starts, `TryInitializeVrRig()` calls `PlaceVrRigAtEyePose()` to put the participant's current head at the room's spawn point (`vrStudyEntryPosition`) facing `cameraYaw`, so the room is anchored to their pose at that moment. Eye height is calibrated (`vrStudyEntryEyeHeight`, `MaintainVrStudyEyeHeight()`) and tracking-origin jumps are cancelled, but nothing ties the room to the physical floor. VR-06 keeps an alignment from drifting; this item creates it.
+
+**Planned approach: Stage tracking on the Quest boundary.** In Stage mode the tracking origin is the center of the boundary play area with a fixed heading; recentering does not move it, and it stays the same across sessions while the boundary is unchanged. Placing the room relative to that origin removes the per-participant calibration. The boundary is drawn and stored on the headset, so this should also work over Air Link, but that has not been tested. **Manual calibration** (stand on a marked spot facing a marked direction and confirm) is the fallback. Meta's Space Setup room scan (MR Utility Kit) can align to real walls but needs extra setup to reach the PC over Link; treat it as a stretch option only.
+
+- [ ] **Spike over Air Link first:** switch `OVRManager` to Stage tracking and confirm the origin and heading stay put across headset sleep, recentering, Link reconnects, and app restarts. Check whether the play-area size and corners can be read through this project's OpenXR setup (`OVRBoundary` or the OpenXR stage bounds).
+- [ ] Place the virtual room relative to the Stage origin instead of the participant's head at Study entry (`TryInitializeVrRig()` / `PlaceVrRigAtEyePose()`). Decide which virtual axis maps to which physical wall, and center the build area on the play area.
+- [ ] Review eye height under Stage tracking, which is floor-based: keep or simplify `vrStudyEntryEyeHeight` and `MaintainVrStudyEyeHeight()` so the participant's real height is used.
+- [ ] Add a researcher **check alignment** view before Study: the build-area outline (VR-04) and the play-area outline shown in the headset, to compare with the tape.
+- [ ] Add the manual fallback calibration for when the boundary or Stage space is unavailable, with a way to redo it mid-session without losing progress.
+- [ ] Record the tracking origin mode, play-area size, and any manual calibration in the session log.
+- [ ] Write the researcher setup procedure in the onboarding guide: draw the boundary on the headset to match the tape before connecting Air Link, and do not redraw it between participants (that moves the origin).
+- [ ] Add an offline check that room placement does not depend on the participant's starting position or heading.
 
 Acceptance checks:
 
-- In standing mode, walking into and through a virtual wall and returning leaves furniture at the same physical floor positions as before.
-- Calibration and eye height stay correct for the rest of the session after any wall contact.
-- Furniture selection rays are still blocked by walls where intended.
+- The virtual build-area corners and walls sit on the taped physical corners/walls within a stated tolerance, for every participant, without a per-participant calibration step.
+- Placement is the same whichever position and direction the participant starts from, and survives recentering and an Air Link reconnect.
+- If the manual fallback is used, recalibrating mid-session restores alignment without moving furniture relative to the room or resetting progress.
+- Alignment holds for the whole session, including when walking through virtual walls.
 
-## Details to resolve during implementation
+## Quest acceptance of finished features
 
-These are open design details, not decisions already made by the researcher:
+These features are finished in source and offline checks ([FINISHED_FEATURES.md](FINISHED_FEATURES.md)) but have not been tested on the headset or study floor.
 
-| Detail | Why it matters |
+- [ ] **VR-02 world-anchored learning panel:** open a panel, turn the head, move the controller and take a few steps; it stays at its furniture. From another angle it rotates to face the participant without moving. It is legible, its controls can be selected, and content, narration, route progression and snapshots use the correct word/furniture. Include revisiting furniture and room rebuilds, which have no offline check. Tune panel offset (0.5 m beyond furniture, eye height sampled on opening) and billboard smoothing here.
+- [ ] **VR-06 no wall collisions:** in standing mode, walk into and through a virtual wall and back; furniture stays at the same physical floor positions, and calibration and eye height stay correct for the rest of the session. Furniture selection rays are still blocked by walls.
+- [ ] **Finished parts of VR-01, VR-03, VR-04:** standing mode (no joystick translation or snap turns), left-controller attachment of general panels, and the Builder outline and Done gate behave the same on Quest.
+
+## Design decisions still open
+
+| Decision | Why it matters |
 | --- | --- |
-| Measured usable room dimensions, any clearance margin, and initial alignment | Width/length are mandatory Builder limits; actual meter values and study-floor alignment still need to be supplied. |
-| Study mode selection and physical-area fit | Standing Study currently uses 1:1 walking with both joystick movement and snap turns disabled. Seated/controller mode remains selectable; confirm the study configuration and measured room fit. |
-| Starting eye height by posture | Seated and standing modes share the configured entry eye height; posture-specific calibration or tuning remains to be decided. |
-| Point-only/dwell activation versus point-and-trigger selection | The user described pointing at furniture. The current implementation requires a trigger click; this request does not settle changing that trigger. |
-| Panel offset, billboard smoothing, dismissal, and number of simultaneous panels | Current placement is 0.5 m beyond furniture, at eye height sampled on opening, with vertical-axis billboard rotation. Tune and verify the interaction on Quest. |
-| Controller placement and handedness | Left-controller attachment exists. Wrist/palm tuning, head-yaw-relative offset behavior, handedness switching, and recovery still need review/verification. |
-| Which general panels belong on the controller | Confirm the panel inventory, including assessment UI; desktop preparation UI has no controller attachment requirement. |
-| Behavior of the joystick-triggered vignette | Current activation follows joystick translation only. Do not automatically apply it to physical walking as part of this request. |
+| Measured usable room dimensions and clearance margin | Width/length are Builder limits; real meter values still need to be supplied. VR-07 may read them from the Quest play area instead. |
+| Study mode for the study | Standing 1:1 walking and seated/controller mode are both selectable; confirm which the study uses and that the room fits. |
+| Starting eye height by posture | Seated and standing share one entry eye height; posture-specific calibration is undecided. |
+| What the participant sees when their head passes through a wall | Walls no longer block walking (VR-06); a fade or warning, or nothing, is undecided. Today nothing happens. |
+| Point-only/dwell versus point-and-trigger selection | Selection currently requires a trigger click. |
+| Controller placement and handedness | Wrist/palm tuning, handedness switching, and recovery still need review (VR-03). |
+| Which general panels belong on the controller | Confirm the panel inventory, including assessment UI; desktop preparation UI has no controller requirement. |
+| Joystick-triggered vignette | It follows joystick translation only; do not apply it to physical walking automatically. |
 
-## Implementation entry points and validation
+## Entry points and validation
 
-- [Controller](../Assets/Scripts/Runtime/MemoryPalaceExperimentController.cs): `HandleVrLocomotion`, `ApplyVrPhysicalWalkingGain`, `UpdateVrStudyPanelPose`, `vrLeftControllerAnchor`, and `vrRightControllerAnchor`.
-- [Study focus partial](../Assets/Scripts/Runtime/MemoryPalaceExperimentController.VrStudyFocus.cs): `TryEnterVrStudyFocus`, `EnsureVrStudyFocusHud`, and `UpdateVrStudyFocusHud`; [panel view](../Assets/Scripts/Runtime/VrStudyPanelView.cs): `PlaceAt` maintains headset clearance.
+- [Controller](../Assets/Scripts/Runtime/MemoryPalaceExperimentController.cs): `HandleVrLocomotion`, `ApplyVrPhysicalWalkingGain`, `TryInitializeVrRig`, `PlaceVrRigAtEyePose`, `vrLeftControllerAnchor`, `vrRightControllerAnchor`.
+- [Study focus partial](../Assets/Scripts/Runtime/MemoryPalaceExperimentController.VrStudyFocus.cs) and [panel view](../Assets/Scripts/Runtime/VrStudyPanelView.cs); [tracking partial](../Assets/Scripts/Runtime/MemoryPalaceExperimentController.VrTracking.cs) for eye height.
 - [Scene VR UI partial](../Assets/Scripts/Runtime/MemoryPalaceExperimentController.SceneVrUi.cs), [comfort partial](../Assets/Scripts/Runtime/MemoryPalaceExperimentController.VrComfort.cs), and [scene UI notes](../Assets/Scenes/EditableSceneUI_README.md).
-- [Package contracts](../Assets/Scripts/Data/ExperimentModels.cs): `VRSessionPackage`; controller export/load methods provide the existing transfer foundation.
-- [Entry scene](../Assets/Scenes/SampleScene.unity) and [room models](../Assets/Scripts/Data/RoomSpecModels.cs): saved Inspector tuning, templates, and room geometry.
+- [Package contracts](../Assets/Scripts/Data/ExperimentModels.cs) (`VRSessionPackage`), [entry scene](../Assets/Scenes/SampleScene.unity), and [room models](../Assets/Scripts/Data/RoomSpecModels.cs).
 
-When implemented, compile in Unity, inspect Console errors, and run **Run Project Checks**, **Check VR Comfort Vignette**, and **Validate Editable Scene UI** outside Play Mode as relevant. Revise interaction checks to match the approved behavior while preserving data and progression contracts. Never invoke `RunBatch` methods in the interactive Editor.
-
-Dated verification records are in [PROGRESS.md](PROGRESS.md#log).
-
-Complete focused Quest checks for physical reachability, head/hand tracking, world/controller anchoring, UI selection, readability, snapshots, and frame time. Offline checks cannot establish these outcomes. Record the tested build/device/settings and move items to [FINISHED_FEATURES.md](FINISHED_FEATURES.md) and log them in [PROGRESS.md](PROGRESS.md) only after the behavior is verified.
+After changes, compile in Unity, check the Console, and run **Run Project Checks** and **Validate Editable Scene UI** outside Play Mode. Never invoke `RunBatch` methods in the interactive Editor. Offline checks cannot establish physical reachability, tracking, anchoring, readability, or frame time; test those on Quest, record the build/device/settings in [PROGRESS.md](PROGRESS.md#log), and only then move items to [FINISHED_FEATURES.md](FINISHED_FEATURES.md).

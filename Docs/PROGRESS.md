@@ -1,5 +1,10 @@
 # Progress
 
+### 2026-11-18 — collaboration main / PR #7 integration
+
+- Merged JeanLuc's `8db44ec` controller calibration and session retention, preserving the local zero-inset corner markers, measured room dimensions, default room and BirdView comparison work. Pre-update checkpoint: `595ba86`.
+- Unity compiled; 15 offline check groups passed outside Play Mode. The existing preparation exposure check still fails with the testing bypass enabled. Headset/Air Link acceptance remains pending. See [integration details](VR_COLLABORATION_INTEGRATION.md).
+
 ### 2026-11-18 — measured usable walking area
 
 - Updated Controller defaults and saved `SampleScene` to 10.5 × 5 m at scale 1. Calibration marker inset is zero: A=(0,0), B=(10.5,0), C=(0,5), measured from the usable-area corner rather than the real classroom walls. Existing 0.5 m runtime centre clearance remains separate from calibration spans.

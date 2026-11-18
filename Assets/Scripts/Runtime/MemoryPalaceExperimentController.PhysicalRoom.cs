@@ -43,6 +43,12 @@ namespace MemPalaceLLM
         private bool physicalTrackingReady;
         private bool physicalRoomSessionActive;
         private bool physicalPreserveTrackingReference;
+        private bool physicalMappingReapplyPending;
+        private bool physicalRecenterHooked;
+
+        // A calibration marker is recorded with the right controller resting on the floor. The height
+        // limit keeps an ordinary trigger pull (Next, or a participant's hand) from recording a point.
+        private const float PhysicalControllerFloorMaxHeight = 0.3f;
 
         [Serializable]
         private sealed class PhysicalRoomCalibrationAudit
@@ -70,17 +76,72 @@ namespace MemPalaceLLM
             if (!UsesFixedPhysicalRoom) return;
             ClearPhysicalGhost();
             physicalRoomSessionActive = true;
-            physicalCalibration = new FixedRoomCalibration(); // No stale tracking coordinates from a previous run.
-            physicalCalibrationSamples.Clear();
-            physicalFloorRequested = false;
+            HookPhysicalRecenterEvent();
             physicalRawPoseSeen = false;
             physicalPoseStableSince = physicalEntryValidSince = -1;
             physicalLearningSuspended = false;
             physicalPauseStartedAt = -1;
             physicalGeometryReady = false;
-            physicalEntryStatus = "Researcher: place A/B/C floor markers and calibrate. No passthrough: use a cleared room and a spotter.";
+            if (physicalCalibration.valid)
+            {
+                // The room-to-tracking calibration does not depend on which virtual room is loaded.
+                // Keep it for the whole app session; only a tracking-origin change or a researcher
+                // "Recalibrate room" discards it. Re-map the newly built room once the rig exists.
+                physicalMappingReapplyPending = true;
+                physicalEntryStatus = "Room calibration kept from earlier in this session. Walk to a clear outlined floor area.";
+                LogInteraction("fixed_room_calibration_reused", "", "", JsonUtility.ToJson(physicalCalibration));
+                return;
+            }
+            physicalCalibration = new FixedRoomCalibration();
+            physicalCalibrationSamples.Clear();
+            physicalFloorRequested = false;
+            physicalEntryStatus = "Researcher: put the right controller on floor markers A and B. No passthrough: use a cleared room and a spotter.";
             PreparePhysicalAnchorSession();
         }
+
+        private void HookPhysicalRecenterEvent()
+        {
+            if (physicalRecenterHooked || OVRManager.display == null) return;
+            OVRManager.display.RecenteredPose += OnPhysicalRecentered;
+            physicalRecenterHooked = true;
+        }
+
+        private void UnhookPhysicalRecenterEvent()
+        {
+            if (!physicalRecenterHooked) return;
+            if (OVRManager.display != null) OVRManager.display.RecenteredPose -= OnPhysicalRecentered;
+            physicalRecenterHooked = false;
+        }
+
+        private void OnPhysicalRecentered()
+        {
+            if (physicalCalibration.valid || physicalCalibrationSamples.Count > 0)
+                InvalidatePhysicalCalibration("Headset was recentered. Stop walking and recalibrate the room.");
+        }
+
+        // Right-controller position in the same tracking space as the head pose (Meta rig first,
+        // then the Input System pointer action, then the XR node).
+        private bool TryGetRightControllerTrackingPosition(out Vector3 position)
+        {
+            position = default;
+            if (metaCameraRig != null && OVRPlugin.initialized)
+            {
+                if (!OVRInput.GetControllerPositionTracked(OVRInput.Controller.RTouch)) return false;
+                position = OVRInput.GetLocalControllerPosition(OVRInput.Controller.RTouch);
+                return FixedRoomCalibration.Finite(position);
+            }
+            if (vrRightPointerPositionAction != null && vrRightPointerPositionAction.activeControl != null)
+            {
+                position = vrRightPointerPositionAction.ReadValue<Vector3>();
+                return FixedRoomCalibration.Finite(position);
+            }
+            return TryGetXrNodePose(XRNode.RightHand, out position, out _, requireFullTracking: true) &&
+                   FixedRoomCalibration.Finite(position);
+        }
+
+        // A/B (and the optional C check) are recorded while the room is held for calibration or Ghost entry.
+        private bool PhysicalCalibrationAcceptsPoint => PhysicalRoomHolding && physicalAnchorManual && !physicalAnchorBusy &&
+            (!physicalCalibration.valid ? physicalCalibrationSamples.Count < 2 : physicalCalibrationSamples.Count == 2);
 
         private void RequestPhysicalFloorOrigin()
         {
@@ -131,17 +192,22 @@ namespace MemPalaceLLM
             var now = Time.unscaledTime;
             if (!physicalTrackingReady)
             {
+                // Headset removed, sleeping or briefly untracked: pause, but keep the calibration. The Quest
+                // relocalizes to the same Floor origin; real origin changes arrive as recenter/origin events.
                 physicalPoseStableSince = physicalEntryValidSince = -1;
-                if (physicalCalibration.valid || physicalCalibrationSamples.Count > 0)
-                    InvalidatePhysicalCalibration("Tracking/floor reference unavailable. Stop walking; researcher recalibration required.");
+                if (physicalCalibration.valid && (stage != ExperimentStage.Study || !studyAwaitingParticipantStart))
+                    SuspendPhysicalLearning("Headset tracking unavailable. Learning paused; calibration kept.");
                 physicalRawPoseSeen = false;
                 physicalEntryStatus = "STOP. Waiting for tracked headset presence and Floor origin. Ask the researcher for help.";
             }
             else
             {
-                if (physicalRawPoseSeen && (now - physicalPreviousSampleAt > 0.5f ||
-                    Vector3.Distance(raw, physicalPreviousRawPosition) > VrTrackingOriginJumpDistance ||
-                    Quaternion.Angle(rotation, physicalPreviousRawRotation) > 60f))
+                // Compare only consecutive samples. A long frame (asset or speech loading) restarts the
+                // comparison instead of discarding the calibration; a sudden jump between consecutive
+                // frames still means the tracking origin moved.
+                if (physicalRawPoseSeen && now - physicalPreviousSampleAt <= 0.5f &&
+                    (Vector3.Distance(raw, physicalPreviousRawPosition) > VrTrackingOriginJumpDistance ||
+                     Quaternion.Angle(rotation, physicalPreviousRawRotation) > 60f))
                     InvalidatePhysicalCalibration("Tracking discontinuity. Stop and recalibrate; the app will not compensate by moving the rig.");
                 physicalRawPoseSeen = true;
                 physicalPreviousRawPosition = raw;
@@ -152,7 +218,18 @@ namespace MemPalaceLLM
 
                 TickPhysicalRoomAnchors(now);
 
-                if (physicalCalibration.valid)
+                if (physicalCalibration.valid && physicalMappingReapplyPending && vrRigRoot != null && VrTrackingSpace != null)
+                {
+                    EnsurePhysicalRoomGeometry();
+                    if (string.IsNullOrEmpty(physicalGeometryError) && UnitTrackingScale())
+                    {
+                        ApplyPhysicalRoomMapping();
+                        physicalMappingReapplyPending = false;
+                    }
+                    else physicalEntryStatus = string.IsNullOrEmpty(physicalGeometryError) ? "Rig scale must be exactly 1:1." : physicalGeometryError;
+                }
+
+                if (physicalCalibration.valid && !physicalMappingReapplyPending)
                 {
                     if (!PhysicalMappingIntact())
                         InvalidatePhysicalCalibration("Room size or tracking frame changed. Recalibrate with 1:1 tracking.");
@@ -192,44 +269,71 @@ namespace MemPalaceLLM
         private async void CapturePhysicalCalibrationPoint()
         {
             if (!physicalAnchorManual) { HandleSavedPhysicalRoomButton(); return; }
-            if (!PhysicalRoomHolding || !PhysicalPoseAvailable(out var raw, out _) ||
-                physicalAnchorBusy || physicalPoseStableSince < 0 || Time.unscaledTime - physicalPoseStableSince < 0.6f)
-            { physicalEntryStatus = "Stand still over the marked point with the headset tracked for a moment."; return; }
-            if (physicalCalibration.valid) return;
+            if (!PhysicalCalibrationAcceptsPoint) return;
+            if (!PhysicalPoseAvailable(out _, out _))
+            { physicalEntryStatus = "Wait until the headset is tracked, then try again."; return; }
+            if (!TryGetRightControllerTrackingPosition(out var point))
+            { physicalEntryStatus = "Right controller is not tracked. Keep it in view of the headset and try again."; return; }
+            if (point.y > PhysicalControllerFloorMaxHeight)
+            {
+                physicalEntryStatus = $"Put the right controller down on the floor marker first (it is {point.y:F2} m above the floor).";
+                return;
+            }
+
             var epoch = physicalAnchorEpoch;
-            physicalCalibrationSamples.Add(raw);
-            physicalPoseStableSince = -1;
-            await CapturePhysicalFloorAnchor(physicalCalibrationSamples.Count - 1, raw, epoch);
+            var checkingC = physicalCalibration.valid;
+            physicalCalibrationSamples.Add(point);
+            await CapturePhysicalFloorAnchor(physicalCalibrationSamples.Count - 1, point, epoch);
             if (!PhysicalAnchorWorkCurrent(epoch)) return;
-            if (physicalCalibrationSamples.Count < 3)
-            { physicalEntryStatus = "Point recorded. Move to the next marked point with researcher assistance."; return; }
+
+            if (checkingC)
+            {
+                if (!physicalCalibration.TryVerifyMarkerC(point, PhysicalRoomSize, physicalMarkerInset,
+                    physicalCalibrationTolerance, out var cError))
+                {
+                    InvalidatePhysicalCalibration(cError);
+                    BeginManualPhysicalCalibration();
+                    physicalEntryStatus = cError;
+                    return;
+                }
+                LogInteraction("fixed_room_c_verified", "", "", $"{physicalCalibration.verificationError:F3}");
+                physicalEntryStatus = $"Marker C matches (off by {physicalCalibration.verificationError:F2} m). Room calibrated.";
+                await SavePhysicalAnchorProfile(epoch);
+                return;
+            }
+
+            if (physicalCalibrationSamples.Count < 2)
+            { physicalEntryStatus = "A recorded. Put the right controller on marker B and pull the trigger."; return; }
             if (!physicalCalibration.TryCalibrate(physicalCalibrationSamples[0], physicalCalibrationSamples[1],
-                physicalCalibrationSamples[2], PhysicalRoomSize, physicalMarkerInset,
-                physicalCalibrationTolerance, out var error))
+                PhysicalRoomSize, physicalMarkerInset, physicalCalibrationTolerance, out var error))
             { physicalCalibrationSamples.Clear(); BeginManualPhysicalCalibration(); physicalEntryStatus = error; return; }
-            EnsurePhysicalRoomGeometry();
-            if (!string.IsNullOrEmpty(physicalGeometryError))
-            { InvalidatePhysicalCalibration(physicalGeometryError); return; }
-            if (!UnitTrackingScale())
-            { InvalidatePhysicalCalibration("Rig scale must be exactly 1:1."); return; }
-            ApplyPhysicalRoomMapping();
             physicalEntryValidSince = -1;
             SuspendVrStudyRecording("fixed_room_calibrated");
+            EnsurePhysicalRoomGeometry();
             LogInteraction("fixed_room_calibrated", "", "", JsonUtility.ToJson(new PhysicalRoomCalibrationAudit
             {
                 calibration = physicalCalibration, virtualFloorOrigin = physicalVirtualOrigin,
                 markerInsetMeters = physicalMarkerInset, bodyRadiusMeters = physicalBodyRadius,
                 boundaryMarginMeters = physicalBoundaryMargin
             }));
-            physicalEntryStatus = "Calibration verified. Walk physically to a clear outlined floor area.";
-            await SavePhysicalAnchorProfile(epoch);
+            // The calibration describes the real room and survives a bad virtual layout; START stays
+            // blocked (mapping pending) until the loaded room fits.
+            if (!string.IsNullOrEmpty(physicalGeometryError) || !UnitTrackingScale())
+            {
+                physicalMappingReapplyPending = true;
+                physicalEntryStatus = string.IsNullOrEmpty(physicalGeometryError) ? "Rig scale must be exactly 1:1." : physicalGeometryError;
+                return;
+            }
+            ApplyPhysicalRoomMapping();
+            physicalMappingReapplyPending = false;
+            physicalEntryStatus = "Room calibrated. Optional: put the controller on marker C and pull the trigger to double-check.";
         }
 
         private void ResetPhysicalCalibration()
         {
             if (!UsesFixedPhysicalFrame) return;
             physicalFloorRequested = false;
-            InvalidatePhysicalCalibration("Researcher: record A, B, then C again.");
+            InvalidatePhysicalCalibration("Researcher: record A and B again with the right controller.");
             BeginManualPhysicalCalibration();
         }
 
@@ -238,6 +342,7 @@ namespace MemPalaceLLM
             var hadReference = physicalCalibration.valid || physicalCalibrationSamples.Count > 0;
             var partialManual = physicalAnchorManual && !physicalCalibration.valid && physicalCalibrationSamples.Count > 0;
             physicalCalibration.valid = false;
+            physicalMappingReapplyPending = false;
             physicalCalibrationSamples.Clear();
             physicalPoseStableSince = physicalEntryValidSince = -1;
             physicalEntryStatus = reason;
@@ -481,22 +586,29 @@ namespace MemPalaceLLM
                 : new Vector2(physicalMarkerInset, PhysicalRoomSize.y - physicalMarkerInset);
             var instruction = physicalCalibration.valid
                 ? "GHOST ENTRY - real walking only\nCyan: floor. Orange: occupied. Yellow: classroom margin.\n" + physicalEntryStatus
-                : $"USABLE AREA CALIBRATION ({PhysicalRoomSize.x:F1} x {PhysicalRoomSize.y:F1} m)\n" +
-                  $"Headset above marker {(char)('A' + index)}: ({point.x:F2}, {point.y:F2}) m.\nAim at Record {(char)('A' + index)} and press A.\n" + physicalEntryStatus;
+                : $"ROOM CALIBRATION ({PhysicalRoomSize.x:F2} x {PhysicalRoomSize.y:F2} m)\n" +
+                  $"Put the right controller flat on marker {(char)('A' + index)} ({point.x:F2}, {point.y:F2}) m, " +
+                  "the same way each time, and pull the trigger.\n" + physicalEntryStatus;
             if (!physicalCalibration.valid && !physicalAnchorManual)
                 instruction = "RESTORE CLASSROOM - same headset/account\n" + physicalAnchorStatus +
                     "\nUse saved room aligns the reference; it does not start learning. Recalibrate room records new A/B/C.";
             else if (!string.IsNullOrEmpty(physicalAnchorStatus)) instruction += "\n" + physicalAnchorStatus;
+            if (physicalCalibration.valid && physicalAnchorManual && physicalCalibrationSamples.Count == 2)
+            {
+                var c = FixedRoomCalibration.MarkerC(PhysicalRoomSize, physicalMarkerInset);
+                instruction += $"\nOptional check: controller on marker C ({c.x:F2}, {c.z:F2}) m + trigger.";
+            }
             if (physicalCalibration.valid && physicalTrackingReady)
             {
                 var p = runtimeCamera.transform.position - physicalVirtualOrigin;
                 instruction += $"\nRoom X {p.x:F2} m | Z {p.z:F2} m | Eye {p.y:F2} m";
             }
             var canStart = physicalCalibration.valid && physicalTrackingReady && PhysicalEntryStable && CanStartPhysicalLearning(out _);
-            var captureLabel = physicalAnchorManual ? $"Record {(char)('A' + index)}" : physicalAnchorBusy ? "Restoring..."
+            // Manual points are recorded by the trigger with the controller on the floor, so the
+            // panel button only shows which marker is next.
+            var captureLabel = physicalAnchorManual ? $"Trigger on {(char)('A' + index)}" : physicalAnchorBusy ? "Restoring..."
                 : physicalAnchorCandidate != null ? "Use saved room" : "Retry restore";
-            var canCapture = physicalAnchorManual ? !physicalAnchorBusy && physicalTrackingReady &&
-                physicalPoseStableSince >= 0 && Time.unscaledTime - physicalPoseStableSince >= 0.6f : PhysicalRestoreButtonEnabled;
+            var canCapture = !physicalAnchorManual && PhysicalRestoreButtonEnabled;
             vrStudyStartGate.SetPhysicalEntry(instruction, canStart, physicalLearningSuspended,
                 !physicalCalibration.valid, captureLabel, canCapture, !physicalCalibration.valid && !physicalAnchorManual);
             if (stage != ExperimentStage.Study) vrStudyStartGate.StartButton.Label.text = "RESUME TEST HERE";

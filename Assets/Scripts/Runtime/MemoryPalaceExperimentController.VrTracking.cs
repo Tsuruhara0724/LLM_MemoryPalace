@@ -117,7 +117,8 @@ namespace MemPalaceLLM
 
         private void OnVrStudyTrackingOriginUpdated(XRInputSubsystem subsystem)
         {
-            if (UsesFixedPhysicalFrame)
+            // A kept calibration must also be dropped when the origin changes between studies.
+            if (UsesFixedPhysicalFrame || physicalCalibration.valid)
                 InvalidatePhysicalCalibration("Tracking origin changed. Stop walking and recalibrate the room.");
             vrStudyEntryStableSince = -1f;
             vrStudyOriginChangeUntil = Time.unscaledTime + VrStudyOriginChangeGraceSeconds;

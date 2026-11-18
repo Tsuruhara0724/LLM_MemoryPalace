@@ -1,5 +1,13 @@
 # VR collaboration integration
 
+## 2026-11-18: merge collaboration main through PR #7
+
+- Local pre-update checkpoint: `595ba86`. Upstream: `JeanLucGaffud/MemoryPalace` main at `8db44ec`.
+- Used the shared pilot-source snapshot `bdac96f` to reconcile the separately maintained research and collaboration histories. The resulting merge retains both parent histories for later updates.
+- Integrated two-point right-controller floor capture, optional C verification, session-long calibration, interruption pausing, recenter invalidation and tracking-origin handling, including the prerequisite calibration changes.
+- Preserved the local default room and its GUID, furniture, saved scene settings, 10.5 x 5 m usable area, zero marker inset, saved-profile zero-inset compatibility and BirdView round comparison. A=(0,0), B=(10.5,0), C=(0,5); the upstream 0.5 m marker inset does not replace these local measurements.
+- Unity compilation succeeded. Outside Play Mode, 15 offline check groups passed, including physical-room and saved-profile checks. The pre-existing preparation exposure assertion still fails with `SkipExposureForTesting` enabled. No headset/controller capture, Air Link recovery or native recenter event was verified on hardware.
+
 ## 2026-11-18: JL PR #5
 
 - Personal-repository checkpoint before integration: `bec42af` on `chen/backup-20261118`.

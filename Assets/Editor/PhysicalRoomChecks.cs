@@ -49,6 +49,23 @@ namespace MemPalaceLLM.Editor
             Expect(!c.TryCalibrate(new(.5f, 1, .5f), new(11.5f, 1, .5f), new(.5f, 1, -4.5f), new(12, 6), .5f, .15f, out _),
                 "Wrong side / mirrored C must fail.");
             Expect(!c.TryCalibrate(new(float.NaN, 1, 0), Vector3.one, Vector3.zero, new(12, 6), .5f, .15f, out _), "Invalid tracking cannot calibrate.");
+
+            // Two-point (A, B) controller calibration with the optional C check, in the 10.5 x 5 m room.
+            var size = new Vector2(10.5f, 5f);
+            var turn = Quaternion.Euler(0, 61, 0);
+            var shift = new Vector3(3, 0, -2);
+            Vector3 Floor(Vector3 p) => shift + turn * p + Vector3.up * .05f; // Controller resting on the floor.
+            var two = new FixedRoomCalibration();
+            Expect(two.TryCalibrate(Floor(new(.5f, 0, .5f)), Floor(new(10f, 0, .5f)), size, .5f, .15f, out _) &&
+                   two.verificationError < 0, "A and B alone calibrate; C is optional.");
+            Expect(Vector3.Distance(two.ToRoom(Floor(new(6, 0, 3))), new Vector3(6, 0, 3)) < .06f,
+                "Two-point calibration maps the room 1:1.");
+            Expect(two.TryVerifyMarkerC(Floor(new(.5f, 0, 4.5f)), size, .5f, .15f, out _) && two.valid && two.verificationError < .01f,
+                "A correct C keeps the calibration.");
+            Expect(!two.TryVerifyMarkerC(Floor(new(.5f, 0, -3.5f)), size, .5f, .15f, out var cError) && !two.valid &&
+                   cError.Contains("off by"), "C on the wrong side of A-B invalidates the calibration and reports the error.");
+            Expect(!two.TryCalibrate(Floor(new(.5f, 0, .5f)), Floor(new(11.5f, 0, .5f)), size, .5f, .15f, out var abError) &&
+                   abError.Contains("measured 11.00 m") && abError.Contains("expected 9.50 m"), "A-B errors report measured and expected distances.");
             Expect(!FixedRoomCalibration.InsideSafeRoom(new(.2f, 3), new(12, 6), .5f), "Measured-room margin remains enforced during ghost entry.");
         }
 
@@ -218,6 +235,20 @@ namespace MemPalaceLLM.Editor
                 Expect((bool)Get("voiceRouteInitialPassCompleted") && (bool)Get("voiceRouteSpanishPassCompleted"), "Recovery does not erase either completed round.");
                 Set("physicalPauseStartedAt", Time.unscaledTime - 10);
                 Expect(Mathf.Abs((float)Call("GetStudyElapsedSeconds") - 10) < .05f, "Learning clock freezes at the start of a physical interruption.");
+                // Session-long calibration: losing headset tracking pauses learning but keeps the calibration.
+                calibration.TryCalibrate(new(.5f, 0, .5f), new(11.5f, 0, .5f), new(12, 6), .5f, .15f, out _);
+                Set("physicalLearningSuspended", false); Set("physicalPauseStartedAt", -1f);
+                Call("UpdatePhysicalRoomState");
+                Expect(calibration.valid && (bool)Get("physicalLearningSuspended"),
+                    "Lost headset tracking pauses learning without discarding the calibration.");
+                Call("PreparePhysicalRoomEntry");
+                Expect(calibration.valid && (bool)Get("physicalMappingReapplyPending") && !(bool)Get("physicalLearningSuspended"),
+                    "A new study in the same session keeps the calibration and re-maps the new room.");
+                Call("OnPhysicalRecentered");
+                Expect(!calibration.valid && !(bool)Get("physicalMappingReapplyPending"), "A headset recenter discards the kept calibration.");
+                Call("PreparePhysicalRoomEntry");
+                Expect(!calibration.valid && ((List<Vector3>)Get("physicalCalibrationSamples")).Count == 0,
+                    "Without a valid calibration, a new study starts a fresh A/B calibration.");
                 var prefab = Resources.Load<VrStudyStartGateView>("UI/VrStudyStartGate");
                 var gate = UnityEngine.Object.Instantiate(prefab, root.transform);
                 gate.Initialize(camera, "test", "test", _ => { });
