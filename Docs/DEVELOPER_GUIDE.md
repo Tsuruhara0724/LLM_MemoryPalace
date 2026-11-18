@@ -7,18 +7,18 @@
 
 ## 1. 项目做什么
 
-这是一个 Unity 桌面 / VR 词汇学习实验。PC 负责房间、词汇预筛、自写 / 选择故事、家具匹配；Quest 负责空间学习及后续测验。PC 也可以用于无头显的开发检查。
+这是一个 Unity 桌面 / VR 词汇学习实验。PC 负责房间、词汇预筛、逐词自写 / 生成独立故事、家具匹配；Quest 负责空间学习及后续测验。PC 也可以用于无头显的开发检查。
 
 当前分组由两个因素组成：
 
 | Setup 条件 | 房间来源 | 故事来源 |
 | --- | --- | --- |
 | `1 · Self room / Self story` | 参与者创建熟悉房间 | 参与者写英文故事 |
-| `2 · Self room / LLM story` | 参与者创建熟悉房间 | 从生成故事中选择 |
+| `2 · Self room / LLM story` | 参与者创建熟悉房间 | 阅读每词一条生成故事（10 分钟） |
 | `3 · Example room / Self story` | 预设 `example_room.json` | 参与者写英文故事 |
-| `4 · Example room / LLM story` | 预设 `example_room.json` | 从生成故事中选择 |
+| `4 · Example room / LLM story` | 预设 `example_room.json` | 阅读每词一条生成故事（10 分钟） |
 
-旧设计稿可能包含三条件、无家具 baseline 或 20 分钟学习描述，不应据此操作当前版本。当前计时目标为房间 10 分钟、预筛 5 分钟、故事 10 分钟、匹配 3 分钟、学习 10 分钟；它们不是统一的强制到时跳转。预筛可以超过 5 分钟，直至找到 8 个未知词；房间熟悉和学习等阶段的实际时长会记录，研究者仍需按获批方案控制时长。
+旧设计稿可能包含三条件、无家具 baseline 或 20 分钟学习描述，不应据此操作当前版本。房间建造 / 探索和 Self 写作 / LLM 阅读分别统一为 10 分钟；提前完成不能跳过，到时已完成自动进入下一阶段，未完成的 Self 任务可加时并记录偏差。LLM 生成等待不计入阅读时间。家具匹配不设最低时长，3 分钟仅作提示。VR 学习满 10 分钟且完成任务后可结束，最迟 12 分钟停止学习；记录超过 10 分钟的时长及到上限时未完成的项目。预筛仍以找到 8 个未知词为准。详见 [计时与导出](ISOLATED_MNEMONICS.md#matched-preparation-exposure)。
 
 ## 2. 环境与首次打开
 
@@ -111,7 +111,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tools\Start-ProjectSer
 
 ### 故事 API
 
-前端名称为 **Claude Haiku**、**GPT_Luna**。服务类保留历史文件名 `OllamaLlmService.cs`，但当前请求可走配置的云端接口；不要仅据类名判断必须启动本地模型。
+前端名称为 **Claude**、**GPT_Luna**。Claude 的实际模型由本地配置决定，并记录在导出数据的 `storyModel` 中。服务类保留历史文件名 `OllamaLlmService.cs`，但当前请求可走配置的云端接口；不要仅据类名判断必须启动本地模型。
 
 项目支持以下本地 Resources 配置文件；它们应保持 Git 忽略。使用自己的服务地址和可用模型，不要复制他人的密钥。
 
@@ -156,7 +156,7 @@ Azure 密钥保留在 PC 代理中，不传给 Unity 或 Quest。PC 默认语音
 1. **Setup**：输入 Participant ID，选择四条件之一。正式词表入口为 **Formal 32-Word Pool**。
 2. **房间阶段**：Self room 进入 Builder；Example room 使用 `Assets/Resources/ExampleRooms/example_room.json` 并在 PC 熟悉房间。当前 Builder 至少需要 **9 种不同的有效家具**，不是同一家具的 9 份复制。学习目标仍为 8 词。
 3. **Spanish Pre-test**：从 32 词池筛出 8 个该参与者未知的词。候选顺序与随机种子会记录；不足 8 个不能直接跳过预筛进入研究。
-4. **故事阶段**：Self story 写完整英文故事，按 **Split Story Into Sentences**，逐句检查目标词分类；修改后用 **Refresh Sentence Split**。LLM story 模式生成候选并由参与者选择，不由家具位置决定文本。
+4. **故事阶段**：Self story 每词一个英文输入框；LLM story 每词生成一条独立故事，通过校验后展示全部故事并阅读 10 分钟，再进入家具分配。每条共 10–20 个英文词、1–2 句；取消候选选择与切割分类。两种条件学习时均为 `English (Spanish)`，西语括注使用西语发音。详见 [逐词独立助记](ISOLATED_MNEMONICS.md)。
 5. **Assign Words**：在 PC 点击实际家具模型，再从 2 × 4 词卡选择词。一个词对应一个家具，一个家具对应一个词；已使用词不能重复分配。可 **Clear current assignment** 后重配。完成后使用 **Finish Assignment And Enter VR Study**。
 6. **VR Study**：完成 Ready / **Start learning** 后按路线找家具、点击学习、拍摄场景视图，见下节。
 7. **测验与结果**：完成配置的空间锚点、词图、词义测验，保存 JSON / CSV。Google Form 在之后填写时使用同一个 Session ID 关联，不依靠姓名拼接数据。
@@ -165,11 +165,13 @@ Azure 密钥保留在 PC 代理中，不传给 Unity 或 Quest。PC 默认语音
 
 ### 自写故事：仍然只输入英语
 
-本地变形表支持常见规则 / 不规则动词、复数、比较级等。Split 后可在实际英文表面词后补充对应西语，例如 `forgot (olvidar)`；参与者不需要手写西语。歧义匹配会留下 **Unassigned**，仍需人工确认，不是完整语义分析器。
+本地变形表支持常见规则 / 不规则动词、复数、比较级等。每个输入框已绑定目标词，学习文本在匹配的英文词形后加西语括注，例如 `forgot (olvidar)`。参与者只写英语；词义是否使用准确仍需人工审核。
 
-`originalParticipantStory` 保留原始输入；学习用 `fullStory`、`storySegment` 和 mnemonic 使用标注后文本。不要用显示版本覆盖原始故事。旧会话包能载入，但不会自动获得新标注，需要从 PC 重新 Split / 导出。详情见 [PARTICIPANT_STORY_ENGLISH.md](PARTICIPANT_STORY_ENGLISH.md)。
+`orderedItems[].originalStory` 保留逐词原文，`originalParticipantStory` 保留原文合集；`fullStory` 用空行连接标注后的逐词完整故事，`storySegment` 和 mnemonic 使用同一学习文本。旧会话包原样加载；新材料需在 PC 重新准备并导出。详情见 [PARTICIPANT_STORY_ENGLISH.md](PARTICIPANT_STORY_ENGLISH.md)。
 
-### 当前 VR 是点击学习，不是靠近后自动弹出
+### VR 学习界面与操作
+
+> 当前本地工程使用协作者的 VR/Unity UI 版本。请以[整合说明](VR_COLLABORATION_INTEGRATION.md)为准；下面的按键和屏幕固定卡片说明是整合前存档的行为。
 
 - 靠近并面向正确家具仍高亮；高亮本身不自动弹卡或开始朗读。
 - 用右手射线指向家具模型并按 A，满足距离、顺序和无遮挡条件后打开屏幕固定的学习卡。A 也负责点击 UI 和测试选项；X 在此流程中不绑定操作。
@@ -281,7 +283,7 @@ Builder 视图用 `WASD` 移动、按住鼠标中键旋转、滚轮缩放（`Q` 
 - 英文变形资源：`EnglishInflections.bytes`，可用 `Tools/Build-EnglishInflections.ps1` 重建；保留 `EnglishInflectionsNotice.txt` 许可说明，运行时不需要 Python 或联网。
 - Prompt：改 `MnemonicStoryPrompts.cs` 才影响 Unity。`Docs/MnemonicStoryPromptV2/` 是可分享模板 / schema 和完整框架，运行时不直接读取这些文件。
 
-当前运行管线为规划、成文和至多一次修复；MSF-2.1 完整设计中的四蓝图筛选与独立 Audit 不应当作已接入能力。改 Prompt 要跑兼容性检查，保留词序 / 输出契约与当前预算，并同步说明版本。
+当前运行管线使用 IM-1.0：逐词独立规划、成文和至多一次修复，每词 10–20 英语词、1–2 句；没有连续情节或候选选择。MSF-2.1 目录仅保留为历史设计资料。改 Prompt 要跑兼容性检查，保留词序 / 输出契约与当前预算，并同步说明版本。
 
 协作 ZIP 刻意排除了全部词图 PNG 与 WordAudio。运行时的空白图只用于开发；正式西语词的 `localOnly` 朗读缺文件时会报错，不会自动换成动态云端 TTS。完整学习前，按 [素材清单](THIRD_PARTY_ASSETS.md) 补回授权图像，并从自己的 Azure 账户重新生成词音频或补回已确认可用的音频版本。
 
@@ -308,7 +310,7 @@ Builder 视图用 `WASD` 移动、按住鼠标中键旋转、滚轮缩放（`Q` 
 python -m unittest discover -s Tools/DelayedTestWeb/tests -p "test_*.py"
 ```
 
-再用明确的测试 ID 做 PC 冒烟检查：Builder 放 / 旋转 / 删除 / 撤销、预筛、故事 Split、8 词唯一匹配、学习卡进入 / 退出、朗读完成、截图、完整测验和 JSON / CSV 导出。联网故事与 TTS 会产生请求 / 费用，应使用自己的测试账户，不能用正式参与者数据随意回放。
+再用明确的测试 ID 做 PC 冒烟检查：Builder 放 / 旋转 / 删除 / 撤销、预筛、逐词故事输入与验证、8 词唯一匹配、学习卡进入 / 退出、朗读完成、截图、完整测验和 JSON / CSV 导出。联网故事与 TTS 会产生请求 / 费用，应使用自己的测试账户，不能用正式参与者数据随意回放。
 
 无头显检查能验证逻辑和部分渲染，但不能证明 Quest 帧率、追踪、手柄兼容或不适程度。当前说明不宣称已完成本版本 Quest 实机验收，也不要求每次文档修改都重跑头显研究。
 
@@ -352,7 +354,7 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tools\Export-Collabora
 | Play 很久才进入，重开 Editor 暂时变快 | Console、Editor.log 的耗时阶段、脚本 / 资源刷新、OpenXR 初始化、Meta Quest Link / 当前 XR runtime。不要直接删 Library 或关闭全局 XR 设置当作已定位原因；更改前记录可复现步骤。 |
 | 家具缺失、粉色或形状简化 | 是否安装所需且有许可的素材、Mesh / Material 是否丢失、URP 材质兼容、modelKey 是否一致；程序 fallback 不代表正式素材已正确安装。 |
 | Builder 不能 Done | 是否已放置至少 9 种有效家具，是否超出建房范围；不是需要 9 个学习单词。 |
-| 自写故事没有自动认词 | 先 Split / Refresh，核对英语释义、实际词形和分类；歧义项手动指定，不要求参与者输入西语。 |
+| 自写故事不能继续 | 检查每个词的独立输入框：10–20 词、1–2 句、含英语目标词或支持的词形；根据该框提示修改。无需切割、分类或输入西语。 |
 | 在线生成不可用 | 当前选择的后端、自己的本地 API 配置、模型权限与端点、网络和限额；Ollama 未启动不解释所有云端错误。 |
 | TTS /health 正常却无声 | 真正运行一次 Test Configured Voice；检查 Azure 订阅是否启用、余额、区域 / key、代理错误和系统音量；健康响应不测实际合成权限。 |
 | Quest 无法取包 / 语音 | LAN IP 而非 localhost、同网可达、PC 防火墙、服务绑定、最新导出的 URL；USB 模式检查 adb 授权及 package ID。 |

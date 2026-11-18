@@ -1,0 +1,80 @@
+# Independent per-word stories — IM-1.0
+
+Updated 2026-11-16. Applies to this `MemPalaceLLM` Unity checkout. The room-source × story-source condition IDs, furniture assignment and learning route remain the same. Timing and unavailable assessments at the VR limit are described below.
+
+## Participant workflow
+
+- **Self story:** one English input box per screened word, in screened-word order. Each story contains **10–20 English words total and 1–2 sentences**. Use the English target or a recognized grammatical inflection. Every story should make sense by itself. There is no whole-story input, sentence-splitting operation or sentence-to-word classification.
+- **LLM story:** one set of independent per-word stories is generated and validated, then displayed in a read-only review page for **10 minutes** before furniture assignment. There are no participant candidate choices. Generation waiting does not count toward reading exposure. Network or validation failure stays on the generation page with retry/cancel/back controls.
+- Both sources use the same learning format: **English (Spanish)**. For example, `You forgot your umbrella. Cold rain soaks your hair on the walk home.` becomes `You forgot (olvidar) your umbrella. Cold rain soaks your hair on the walk home.` The inserted Spanish label does not count toward the English word budget.
+- Complete per-word stories, including their second sentence, reach the VR card, subtitle and narration. The existing Azure SSML language spans pronounce formal Spanish targets in `es-ES` inside English narration. Prepared Spanish word clips and their local-only behavior are unchanged.
+- The generic floating instruction card is suppressed on story-writing and generation pages because those pages provide their own instructions and readiness feedback.
+
+## Matched preparation exposure
+
+Room building and prepared-room exploration each require 600 seconds. Participant story writing and LLM story reading each require another 600 seconds. Early completion cannot skip the remaining time. At the deadline a ready phase advances automatically; unfinished participant work stays editable, with a visible overtime counter, until the participant meets the existing requirements and explicitly continues. No missing furniture or stories are silently filled in. Standalone room editing outside a participant session remains untimed.
+
+Furniture matching has **no enforced time limit or minimum**; the existing three-minute display is only guidance. VR learning begins when the participant presses **Start learning**, has a ten-minute minimum, and stops at **twelve minutes** at the latest. Normal completion between ten and twelve minutes still requires the existing route and snapshot requirements. The twelve-minute limit ends learning even if those requirements remain incomplete; the excess over ten minutes and unfinished work are recorded.
+
+At the VR limit, the immediate test uses available material. Missing spatial options are listed in `studyExposureTiming.unavailableSpatialWords`. If fewer than three spatial options exist, `spatialAssessmentUnavailable` marks that block as unavailable and the word-image block starts. The participant is not sent back to learning to collect more snapshots, and missing spatial responses are not fabricated as incorrect answers.
+
+`roomExposureTiming` and `storyExposureTiming` are additive records in session JSON and Quest packages. They store activity, target/actual/overtime seconds, whether the deadline was reached, whether work was incomplete at that deadline, completion status, and deviation reason. Recall CSV repeats the timing columns on each response row. Existing `roomPhaseDurationSeconds` and `storyAuthoringDurationSeconds` retain actual durations; the latter measures writing or reading, not model waiting. `llmGenerationDurationSeconds` records generation/retry waiting separately. Completed timing records are copied into Quest imports and never restarted there. Older packages have no timing records and remain readable.
+
+`studyExposureTiming` additionally records `maximumSeconds = 720`, `maximumReached`, and `incompleteAtMaximum`, with the cap flags repeated in CSV. Actual VR learning and overtime are frozen when learning ends. The generated stories' per-word originals are preserved when furniture assignments are finalized, as well as in subsequent Quest packages.
+
+Actual durations include frame scheduling delay instead of being rounded down to exactly 600 seconds. `requirements_incomplete_at_deadline` identifies permitted overtime; a processing delay over one second or a failed automatic room save is distinguished from unfinished participant work. Generation cannot count as reading time, and study/package readiness cannot bypass an unfinished story exposure period.
+
+These timing rules describe normal experimental mode. The locally added `SkipExposureForTesting` switch is intentionally left under the researcher's control. With that switch enabled, the timing gates and automatic deadline processing are bypassed; the normal timing-gate checks are intended for runs with the bypass disabled.
+
+## Generation contract
+
+`Assets/Scripts/Services/MnemonicStoryPrompts.cs` constructs IM-1.0 requests. The planner produces one independent event and cue per target; it does not create a shared goal or causal chain. The writer returns raw English:
+
+```json
+{"items":[{"word":"olvidar","storySegment":"You forgot your umbrella. Cold rain soaks your hair on the walk home."}]}
+```
+
+The application validates exact target identifiers, coverage, duplicates, target English forms, length, sentence count, manual annotations and obvious cross-story starts. It derives order from the input word list and adds the Spanish label locally. It never recovers new material by splitting `fullStory` or silently inserting generic fallback sentences. One repair pass is allowed; valid original items are retained even if the repair model rewrites them. These deterministic checks do not establish semantic accuracy or human memory benefits; review generated material separately.
+
+`IsolatedMnemonicStories` provides shared validation and assembly for Self and LLM. Apostrophes and internal hyphens count as part of one word. Original per-word input is retained exactly, including whitespace; learning text trims only its surrounding whitespace. The target's first matched English form is annotated once. The existing inflection-matching limitations still apply.
+
+## Data and compatibility
+
+Additive fields:
+
+- `StorySessionData.contentMode = "isolated_mnemonic"`.
+- `StorySessionData.promptVersion = "IM-1.0"` for LLM material; empty for participant input.
+- `orderedItems[].originalStory`: exact per-word English input before annotation.
+
+`storyTextFormatVersion` remains `english-span-es-v1`. `storySegment` is the authoritative complete learning story for each word. `fullStory` joins those stories with a blank line and remains available to existing package/export readers. `originalParticipantStory` joins exact participant drafts; `originalStory` preserves their explicit boundaries. Legacy candidate export fields are empty / `-1`, indicating that no selection was administered.
+
+Old packages with a continuous `fullStory` and no new fields remain readable; they are not revalidated against the new word limits or rewritten. VR package copying preserves new metadata and per-word originals.
+
+## Delayed tests
+
+`Tools/DelayedTestWeb` continues to read the exact saved `storySession.fullStory`. Blank lines preserve independent story boundaries in both online review and offline packages. The baseline typed test must finish before online story disclosure; story review, furniture matching and the subsequent word retest retain their existing order and scoring. Original export files are not rewritten.
+
+The offline exporter now inserts its download button next to the result receipt; the old score-grid insertion point was removed by an earlier page update. No participant score display is reintroduced.
+
+`Study1_TextWeb` and the separate `MemoryPalace-JeanLuc` checkout are outside this change.
+
+## Verification
+
+Outside Play Mode run **Tools > Memory Palace > Run Project Checks**, including the updated prompt/parser and participant/package checks. Tests cover both sentence preservation, raw input retention, exact input-to-word mapping, invalid-entry blocking, repair preservation and legacy JSON loading. Use Play Mode with synthetic data to check the Canvas input bindings and automatic LLM transition; do not export a synthetic fixture as participant material.
+
+```powershell
+python -m unittest discover -s Tools/DelayedTestWeb/tests -p "test_*.py"
+.local-tts/azure-venv/Scripts/python.exe -m unittest discover -s Tools/LocalTtsServer/tests -p "test_*.py"
+node Tools/DelayedTestWeb/tests/test_frontend.js
+```
+
+The SSML checks verify language markup and exact text preservation without calling Azure. Headset rendering, actual audio pronunciation and learning efficacy require their respective live checks; offline tests do not establish them.
+
+Verified on 2026-11-16 in Unity 6000.3.12f1:
+
+- Compilation and the complete project offline checks passed.
+- All 25 delayed-test Python tests, the delayed-test frontend check, and both SSML language tests passed.
+- The live Canvas check created eight per-word inputs, blocked invalid entries, retained two-sentence stories and exact originals, and continued only after all entries passed. The retired floating instruction card no longer covered the authoring-page heading.
+- Normal-mode timing checks passed before the local testing bypass was enabled. Play Mode checks used synthetic data and advanced the phase start timestamps to exercise boundaries: eight read-only LLM stories were shown, generation waiting was excluded, early continuation was blocked, room exploration and reading advanced at 600 seconds, and participant writing remained editable after a missed deadline with 37 seconds of overtime preserved in its Quest package.
+- The VR boundary check stopped an incomplete synthetic learning session at 720 seconds, recorded 120 seconds of overtime and eight missing spatial options, and entered the word-image test without returning to learning or exporting participant results. This checks the transition logic; it is not a twelve-minute headset trial.
+- Before timed review was added, a synthetic eight-word request through the configured provider using `claude-fable-5-1` produced eight independent stories of 14–17 English words, passed validation without repair, received local Spanish annotations, and reached furniture assignment. This was a single connectivity/workflow sample, not a quality or memory-effectiveness benchmark. The disposable Play Mode session was stopped without exporting participant results. The current flow inserts timed reading before assignment.

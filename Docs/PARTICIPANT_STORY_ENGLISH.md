@@ -2,17 +2,16 @@
 
 中文 | [English](PARTICIPANT_STORY_ENGLISH.en.md)
 
-
-参与者仍然只写英语，不需要输入西班牙语，也不需要把句子强行改成英文原形。LLM 故事 Prompt 不变。
+当前流程：[IM-1.0 逐词独立助记](ISOLATED_MNEMONICS.md)。
 
 ## 使用流程
 
-1. 正常写完整英文故事，点击 **Split Story Into Sentences**。
-2. 系统按英文原词或已知词形推断对应词。句子同时匹配多个目标词时保持 Unassigned，由参与者确认。每个句子仍需有一个分配，每个目标词仍需有匹配的英文句子。
-3. 下方 preview 显示学习版，如 `I forgot (olvidar) the key.`；上方输入框和拆出的原始英文句子不变。
-4. 确认后继续家具分配及 VR Study。学习故事、分词路线段、朗读/字幕解析和新会话包使用同一份已加括注的文本。
+1. 每个目标词有一个英文输入框；各写一条独立故事，共 10–20 个英文词、1–2 句。
+2. 每框校验自己的目标词、字数和句数；不再切割句子或手动分类。
+3. 预览在第一次匹配到的实际英文词形后添加西语，例如 `forgot (olvidar)`。保留 `forgot`、`children` 等词形，不覆盖输入原文。
+4. 全部填写有效后进入家具分配。VR、字幕、朗读读取完整逐词故事，包括第二句；西语括注继续使用现有西语语言标记发音。
 
-每个目标词只在它已分配句子中的第一次实际匹配处加一次括注，保留 `forgot`、`children` 等原始英文形式、大小写、句子内容及句子顺序。重复 finalize/preview 不应叠加同一括注。用户重新 Split 或改分配后，会从英文原文重新生成 preview，而不是编辑已加括注的文本。
+LLM 条件也复用相同的英语标注流程，每词生成一条，不提供候选选择。重复预览或确认不会叠加括注。
 
 ## 识别范围及限制
 
@@ -25,9 +24,7 @@
 
 ## 文本、导出与兼容性
 
-`StorySessionData.originalParticipantStory` 保存参与者输入的原文，包括原有空白/换行。`fullStory` 是按原句序生成的学习版，空白按现有 Split 结果规范化；`orderedItems[*].storySegment` 与 `MnemonicItemData.mnemonic` 为学习版路线段。既有按目标词分组的路线规则不变。
-
-`storyTextFormatVersion` 为 `english-span-es-v1`。这两个附加字段会随 VR package 和实验 JSON 导出保留；旧数据缺少字段时仍可加载。旧会话包不会被偷偷改写；使用新功能须重新确认故事、导出会话包。Quest 使用新逻辑须构建包含新代码与 Resource 的 APK，本次不进行 Quest 实机测试。
+`orderedItems[].originalStory` 精确保留每词英文原文及空白；`originalParticipantStory` 为参与者原文合集。`storySegment` 为完整的逐词学习文本，`fullStory` 用空行连接这些文本以兼容旧读取器和延迟测验。内容模式为 `isolated_mnemonic`，标注版本仍为 `english-span-es-v1`。新增字段随 VR 会话包和 JSON 导出保留。旧包原样加载，不自动改写；Quest 需要重新构建包含新代码的 APK。
 
 ## 离线数据与重建
 
@@ -41,6 +38,6 @@
 
 ## 检查
 
-非 Play 状态运行 Unity 菜单 **Tools > Memory Palace > Check Participant Story English**。检查规则/不规则词形、误匹配防护、只标注第一次出现、原文保留、自动分类/歧义、路线顺序、JSON 往返、旧格式加载、VR package 和朗读段解析。不进行网络请求、音频播放或 XR 初始化；此类工程检查不验证学习效果。
+非 Play 状态运行 Unity 菜单 **Tools > Memory Palace > Check Participant Story English**。检查规则/不规则词形、误匹配防护、只标注第一次出现、原文保留、逐词输入校验、固定词序、JSON 往返、旧格式加载、VR package 和朗读段解析。不进行网络请求、音频播放或 XR 初始化；此类工程检查不验证学习效果。
 
-已在独立最小 Unity 项目中通过 **109 项**检查，完整 Runtime C# 编译通过（仅有原有未使用字段警告）。最终日志为忽略目录 `.utmp/participant-story-english-final.log`。同时核对了既有本地 Azure 混合语言 SSML 包装：它按西语目标词本身匹配，不依赖括注方向，无需为 `English (Spanish)` 修改该服务。未进行实时语音请求或 Quest 实机测试。
+历史标注功能验证：在独立最小 Unity 项目中通过 **109 项**检查，完整 Runtime C# 编译通过（仅有原有未使用字段警告）。最终日志为忽略目录 `.utmp/participant-story-english-final.log`。同时核对了既有本地 Azure 混合语言 SSML 包装：它按西语目标词本身匹配，不依赖括注方向，无需为 `English (Spanish)` 修改该服务。未进行实时语音请求或 Quest 实机测试。

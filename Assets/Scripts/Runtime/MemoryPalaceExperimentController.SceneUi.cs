@@ -10,8 +10,17 @@ namespace MemPalaceLLM
 {
     public sealed partial class MemoryPalaceExperimentController
     {
-        private readonly List<MemoryPalaceSentenceAssignmentRow> sceneUiSentenceRows = new();
+        private sealed class WordStoryInputRow
+        {
+            public GameObject Root;
+            public InputField Input;
+            public Text Label;
+            public Text Feedback;
+        }
+        private readonly List<WordStoryInputRow> sceneUiWordStoryRows = new();
         private bool sceneUiEventsBound;
+        private Button sceneUiStudyMovementButton;
+        private Text sceneUiStudyMovementLabel;
 
         private bool IsEditableSceneUiActive()
         {
@@ -55,6 +64,7 @@ namespace MemPalaceLLM
             BindButton("Setup_ReloadExample", ReloadDefaultRoomForSetup);
             BindButton("Setup_Researcher", SwitchToLegacyUi);
             BindButton("Common_LegacyUi", SwitchToLegacyUi);
+            AddVignetteTestEntryButton();
 
             BindButton("Room_ModeFloor", () => SetGridEditorMode(GridEditorMode.Floor));
             BindButton("Room_ModeWall", () => SetGridEditorMode(GridEditorMode.Wall));
@@ -90,22 +100,13 @@ namespace MemPalaceLLM
 
             BindButton("Generation_Cancel", CancelMnemonicGeneration);
             BindButton("Generation_Retry", RetryLlmStoryGeneration);
-            BindButton("Generation_Confirm", ConfirmSelectedLlmStory);
             BindButton("Generation_Back", ReturnFromGenerationToSetup);
-            for (var i = 0; i < LlmStoryCandidateCount; i++)
-            {
-                var captured = i;
-                BindButton($"Generation_Copy_{i}", () => CopyLlmStoryCandidateToClipboard(captured));
-                BindButton($"Generation_Select_{i}", () => SelectLlmStoryCandidateFromSceneUi(captured));
-            }
 
-            BindInput("Story_FullText", HandleSceneUiStoryTextChanged);
-            BindButton("Story_Split", RefreshParticipantStorySentencesFromFullText);
-            BindButton("Story_ClearAssignments", ClearParticipantStorySentenceAssignments);
-            BindButton("Story_Continue", FinalizeParticipantStory);
+            BindButton("Story_Continue", CompleteStoryExposure);
             BindButton("Story_Back", ReturnToSetupFromSceneUi);
 
             BindButton("Assignment_Clear", ClearSelectedFurnitureAssignment);
+            AddSceneUiStudyMovementChoice();
             BindButton("Assignment_EnterStudy", () => FinalizeSelfChoiceAndEnterStudy());
             BindButton("Assignment_Leave", LeaveFurnitureAssignmentFromSceneUi);
             for (var i = 0; i < RandomAdvancedWordCount; i++)
@@ -159,6 +160,44 @@ namespace MemPalaceLLM
             }
         }
 
+        private void AddSceneUiStudyMovementChoice()
+        {
+            var entry = editableSceneUi.Get<Button>("Assignment_EnterStudy");
+            if (entry == null)
+            {
+                return;
+            }
+
+            // Reuse the existing operator UI's sizing and style without rebaking the scene.
+            sceneUiStudyMovementButton = Instantiate(entry, entry.transform.parent);
+            sceneUiStudyMovementButton.name = "Assignment_StudyMovement";
+            sceneUiStudyMovementButton.transform.SetSiblingIndex(entry.transform.GetSiblingIndex());
+            sceneUiStudyMovementLabel = sceneUiStudyMovementButton.GetComponentInChildren<Text>(true);
+            if (sceneUiStudyMovementLabel != null)
+            {
+                sceneUiStudyMovementLabel.name = "Assignment_StudyMovementLabel";
+            }
+            sceneUiStudyMovementButton.onClick = new Button.ButtonClickedEvent();
+            sceneUiStudyMovementButton.onClick.AddListener(() =>
+            {
+                vrStudyMovement = UsesStandingVrStudy ? VrStudyMovement.ControllerSeated : VrStudyMovement.PhysicalStanding;
+                RefreshSceneUiStudyMovementChoice();
+            });
+            RefreshSceneUiStudyMovementChoice();
+        }
+
+        private void RefreshSceneUiStudyMovementChoice()
+        {
+            if (sceneUiStudyMovementButton != null)
+            {
+                sceneUiStudyMovementButton.interactable = !isPreparingVoiceAudioBeforeStudy;
+            }
+            if (sceneUiStudyMovementLabel != null)
+            {
+                sceneUiStudyMovementLabel.text = VrStudyMovementLabel + "\n(Click to change)";
+            }
+        }
+
         private void BindInput(string objectName, Action<string> callback)
         {
             var input = editableSceneUi.Get<InputField>(objectName);
@@ -194,16 +233,15 @@ namespace MemPalaceLLM
                 BindEditableSceneUiEvents();
             }
 
-            HandleSceneUiKeyboardShortcuts();
-
-            var hideForHeadset = IsVrParticipantViewActive();
-            editableSceneUi.SetInterfaceVisible(!hideForHeadset);
-            if (hideForHeadset)
+            var hideDesktopInterface = IsVrParticipantViewActive();
+            editableSceneUi.SetInterfaceVisible(!hideDesktopInterface);
+            if (hideDesktopInterface)
             {
                 return;
             }
 
-            editableSceneUi.ShowOnlyStage("Stage_" + stage);
+            HandleSceneUiKeyboardShortcuts();
+            editableSceneUi.ShowOnlyStage("Stage_" + (stage == ExperimentStage.StoryReview ? ExperimentStage.StoryAuthoring : stage));
             editableSceneUi.ApplyLegacyStageTheme(stage);
             editableSceneUi.SetText("Common_Title", GetSceneUiHeaderTitle());
             editableSceneUi.SetText("Common_Status", GetSceneUiHeaderSubtitle());
@@ -227,6 +265,7 @@ namespace MemPalaceLLM
                 case ExperimentStage.Generation:
                     RefreshSceneUiGeneration();
                     break;
+                case ExperimentStage.StoryReview:
                 case ExperimentStage.StoryAuthoring:
                     RefreshSceneUiStoryAuthoring();
                     break;
@@ -258,8 +297,9 @@ namespace MemPalaceLLM
                 ExperimentStage.RoomBuilder => "Create your memory room",
                 ExperimentStage.RoomFamiliarization => "Explore the room",
                 ExperimentStage.PreTest => "Vocabulary baseline",
-                ExperimentStage.Generation => "Choose a story route",
-                ExperimentStage.StoryAuthoring => "Write the story route",
+                ExperimentStage.Generation => "Prepare per-word stories",
+                ExperimentStage.StoryReview => "Read per-word stories",
+                ExperimentStage.StoryAuthoring => "Write per-word stories",
                 ExperimentStage.SelfAuthoring => "Map words to landmarks",
                 ExperimentStage.Study => "Walk the memory route",
                 ExperimentStage.Recall => "Immediate recall",
@@ -277,8 +317,9 @@ namespace MemPalaceLLM
                 ExperimentStage.RoomBuilder => $"Shape a familiar place, then add at least {MinimumGridFurnitureTypeCount} distinct landmarks.",
                 ExperimentStage.RoomFamiliarization => "Learn the prepared room before the vocabulary task begins.",
                 ExperimentStage.PreTest => "Spanish → English screening · no correctness feedback is shown.",
-                ExperimentStage.Generation => "Compare three complete stories and select one unchanged.",
-                ExperimentStage.StoryAuthoring => "Create one continuous story and connect every sentence to a target word.",
+                ExperimentStage.Generation => "Preparing one independent English story per word. Reading time starts after generation.",
+                ExperimentStage.StoryReview => "Read every story during the full 10-minute period.",
+                ExperimentStage.StoryAuthoring => "Write a separate 10–20-word story in each target word's box.",
                 ExperimentStage.SelfAuthoring => "Give every target word one unique furniture landmark.",
                 ExperimentStage.Study => "Follow the guided route and encode each word–landmark association.",
                 ExperimentStage.Recall => "Complete the immediate post-test without returning to the study material.",
@@ -325,6 +366,10 @@ namespace MemPalaceLLM
             {
                 editableSceneUi.SetSelected($"Setup_Condition{i + 1}", (int)condition == i);
                 editableSceneUi.SetInteractable($"Setup_Condition{i + 1}", !playSessionActive);
+                var button = editableSceneUi.Get<Button>($"Setup_Condition{i + 1}");
+                var label = button == null ? null : button.GetComponentInChildren<Text>();
+                if (label != null) label.text = label.text.Replace("CHOOSE AI STORY", "AI STORIES")
+                    .Replace("WRITE STORY", "WRITE STORIES");
             }
 
             editableSceneUi.SetText("Setup_ConditionDescription", GetSimpleSetupConditionDescription());
@@ -372,7 +417,7 @@ namespace MemPalaceLLM
             editableSceneUi.SetVisible("Room_OptionsGroup", showRoomBuilderOptions);
             editableSceneUi.SetVisible("Room_FurnitureSection", gridEditorMode == GridEditorMode.Furniture);
             editableSceneUi.SetText("Room_HudTitle", GetGridBuilderStepTitle());
-            editableSceneUi.SetText("Room_HudHint", GetGridBuilderViewportHint());
+            editableSceneUi.SetText("Room_HudHint", roomExposureTiming == null ? GetGridBuilderViewportHint() : ExposureTimerText(roomExposureTiming, roomPhaseStartTime));
 
             for (var i = 0; i < 4; i++)
             {
@@ -404,20 +449,19 @@ namespace MemPalaceLLM
 
             var canComplete = HasMinimumGridFurnitureTypes(out _) && TryValidateSelfRoomBuildArea(out _);
             editableSceneUi.SetInteractable("Room_ModeSelect", HasMinimumGridFurnitureTypes(out _));
-            editableSceneUi.SetInteractable("Room_Done", canComplete);
+            editableSceneUi.SetInteractable("Room_Done", canComplete && CanFinishRoomExposure());
             editableSceneUi.SetText(
                 "Room_DoneLabel",
-                canComplete
+                !CanFinishRoomExposure() ? "Use the full 10 minutes" : canComplete
                     ? playSessionActive && ConditionUsesSelfRoom() ? "Complete room  →" : "Save completed room"
                     : remainingTypeCount > 0 ? $"Place {remainingTypeCount} more landmark{(remainingTypeCount == 1 ? string.Empty : "s")}" : "Finish the room outline");
         }
 
         private void RefreshSceneUiFamiliarization()
         {
-            var elapsed = Time.unscaledTime - roomPhaseStartTime;
-            editableSceneUi.SetText(
-                "Familiarization_Timer",
-                $"Target 10:00 | Elapsed {FormatPhaseTime(elapsed)} | Remaining {FormatPhaseTime(RoomPhaseTargetSeconds - elapsed)}");
+            editableSceneUi.SetText("Familiarization_Timer", ExposureTimerText(roomExposureTiming, roomPhaseStartTime));
+            editableSceneUi.SetText("Familiarization_Instructions", "WASD: move | Right mouse drag: look. Explore the furniture and layout for 10 minutes. The pre-test starts automatically when time ends.");
+            editableSceneUi.SetInteractable("Familiarization_Done", RoomExposureTimeComplete());
         }
 
         private void RefreshSceneUiPreTest()
@@ -451,122 +495,110 @@ namespace MemPalaceLLM
 
         private void RefreshSceneUiGeneration()
         {
-            var elapsed = Time.unscaledTime - storyAuthoringStartTime;
-            editableSceneUi.SetText(
-                "Generation_Timer",
-                $"Target 10:00 | Elapsed {FormatPhaseTime(elapsed)} | Remaining {FormatPhaseTime(StoryPhaseTargetSeconds - elapsed)}");
+            editableSceneUi.SetText("Generation_Title", "Preparing independent stories");
+            editableSceneUi.SetText("Generation_Intro", "One English story per word: 10–20 words, 1–2 sentences. Read all stories for 10 minutes after generation finishes.");
+            editableSceneUi.SetText("Generation_Timer", $"Generation wait {FormatPhaseTime(ExposureElapsed(llmGenerationStartTime))} · Reading timer has not started");
             editableSceneUi.SetVisible("Generation_ProgressGroup", isGenerating);
-            editableSceneUi.SetText(
-                "Generation_Progress",
-                $"Generating candidate {Mathf.Min(llmStoryCandidateGenerationIndex + 1, LlmStoryCandidateCount)} / {LlmStoryCandidateCount}\n{statusMessage}");
+            editableSceneUi.SetText("Generation_Progress", statusMessage);
             editableSceneUi.SetText("Generation_Error", generationError ?? string.Empty);
-            for (var i = 0; i < LlmStoryCandidateCount; i++)
-            {
-                var available = i < llmStoryCandidates.Count;
-                editableSceneUi.SetVisible($"Generation_Card_{i}", available);
-                if (!available)
-                {
-                    continue;
-                }
-
-                editableSceneUi.SetText(
-                    $"Generation_Story_{i}",
-                    FormatStoryAsSentenceParagraphs(llmStoryCandidates[i]?.fullStory));
-                editableSceneUi.SetText(
-                    $"Generation_SelectLabel_{i}",
-                    selectedLlmStoryCandidateIndex == i ? "Selected" : $"Select Story {i + 1}");
-                editableSceneUi.SetSelected($"Generation_Select_{i}", selectedLlmStoryCandidateIndex == i);
-            }
-
-            editableSceneUi.SetInteractable(
-                "Generation_Confirm",
-                !isGenerating && selectedLlmStoryCandidateIndex >= 0 && selectedLlmStoryCandidateIndex < llmStoryCandidates.Count);
-            editableSceneUi.SetVisible("Generation_Retry", !isGenerating && llmStoryCandidates.Count == 0);
+            // Old scene-authored controls are hidden; no scene rebake is required.
+            for (var i = 0; i < 3; i++) editableSceneUi.SetVisible($"Generation_Card_{i}", false);
+            editableSceneUi.SetVisible("Generation_Confirm", false);
+            editableSceneUi.SetVisible("Generation_Retry", !isGenerating);
+            var retry = editableSceneUi.Get<Button>("Generation_Retry");
+            if (retry != null && retry.GetComponentInChildren<Text>() != null)
+                retry.GetComponentInChildren<Text>().text = "Retry Generation";
         }
 
         private void RefreshSceneUiStoryAuthoring()
         {
-            editableSceneUi.SetText("Story_Intro", "Write in English; common inflected forms are accepted. Split and confirm each sentence's target. Spanish labels are added automatically for study, not to your input.");
-            var elapsed = Time.unscaledTime - storyAuthoringStartTime;
-            editableSceneUi.SetText(
-                "Story_Timer",
-                $"Target 10:00 | Elapsed {FormatPhaseTime(elapsed)} | Remaining {FormatPhaseTime(StoryPhaseTargetSeconds - elapsed)}");
-            editableSceneUi.SetText(
-                "Story_TargetWords",
-                activeWordSet?.words == null ? string.Empty : BuildHighlightedParticipantStoryTargetList(activeWordSet.words));
-            editableSceneUi.SetInputText("Story_FullText", participantFullStoryText);
-            editableSceneUi.SetText(
-                "Story_SplitStatus",
-                participantStorySentences.Count == 0
-                    ? "Write the complete story, then split it into sentences."
-                    : $"Detected {participantStorySentences.Count} sentence(s); assigned {CountParticipantAssignedSentences()} / {participantStorySentences.Count}.");
-            editableSceneUi.SetText("Story_SplitLabel", participantStorySentences.Count == 0
-                ? "Split Story Into Sentences"
-                : "Refresh Sentence Split");
-            editableSceneUi.SetInteractable("Story_Split", !string.IsNullOrWhiteSpace(participantFullStoryText));
-            editableSceneUi.SetInteractable("Story_ClearAssignments", participantStorySentences.Count > 0);
-            editableSceneUi.SetInteractable("Story_Continue", AreParticipantStorySegmentsComplete());
-            editableSceneUi.SetText("Story_Readiness", AreParticipantStorySegmentsComplete() ? "Story ready." : GetParticipantStoryReadinessHint());
-            RefreshSceneUiSentenceRows();
-
-            var preview = new StringBuilder();
-            if (activeWordSet?.words != null)
-            {
-                for (var i = 0; i < activeWordSet.words.Count; i++)
-                {
-                    var word = activeWordSet.words[i];
-                    var segment = BuildParticipantStorySegmentForWord(i);
-                    preview.Append(GetParticipantStoryTargetWord(word));
-                    preview.Append(" (Spanish: ");
-                    preview.Append(word.word);
-                    preview.Append(")\n");
-                    preview.AppendLine(string.IsNullOrWhiteSpace(segment) ? "No sentence assigned yet." : ParticipantStoryEnglish.AnnotateFirst(segment, word));
-                    preview.AppendLine();
-                }
-            }
-            editableSceneUi.SetText("Story_Preview", preview.ToString());
+            var reading = stage == ExperimentStage.StoryReview;
+            editableSceneUi.SetText("Story_Title", reading ? "Read one independent story per word" : "Write one independent story per word");
+            editableSceneUi.SetText("Story_Intro", reading
+                ? "Read all stories for 10 minutes. Furniture assignment starts automatically when time ends."
+                : "Use 10–20 English words and 1–2 sentences per box. Use the full 10 minutes; completed stories advance automatically. Unfinished work may continue with extra time recorded.");
+            editableSceneUi.SetText("Story_Timer", ExposureTimerText(storyExposureTiming, storyAuthoringStartTime));
+            foreach (var name in new[] { "Story_FullText", "Story_ActionGrid", "Story_Split", "Story_ClearAssignments",
+                         "Story_SplitStatus", "Story_SentenceTemplate", "Story_Preview", "Story_TargetWords" })
+                editableSceneUi.SetVisible(name, false);
+            RefreshSceneUiWordStoryRows();
+            var ready = reading || AreParticipantStorySegmentsComplete();
+            editableSceneUi.SetInteractable("Story_Continue", ready && StoryExposureTimeComplete());
+            editableSceneUi.SetText("Story_Readiness", !StoryExposureTimeComplete()
+                ? "Continue reading or writing until the 10-minute period ends."
+                : ready ? "Ready to continue. Extra time is recorded." : GetParticipantStoryReadinessHint());
         }
 
-        private void RefreshSceneUiSentenceRows()
+        private void RefreshSceneUiWordStoryRows()
         {
+            EnsureParticipantWordStoryShape();
             var container = editableSceneUi.GetTransform("Story_SentenceRows");
-            var template = editableSceneUi.Get<MemoryPalaceSentenceAssignmentRow>("Story_SentenceTemplate");
-            if (container == null || template == null)
+            var inputTemplate = editableSceneUi.Get<InputField>("Story_FullText");
+            var labelTemplate = editableSceneUi.Get<Text>("Story_TargetWords");
+            if (container == null || inputTemplate == null || labelTemplate == null) return;
+            // Remove retired section captions in scenes baked before the per-word workflow.
+            foreach (var label in container.parent.GetComponentsInChildren<Text>(true))
+                if (label.text == "Classify each sentence" || label.text == "Word segment preview" || label.text == "English target words")
+                    label.gameObject.SetActive(false);
+            while (sceneUiWordStoryRows.Count < participantWordStories.Count)
             {
-                return;
+                var index = sceneUiWordStoryRows.Count;
+                var root = new GameObject("Story_WordRow_" + index, typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
+                root.transform.SetParent(container, false);
+                var layout = root.GetComponent<VerticalLayoutGroup>();
+                layout.spacing = 6f;
+                layout.padding = new RectOffset(6, 6, 8, 8);
+                layout.childControlWidth = layout.childControlHeight = true;
+                layout.childForceExpandWidth = true;
+                layout.childForceExpandHeight = false;
+                root.GetComponent<LayoutElement>().preferredHeight = 210f;
+                var label = Instantiate(labelTemplate, root.transform);
+                label.name = "Story_WordLabel_" + index;
+                label.gameObject.SetActive(true);
+                label.color = new Color(0.46f, 0.80f, 0.80f, 1f);
+                label.GetComponent<LayoutElement>().preferredHeight = 28f;
+                var input = Instantiate(inputTemplate, root.transform);
+                input.name = "Story_WordInput_" + index;
+                input.gameObject.SetActive(true);
+                input.lineType = InputField.LineType.MultiLineNewline;
+                input.characterLimit = 600;
+                input.GetComponent<LayoutElement>().preferredHeight = 88f;
+                input.onValueChanged = new InputField.OnChangeEvent();
+                input.onEndEdit = new InputField.EndEditEvent();
+                input.onValueChanged.AddListener(value => { if (stage == ExperimentStage.StoryAuthoring) SetParticipantWordStory(index, value); });
+                if (input.placeholder is Text placeholder) placeholder.text = "Write a separate English scene for this word…";
+                var feedback = Instantiate(labelTemplate, root.transform);
+                feedback.name = "Story_WordFeedback_" + index;
+                feedback.gameObject.SetActive(true);
+                feedback.fontSize = 15;
+                feedback.fontStyle = FontStyle.Normal;
+                feedback.supportRichText = false;
+                feedback.color = input.textComponent.color;
+                feedback.GetComponent<LayoutElement>().preferredHeight = 60f;
+                sceneUiWordStoryRows.Add(new WordStoryInputRow { Root = root, Input = input, Label = label, Feedback = feedback });
             }
-
-            while (sceneUiSentenceRows.Count < participantStorySentences.Count)
+            for (var i = 0; i < sceneUiWordStoryRows.Count; i++)
             {
-                var row = Instantiate(template, container);
-                row.name = "Story_SentenceRuntime_" + sceneUiSentenceRows.Count;
-                row.gameObject.SetActive(true);
-                sceneUiSentenceRows.Add(row);
-            }
-
-            var optionLabels = new List<string> { "Unassigned" };
-            if (activeWordSet?.words != null)
-            {
-                for (var i = 0; i < activeWordSet.words.Count; i++)
+                var row = sceneUiWordStoryRows[i];
+                var visible = i < participantWordStories.Count;
+                row.Root.SetActive(visible);
+                if (!visible) continue;
+                var word = activeWordSet.words[i];
+                row.Label.text = $"{i + 1}. {EscapeRichText(GetParticipantStoryTargetWord(word))}";
+                var reading = stage == ExperimentStage.StoryReview;
+                row.Input.readOnly = reading;
+                if (reading)
                 {
-                    optionLabels.Add(GetParticipantStoryTargetWord(activeWordSet.words[i]));
+                    var item = currentStory.orderedItems[i];
+                    if (row.Input.text != item.storySegment) row.Input.SetTextWithoutNotify(item.storySegment);
+                    row.Feedback.text = $"{IsolatedMnemonicStories.CountWords(item.originalStory)} English words";
+                    continue;
                 }
-            }
-
-            EnsureParticipantStorySentenceAssignmentShape();
-            for (var i = 0; i < sceneUiSentenceRows.Count; i++)
-            {
-                var visible = i < participantStorySentences.Count;
-                sceneUiSentenceRows[i].gameObject.SetActive(visible);
-                if (visible)
-                {
-                    sceneUiSentenceRows[i].Configure(
-                        i,
-                        participantStorySentences[i],
-                        optionLabels,
-                        participantStorySentenceWordIndexes[i],
-                        SetParticipantStorySentenceAssignmentFromSceneUi);
-                }
+                if (row.Input.text != participantWordStories[i]) row.Input.SetTextWithoutNotify(participantWordStories[i]);
+                var valid = IsolatedMnemonicStories.Validate(participantWordStories[i], word, out var error);
+                row.Feedback.text = valid
+                    ? $"{IsolatedMnemonicStories.CountWords(participantWordStories[i])} words · Ready\n" + ParticipantStoryEnglish.AnnotateFirst(participantWordStories[i].Trim(), word)
+                    : error;
             }
         }
 
@@ -625,10 +657,11 @@ namespace MemPalaceLLM
                 "Assignment_Image",
                 assigned != null && mnemonicImageCues.TryGetValue(assigned.word, out var texture) ? texture : null);
             var canEnter = CanEnterStudyAfterAssignment();
+            RefreshSceneUiStudyMovementChoice();
             editableSceneUi.SetInteractable("Assignment_EnterStudy", canEnter && !isPreparingVoiceAudioBeforeStudy);
             editableSceneUi.SetText("Assignment_EnterLabel", isPreparingVoiceAudioBeforeStudy
                 ? "Preparing Voice Audio..."
-                : "Finish Assignment And Enter VR Study");
+                : "Finish Assignment and Enter VR Study");
             editableSceneUi.SetText(
                 "Assignment_Status",
                 isPreparingVoiceAudioBeforeStudy ? preStudyVoiceStatus
@@ -777,9 +810,12 @@ namespace MemPalaceLLM
             SetCanvasGroup("Overlay_Flash", flashOverlayAlpha, flashOverlayAlpha > 0.001f);
             SetCanvasGroup("Overlay_Teleport", teleportOverlayAlpha, teleportOverlayAlpha > 0.001f);
 
-            // The room-builder stage already exposes the same guidance through its
-            // persistent HUD and wizard panel, so the generic card would be redundant.
-            var contextAlpha = stage == ExperimentStage.RoomBuilder
+            // These pages already contain persistent instructions and inline readiness
+            // feedback. The floating legacy card would overlap the page heading.
+            var contextAlpha = stage == ExperimentStage.RoomBuilder ||
+                               stage == ExperimentStage.StoryAuthoring ||
+                               stage == ExperimentStage.StoryReview ||
+                               stage == ExperimentStage.Generation
                 ? 0f
                 : GetContextInstructionAlpha();
             SetCanvasGroup("Overlay_Context", contextAlpha, contextAlpha > 0.001f);
@@ -881,21 +917,14 @@ namespace MemPalaceLLM
 
         private void CompleteSceneUiRoomFamiliarization()
         {
-            var elapsed = Time.unscaledTime - roomPhaseStartTime;
-            roomPhaseDurationSeconds = elapsed;
-            LogInteraction("default_room_familiarization_completed", string.Empty, string.Empty, $"Duration {elapsed:F1}s.");
+            if (stage != ExperimentStage.RoomFamiliarization || !RoomExposureTimeComplete()) return;
+            CompleteExposureRecord(roomExposureTiming, roomPhaseStartTime);
+            roomPhaseDurationSeconds = roomExposureTiming.actualSeconds;
+            LogInteraction("default_room_familiarization_completed", string.Empty, string.Empty, $"Duration {roomPhaseDurationSeconds:F1}s.");
             BeginPreTest();
         }
 
-        private void SelectLlmStoryCandidateFromSceneUi(int index)
-        {
-            if (index < 0 || index >= llmStoryCandidates.Count)
-            {
-                return;
-            }
-            selectedLlmStoryCandidateIndex = index;
-            statusMessage = $"Story {index + 1} selected. Confirm to continue.";
-        }
+
 
         private void ReturnFromGenerationToSetup()
         {
@@ -910,23 +939,7 @@ namespace MemPalaceLLM
             generationError = string.Empty;
         }
 
-        private void HandleSceneUiStoryTextChanged(string value)
-        {
-            if (!string.Equals(participantFullStoryText, value, StringComparison.Ordinal) && participantStorySentences.Count > 0)
-            {
-                statusMessage = "Story text changed. Split the story again before continuing.";
-            }
-            participantFullStoryText = value ?? string.Empty;
-        }
 
-        private void SetParticipantStorySentenceAssignmentFromSceneUi(int sentenceIndex, int wordIndex)
-        {
-            EnsureParticipantStorySentenceAssignmentShape();
-            if (sentenceIndex >= 0 && sentenceIndex < participantStorySentenceWordIndexes.Count)
-            {
-                participantStorySentenceWordIndexes[sentenceIndex] = wordIndex;
-            }
-        }
 
         private void AssignSceneUiWordToSelectedFurniture(int index)
         {

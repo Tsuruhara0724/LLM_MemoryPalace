@@ -9,9 +9,9 @@ Reviewed: 2026-10-28. Start with the [developer guide](DEVELOPER_GUIDE.en.md). S
 
 - Unity 6000.3.12f1; entry scene: `Assets/Scenes/SampleScene.unity`.
 - Four conditions: Self / Example room × Self / LLM story. Three-condition, baseline, and 20-minute descriptions belong to earlier designs.
-- Self-built rooms require at least nine distinct valid furniture types; learning uses eight unknown words. Stage timers are targets, not universal automatic transitions.
-- Participant stories are English-only. An offline inflection table recognizes English variants; after Split, learning text annotates the matching English form with Spanish. Original input is preserved; participants are not required to type Spanish.
-- LLM stories use MSF-2.1 planner / writer / repair through `OllamaLlmService.GenerateStory`. The historical class name does not restrict the backend to local Ollama.
+- Self-built rooms require at least nine distinct valid furniture types; learning uses eight unknown words. Room and story preparation each require ten minutes, with permitted overtime for unfinished participant work. Furniture matching remains unrestricted; VR learning lasts ten to twelve minutes in normal experimental mode.
+- Both sources use independent per-word stories of 10–20 English words and 1–2 sentences. Self has one input per word; LLM generates one item per word. Splitting and candidate selection are removed. Raw originals and English (Spanish) learning text are preserved. See [IM-1.0](ISOLATED_MNEMONICS.md).
+- LLM stories use IM-1.0 independent-scene planner / writer / repair through `OllamaLlmService.GenerateStory`. The historical class name does not restrict the backend to local Ollama.
 - VR highlights nearby correct furniture, but a click is required to open the learning card. Virtual translation, turning, and amplified walking pause during learning; native head tracking remains active. See [VR_CLICK_TO_LEARN.md](VR_CLICK_TO_LEARN.md).
 
 ## Code map

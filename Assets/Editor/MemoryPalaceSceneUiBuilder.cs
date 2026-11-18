@@ -295,10 +295,10 @@ namespace MemPalaceLLM.Editor
             var condition = AddVerticalGroup(top, "Setup_ConditionCard", 296f, LightCard);
             AddSectionLabel(condition, "Choose the study route");
             var conditionGrid = AddGrid(condition, "Setup_ConditionGrid", 2, 226f, 72f, 152f);
-            AddButton(conditionGrid, "Setup_Condition1", "01  BUILD ROOM\nWRITE STORY", 70f);
-            AddButton(conditionGrid, "Setup_Condition2", "02  BUILD ROOM\nCHOOSE AI STORY", 70f);
-            AddButton(conditionGrid, "Setup_Condition3", "03  EXPLORE ROOM\nWRITE STORY", 70f);
-            AddButton(conditionGrid, "Setup_Condition4", "04  EXPLORE ROOM\nCHOOSE AI STORY", 70f);
+            AddButton(conditionGrid, "Setup_Condition1", "01  BUILD ROOM\nWRITE STORIES", 70f);
+            AddButton(conditionGrid, "Setup_Condition2", "02  BUILD ROOM\nAI STORIES", 70f);
+            AddButton(conditionGrid, "Setup_Condition3", "03  EXPLORE ROOM\nWRITE STORIES", 70f);
+            AddButton(conditionGrid, "Setup_Condition4", "04  EXPLORE ROOM\nAI STORIES", 70f);
             AddBody(condition, "Setup_ConditionDescription", string.Empty, 58f);
 
             var middle = AddGrid(content, "Setup_MiddleRow", 2, 492f, 272f, 278f);
@@ -430,60 +430,29 @@ namespace MemPalaceLLM.Editor
         private static void BuildGeneration(Transform stageRoot)
         {
             var content = CreateFullWidthScrollStage(stageRoot, "Stage_Generation");
-            AddHeading(content, "Generation_Title", "Choose one LLM-generated story");
-            AddBody(content, "Generation_Intro", "Read three complete continuous stories and select exactly one. The selected story is used unchanged for furniture mapping and VR narration.", 72f);
+            AddHeading(content, "Generation_Title", "Preparing independent stories");
+            AddBody(content, "Generation_Intro", "One English story per word: 10–20 words, 1–2 sentences. Read all stories for 10 minutes after generation finishes.", 72f);
             AddText(content, "Generation_Timer", string.Empty, 14, FontStyle.Normal, Muted, 34f);
             var progress = AddVerticalGroup(content, "Generation_ProgressGroup", 118f, Card);
             AddBody(progress, "Generation_Progress", string.Empty, 58f);
-            AddButton(progress, "Generation_Cancel", "Cancel Story Generation", 46f);
+            AddButton(progress, "Generation_Cancel", "Cancel Generation", 46f);
             AddBody(content, "Generation_Error", string.Empty, 48f);
-            for (var i = 0; i < 3; i++)
-            {
-                var card = AddVerticalGroup(content, $"Generation_Card_{i}", 590f, Card);
-                AddText(card, $"Generation_CardTitle_{i}", $"Story {i + 1}", 22, FontStyle.Bold, TextColor, 38f);
-                var storyText = AddText(card, $"Generation_Story_{i}", string.Empty, 18, FontStyle.Normal, TextColor, 450f);
-                storyText.lineSpacing = 1.18f;
-                var actions = AddGrid(card, $"Generation_Actions_{i}", 2, 590f, 52f, 52f);
-                AddButton(actions, $"Generation_Copy_{i}", "Copy Story Text", 50f);
-                AddButton(actions, $"Generation_Select_{i}", $"Select Story {i + 1}", 50f, false, $"Generation_SelectLabel_{i}");
-            }
-            AddButton(content, "Generation_Confirm", "Confirm Selected Story - Map Furniture And Words", 58f, true);
-            AddButton(content, "Generation_Retry", "Retry Three Story Candidates", 52f);
+            AddButton(content, "Generation_Retry", "Retry Generation", 52f);
             AddButton(content, "Generation_Back", "Back to Setup", 48f);
         }
 
         private static void BuildStoryAuthoring(Transform stageRoot)
         {
             var content = CreateFullWidthScrollStage(stageRoot, "Stage_StoryAuthoring");
-            AddHeading(content, "Story_Title", "Write your story");
-            AddBody(content, "Story_Intro", "Write in English; common inflected forms are accepted. Split and confirm each sentence's target. Spanish labels are added automatically for study, not to your input.", 58f);
+            AddHeading(content, "Story_Title", "Write one independent story per word");
+            AddBody(content, "Story_Intro", "Use 10–20 English words and 1–2 sentences per box. Each story must make sense alone. Spanish labels are added automatically for learning.", 72f);
             AddText(content, "Story_Timer", string.Empty, 14, FontStyle.Normal, Muted, 34f);
-            AddSectionLabel(content, "English target words");
-            AddText(content, "Story_TargetWords", string.Empty, 18, FontStyle.Bold, Primary, 90f);
-            AddInput(content, "Story_FullText", "Write the whole story here...", true, 220f);
-            var buttons = AddGrid(content, "Story_ActionGrid", 2, 590f, 52f, 58f);
-            AddButton(buttons, "Story_Split", "Split Story Into Sentences", 50f, false, "Story_SplitLabel");
-            AddButton(buttons, "Story_ClearAssignments", "Clear Sentence Assignments", 50f);
-            AddBody(content, "Story_SplitStatus", string.Empty, 48f);
-            AddSectionLabel(content, "Classify each sentence");
-            var sentenceRows = AddVerticalGroup(content, "Story_SentenceRows", 10f);
-            Object.DestroyImmediate(sentenceRows.GetComponent<LayoutElement>());
-            sentenceRows.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            var templateObject = CreateObject("Story_SentenceTemplate", sentenceRows);
-            var templateLayout = templateObject.AddComponent<VerticalLayoutGroup>();
-            templateLayout.padding = new RectOffset(12, 12, 10, 10);
-            templateLayout.spacing = 8f;
-            templateLayout.childControlHeight = true;
-            templateLayout.childForceExpandHeight = false;
-            templateObject.AddComponent<Image>().color = Card;
-            templateObject.AddComponent<LayoutElement>().preferredHeight = 128f;
-            var sentenceLabel = AddText(templateObject.transform, "Story_SentenceTemplateLabel", "Sentence", 15, FontStyle.Normal, TextColor, 62f);
-            var dropdown = AddDropdown(templateObject.transform, "Story_SentenceTemplateDropdown", 48f);
-            var row = templateObject.AddComponent<MemoryPalaceSentenceAssignmentRow>();
-            row.AssignSceneReferences(sentenceLabel, dropdown);
-            templateObject.SetActive(false);
-            AddSectionLabel(content, "Word segment preview");
-            AddText(content, "Story_Preview", string.Empty, 15, FontStyle.Normal, TextColor, 360f);
+            // Keep these stable names as hidden style templates for dynamically created word inputs.
+            AddText(content, "Story_TargetWords", string.Empty, 18, FontStyle.Bold, Primary, 28f).gameObject.SetActive(false);
+            AddInput(content, "Story_FullText", "Write a separate English scene for this word…", true, 88f).gameObject.SetActive(false);
+            var rows = AddVerticalGroup(content, "Story_SentenceRows", 10f);
+            Object.DestroyImmediate(rows.GetComponent<LayoutElement>());
+            rows.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
             AddBody(content, "Story_Readiness", string.Empty, 52f);
             AddButton(content, "Story_Continue", "Continue: Assign Words To Furniture On PC", 60f, true);
             AddButton(content, "Story_Back", "Back To Setup", 48f);

@@ -31,6 +31,7 @@ Thumbs.db
 # Local experiment outputs
 ExperimentExports/
 GeneratedRooms/
+VignetteTestResults/
 
 # Local build/debug artifacts
 .*_tmp/
@@ -56,6 +57,10 @@ Assets/Resources/AnthropicLocalConfig.json
 Assets/Resources/AnthropicLocalConfig.json.meta
 Assets/Resources/OpenAiLocalConfig.json
 Assets/Resources/OpenAiLocalConfig.json.meta
+
+# Machine-local Meta Dev Agent connection credentials
+Assets/Resources/DevAgentSettings.asset
+Assets/Resources/DevAgentSettings.asset.meta
 
 # Local recovery/cache directories created while repairing or replacing assets
 .replaced-word-backup-*/

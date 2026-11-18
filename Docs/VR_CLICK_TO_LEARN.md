@@ -2,6 +2,8 @@
 
 Updated: 2026-11-04
 
+> **Historical implementation.** The local project now uses the collaborator's Unity/VR layout from `World-Anchored-FurnitureUI/GeneralUI` at `022505e` with the approved local controller mapping. The screen-centered card and paused movement below describe the pre-integration checkpoint. See [current integration notes](VR_COLLABORATION_INTEGRATION.md).
+
 ## Participant flow
 
 1. Follow the existing guide to the next assigned furniture. The existing approximately 2.2 m proximity and facing checks still highlight it, but do not reveal a word/image or start its narration.
@@ -16,6 +18,24 @@ Right-hand **A** selects furniture, Start, UI controls, the review progress bar,
 No-voice/debug mode and audio failures expose **Back to room**, preventing a soft lock. Tracking loss temporarily hides the card and restores the same selected target when tracking returns. Restart, route-segment navigation, study exit, and runtime cleanup also clear the focus state.
 
 ## View and UI
+
+### Two required VR learning rounds (2026-11-17)
+
+The narrated VR study now completes two full rounds in the existing item order before review:
+
+1. **Round 1/2 — Furniture:** retain the existing cue, for example, “Now walk to Desk. You will see a picture of hello, for the word hola.”
+2. **Round 2/2 — Spanish words:** cue only the target word, for example, “Please find the Spanish word hola.” The search subtitle, waiting instruction and context HUD do not name the furniture or English meaning. Select the correctly mapped furniture with A, hear the two Spanish pronunciations and the same story again, then use the narration-gated Next action.
+3. **Review / missing snapshots:** only after both rounds can the participant use the route bar to revisit missing snapshots. These revisits use the original furniture-based speech again. Existing photos remain valid; participants do not have to retake every photo in round two.
+
+Both cue styles are included in voice preloading. The HUD shows the current round and its narrated-item count. Completing the first round clears only that round's narration progress, then immediately starts round two at its first word. Learning time, gaze totals, trajectory recording and snapshots continue across the transition. The two rounds use different utterance IDs so a delayed first-round callback cannot advance the second round.
+
+Restart restarts the current required round; after both rounds it replays the furniture route for review. Route-bar jumping and Finish stay locked until both rounds finish, even if all snapshots were already taken in round one. A new session resets both completion flags. Desktop single-pass and explicit no-voice/debug behavior remain as before.
+
+The existing exposure settings are retained: the normal protocol has a ten-minute target and twelve-minute hard cutoff; a cutoff can still end an incomplete session and record that deviation. This checkout currently has `SkipExposureForTesting = true`, so its time limits are bypassed. That timing switch does **not** bypass the two required narration rounds in normal voiced VR study.
+
+**Tools > Memory Palace > Check VR Learning Rounds** verifies both transitions, cue content, wrong-target rejection, narration gating, early Finish/jump prevention, preloading, late callbacks, research-data continuity, missing-snapshot cues and session reset without XR or voice-network requests.
+
+2026-11-17 validation: Unity 6000.3.12f1 compilation passed. Learning-round checks (35), click-to-learn (84), general VR HUD (30), experiment regression (95), gaze (72), and BirdView (61) passed: 377 assertions in total. These are offline Editor fixtures; headset interaction and synthesized speech still need a VR run.
 
 “Fixed view” means a stable learning target and paused artificial locomotion, **not freezing the headset's tracked camera**. The participant can still naturally turn or lean. Disabling orientation/position tracking can itself cause discomfort; see [Meta's head tracking guidance](https://developers.meta.com/vr/design/head-best-practices/).
 

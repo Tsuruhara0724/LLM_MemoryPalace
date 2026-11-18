@@ -2,17 +2,16 @@
 
 [中文](PARTICIPANT_STORY_ENGLISH.md) | English
 
-
-Participants write English only. They do not need to enter Spanish or force English words into their base forms. LLM story prompts are unchanged by this feature.
+Current workflow: [IM-1.0 independent per-word stories](ISOLATED_MNEMONICS.md).
 
 ## Workflow
 
-1. Write a complete English story and select **Split Story Into Sentences**.
-2. The system infers targets from the English lemma or known inflections. Sentences matching multiple targets remain Unassigned for participant review. Each sentence still needs an assignment, and every target needs a matching English sentence.
-3. The lower preview shows learning text, for example `I forgot (olvidar) the key.` The input box and original split sentences remain unchanged.
-4. Confirm the story, then continue to furniture assignment and VR Study. Learning text, route segments, narration / subtitle parsing, and new session packages use the same annotated text.
+1. Write one independent English story in each target word's input box: 10–20 English words total, 1–2 sentences.
+2. Each box validates its own target and length. There is no sentence splitting or manual target classification.
+3. The preview adds Spanish after the first matching English form, for example `forgot (olvidar)`. It preserves inflections such as `forgot` and `children` and never overwrites the input.
+4. Continue to furniture assignment once all entries are ready. The complete annotated per-word story, including its second sentence, is used for VR, subtitles and narration. Spanish labels use the existing Spanish language spans.
 
-Each target is annotated once at its first actual match in an assigned sentence. English forms such as `forgot` and `children`, capitalization, sentence content, and sentence order are retained. Repeated preview or finalization must not stack annotations. Re-Split or reassignment rebuilds the preview from the original English, not from already annotated text.
+The LLM condition uses the same English-first annotation path; it generates one story per word without participant candidate selection. Repeated preview/finalization does not duplicate annotations.
 
 ## Recognition and limits
 
@@ -25,9 +24,7 @@ Each target is annotated once at its first actual match in an assigned sentence.
 
 ## Text, exports, and compatibility
 
-`StorySessionData.originalParticipantStory` preserves the original input, including whitespace and line breaks. `fullStory` is the learning version in original sentence order, with whitespace normalized by the existing Split flow. `orderedItems[*].storySegment` and `MnemonicItemData.mnemonic` contain learning route segments. Existing target-grouped route rules are unchanged.
-
-`storyTextFormatVersion` is `english-span-es-v1`. These two additional fields are retained in VR packages and experiment JSON. Older data without them still loads. Old packages are not silently rewritten; reconfirm the story and export again to use annotations. Quest requires an APK containing the updated code and Resource data. No headset test was performed for this feature.
+`orderedItems[].originalStory` preserves each exact English draft, including whitespace. `originalParticipantStory` joins participant drafts; `storySegment` contains the complete annotated per-word story. `fullStory` joins these learning stories with blank lines for legacy readers and delayed review. The mode is `isolated_mnemonic`; the annotation format remains `english-span-es-v1`. New fields survive VR packaging and JSON export. Old packages remain readable without being rewritten. Quest requires an APK containing the new code.
 
 ## Offline data and rebuilding
 
@@ -41,6 +38,6 @@ To rebuild, save the pinned snapshot as `.utmp/agid-source/infl.txt` and the off
 
 ## Checks
 
-Outside Play Mode, run **Tools > Memory Palace > Check Participant Story English**. It checks regular / irregular forms, false-positive protection, first-occurrence annotation, original-text preservation, automatic / ambiguous classification, route order, JSON round trips, older formats, VR packages, and narration parsing. It makes no network requests, plays no audio, and initializes no XR. Engineering checks do not establish learning effectiveness.
+Outside Play Mode, run **Tools > Memory Palace > Check Participant Story English**. It checks regular / irregular forms, false-positive protection, first-occurrence annotation, original-text preservation, per-word input validation, stable word order, JSON round trips, older formats, VR packages, and narration parsing. It makes no network requests, plays no audio, and initializes no XR. Engineering checks do not establish learning effectiveness.
 
-The isolated Unity fixture passed **109 checks**, and runtime compilation passed. The original feature log is in the ignored `.utmp/participant-story-english-final.log`. Review of the existing Azure mixed-language SSML wrapper confirmed that it matches Spanish target tokens independently of annotation direction, so no service change was needed for `English (Spanish)`. No live speech request or Quest hardware test was performed.
+Historical annotation validation: the original isolated Unity fixture passed **109 checks**, and runtime compilation passed. The original feature log is in the ignored `.utmp/participant-story-english-final.log`. Review of the existing Azure mixed-language SSML wrapper confirmed that it matches Spanish target tokens independently of annotation direction, so no service change was needed for `English (Spanish)`. No live speech request or Quest hardware test was performed.

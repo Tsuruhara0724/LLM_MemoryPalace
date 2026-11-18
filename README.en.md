@@ -25,7 +25,8 @@ Desktop UI and Builder development do not require every service. LLM conditions 
 - [Click-to-learn VR interaction](Docs/VR_CLICK_TO_LEARN.md).
 - [English inflections and Spanish annotations in participant stories](Docs/PARTICIPANT_STORY_ENGLISH.en.md).
 - [Editable scene UI](Assets/Scenes/EditableSceneUI_README.md).
-- [Runtime prompts versus the full story framework](Docs/MnemonicStoryPromptV2/README.md).
+- [Current independent per-word stories (IM-1.0)](Docs/ISOLATED_MNEMONICS.md).
+- [Historical continuous-story framework](Docs/MnemonicStoryPromptV2/README.md).
 - [Delayed-test web application](Tools/DelayedTestWeb/README.md).
 
 ## Sharing

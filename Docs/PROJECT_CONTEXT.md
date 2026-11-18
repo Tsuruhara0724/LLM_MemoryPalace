@@ -9,9 +9,9 @@
 
 - Unity 6000.3.12f1；入口为 `Assets/Scenes/SampleScene.unity`。
 - 当前研究条件是 Self / Example room × Self / LLM story 的四条件设计。旧三条件、baseline 和 20 分钟说明属于历史方案。
-- 自建房间至少放置 9 种家具，正式学习选取 8 个未知词；阶段计时是目标提示，不是统一的自动跳转。
-- 自写故事使用英文，离线词形表识别英语变形；Split 后的学习文本在对应英语词形后标记西班牙语。保留原始故事，不改成要求参与者输入西班牙语。
-- LLM 故事采用 MSF-2.1 planner / writer / repair。运行入口是 `OllamaLlmService.GenerateStory`；类名是历史兼容名称，不代表当前只能使用本地 Ollama。
+- 自建房间至少放置 9 种家具，正式学习选取 8 个未知词；房间与故事阶段分别锁满 10 分钟，未完成可加时并记录；家具匹配不设限制；VR 学习为 10–12 分钟。
+- Self 每词填写一条英文独立故事，LLM 每词生成一条；共 10–20 词、1–2 句。取消切割与候选选择。两种条件保留原文，学习文本使用 English (Spanish) 及西语发音。见 [IM-1.0](ISOLATED_MNEMONICS.md)。
+- LLM 故事采用 IM-1.0 独立场景 planner / writer / repair。运行入口是 `OllamaLlmService.GenerateStory`；类名是历史兼容名称，不代表当前只能使用本地 Ollama。
 - VR 靠近正确家具后保留高亮，须点击家具才打开学习卡。学习期间暂停虚拟平移、转向及放大的步行增益，始终保留真实头部追踪。流程见 [VR_CLICK_TO_LEARN.md](VR_CLICK_TO_LEARN.md)。
 
 ## 代码定位

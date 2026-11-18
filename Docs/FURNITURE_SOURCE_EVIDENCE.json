@@ -1,0 +1,227 @@
+{
+  "verified_on": "2026-11-17",
+  "method": "Public Sketchfab API metadata; project-related local download records; local FBX triangle counts for television, door, air conditioner and window. Download records are reduced to project archive names and public source pages; no browser database or unrelated history is included.",
+  "assets": [
+    {
+      "asset": "television",
+      "model_id": "e7d472aa33ad433e843aa81b5fc12c4c",
+      "source_page": "https://sketchfab.com/3d-models/modern-room-lcd-3d-model-e7d472aa33ad433e843aa81b5fc12c4c",
+      "api_source": "https://api.sketchfab.com/v3/models/e7d472aa33ad433e843aa81b5fc12c4c",
+      "title": "Modern Room LCD |3D Model",
+      "author": {
+        "display_name": "3D MODEL  Available • Custom Orders 👍",
+        "username": "Areebacat123",
+        "profile_url": "https://sketchfab.com/Areebacat123"
+      },
+      "license": {
+        "uri": "https://api.sketchfab.com/v3/licenses/322a749bcfa841b29dff1e8a1bb74b0b",
+        "label": "CC Attribution",
+        "fullName": "Creative Commons Attribution",
+        "requirements": "Author must be credited. Commercial use is allowed.",
+        "url": "http://creativecommons.org/licenses/by/4.0/",
+        "slug": "by"
+      },
+      "is_downloadable": true,
+      "source_triangle_count": 1176,
+      "local_path": "Assets/Resources/FurniturePrefabs/modern-room-lcd-3d-model/source/room lcd.fbx",
+      "local_sha256": "0d2445aa69ac06a39527727fbfe1eb1abd7ba4d0d517d33bd9d3863205169fb5",
+      "download_record_evidence": [
+        {
+          "archive_name": "modern-room-lcd-3d-model.zip",
+          "source_page": "https://sketchfab.com/3d-models/modern-room-lcd-3d-model-e7d472aa33ad433e843aa81b5fc12c4c",
+          "download_destination": "Assets/Resources/FurniturePrefabs/"
+        }
+      ],
+      "local_fbx_triangle_count": 1176
+    },
+    {
+      "asset": "door",
+      "model_id": "d6b9b84b78ae4462a6cf021b412085fe",
+      "source_page": "https://sketchfab.com/3d-models/door-d6b9b84b78ae4462a6cf021b412085fe",
+      "api_source": "https://api.sketchfab.com/v3/models/d6b9b84b78ae4462a6cf021b412085fe",
+      "title": "Door",
+      "author": {
+        "display_name": "Arnau Rocher Alcayde",
+        "username": "ArnauRocherAlcayde",
+        "profile_url": "https://sketchfab.com/ArnauRocherAlcayde"
+      },
+      "license": {
+        "uri": "https://api.sketchfab.com/v3/licenses/322a749bcfa841b29dff1e8a1bb74b0b",
+        "label": "CC Attribution",
+        "fullName": "Creative Commons Attribution",
+        "requirements": "Author must be credited. Commercial use is allowed.",
+        "url": "http://creativecommons.org/licenses/by/4.0/",
+        "slug": "by"
+      },
+      "is_downloadable": true,
+      "source_triangle_count": 1680,
+      "local_path": "Assets/Resources/FurniturePrefabs/dontuseDoor.fbx",
+      "local_sha256": "640d66ca30c4f9d11689089a5d95fafb7c616232ebb5747b03862a265ad4ff70",
+      "download_record_evidence": [
+        {
+          "archive_name": "door.zip",
+          "source_page": "https://sketchfab.com/3d-models/door-d6b9b84b78ae4462a6cf021b412085fe",
+          "download_destination": "Assets/Resources/FurniturePrefabs/"
+        }
+      ],
+      "local_fbx_triangle_count": 1680
+    },
+    {
+      "asset": "air_conditioner",
+      "model_id": "02576ae5f86e4741808639e342012ee2",
+      "source_page": "https://sketchfab.com/3d-models/air-conditioner-02576ae5f86e4741808639e342012ee2",
+      "api_source": "https://api.sketchfab.com/v3/models/02576ae5f86e4741808639e342012ee2",
+      "title": "Air Conditioner",
+      "author": {
+        "display_name": "youngchengray",
+        "username": "youngchengray",
+        "profile_url": "https://sketchfab.com/youngchengray"
+      },
+      "license": {
+        "uri": "https://api.sketchfab.com/v3/licenses/322a749bcfa841b29dff1e8a1bb74b0b",
+        "label": "CC Attribution",
+        "fullName": "Creative Commons Attribution",
+        "requirements": "Author must be credited. Commercial use is allowed.",
+        "url": "http://creativecommons.org/licenses/by/4.0/",
+        "slug": "by"
+      },
+      "is_downloadable": true,
+      "source_triangle_count": 2789,
+      "local_path": "Assets/Resources/FurniturePrefabs/dontuseAir_conditioner.fbx",
+      "local_sha256": "692b637f49fc3a096ed8c46c5a384ffd21e16cdfb42d15fcc914a6876615c8fa",
+      "download_record_evidence": [
+        {
+          "archive_name": "air-conditioner.zip",
+          "source_page": "https://sketchfab.com/3d-models/air-conditioner-02576ae5f86e4741808639e342012ee2",
+          "download_destination": "Assets/Resources/FurniturePrefabs/"
+        }
+      ],
+      "local_fbx_triangle_count": 2789
+    },
+    {
+      "asset": "window",
+      "model_id": "4e596e7530d749068fa0aba2902b63df",
+      "source_page": "https://sketchfab.com/3d-models/window-4e596e7530d749068fa0aba2902b63df",
+      "api_source": "https://api.sketchfab.com/v3/models/4e596e7530d749068fa0aba2902b63df",
+      "title": "Window",
+      "author": {
+        "display_name": "Yury Misiyuk",
+        "username": "Tim0",
+        "profile_url": "https://sketchfab.com/Tim0"
+      },
+      "license": {
+        "uri": "https://api.sketchfab.com/v3/licenses/322a749bcfa841b29dff1e8a1bb74b0b",
+        "label": "CC Attribution",
+        "fullName": "Creative Commons Attribution",
+        "requirements": "Author must be credited. Commercial use is allowed.",
+        "url": "http://creativecommons.org/licenses/by/4.0/",
+        "slug": "by"
+      },
+      "is_downloadable": true,
+      "source_triangle_count": 134,
+      "local_path": "Assets/Resources/FurniturePrefabs/dontuse_Window_1.fbx",
+      "local_sha256": "8de074fbe22d977bbfea87c9aeba8acbaea02c26ceea31566eb17fd7478d6768",
+      "download_record_evidence": [
+        {
+          "archive_name": "window.zip",
+          "source_page": "https://sketchfab.com/3d-models/window-4e596e7530d749068fa0aba2902b63df",
+          "download_destination": "Assets/Resources/FurniturePrefabs/"
+        }
+      ],
+      "local_fbx_triangle_count": 134
+    },
+    {
+      "asset": "lamp",
+      "model_id": "083c9408b89949d8b201e8a1bb6ce41c",
+      "source_page": "https://sketchfab.com/3d-models/pbr-floor-lamp-free-download-083c9408b89949d8b201e8a1bb6ce41c",
+      "api_source": "https://api.sketchfab.com/v3/models/083c9408b89949d8b201e8a1bb6ce41c",
+      "title": "PBR Floor Lamp (Free Download)",
+      "author": {
+        "display_name": "Justin.Foley",
+        "username": "Justin.Foley",
+        "profile_url": "https://sketchfab.com/Justin.Foley"
+      },
+      "license": {
+        "uri": "https://api.sketchfab.com/v3/licenses/322a749bcfa841b29dff1e8a1bb74b0b",
+        "label": "CC Attribution",
+        "fullName": "Creative Commons Attribution",
+        "requirements": "Author must be credited. Commercial use is allowed.",
+        "url": "http://creativecommons.org/licenses/by/4.0/",
+        "slug": "by"
+      },
+      "is_downloadable": true,
+      "source_triangle_count": 7006,
+      "local_path": "Assets/Resources/FurniturePrefabs/pbr-floor-lamp-free-download/source/FloorLamp.fbx",
+      "local_sha256": "866ee049dae43b9ea373ee61a9ee9a68707c8841f6351e660d4700a2f23d5fdc",
+      "download_record_evidence": [
+        {
+          "archive_name": "pbr-floor-lamp-free-download.zip",
+          "source_page": "https://sketchfab.com/3d-models/pbr-floor-lamp-free-download-083c9408b89949d8b201e8a1bb6ce41c",
+          "download_destination": "Assets/Resources/FurniturePrefabs/"
+        }
+      ]
+    },
+    {
+      "asset": "plant",
+      "model_id": "7191a1b935ac452987866573713e4da5",
+      "source_page": "https://sketchfab.com/3d-models/rhyzome-plant-7191a1b935ac452987866573713e4da5",
+      "api_source": "https://api.sketchfab.com/v3/models/7191a1b935ac452987866573713e4da5",
+      "title": "Rhyzome Plant",
+      "author": {
+        "display_name": "Blizzy",
+        "username": "jeffbas",
+        "profile_url": "https://sketchfab.com/jeffbas"
+      },
+      "license": {
+        "uri": "https://api.sketchfab.com/v3/licenses/322a749bcfa841b29dff1e8a1bb74b0b",
+        "label": "CC Attribution",
+        "fullName": "Creative Commons Attribution",
+        "requirements": "Author must be credited. Commercial use is allowed.",
+        "url": "http://creativecommons.org/licenses/by/4.0/",
+        "slug": "by"
+      },
+      "is_downloadable": true,
+      "source_triangle_count": 15568,
+      "local_path": "Assets/Resources/FurniturePrefabs/rhyzome-plant/source/rhyzome plant.fbx",
+      "local_sha256": "e3629ae24eb8d1ea613037ee142e22ac2ee1c210d97f13cd8d94dbba83c08172",
+      "download_record_evidence": [
+        {
+          "archive_name": "rhyzome-plant.zip",
+          "source_page": "https://sketchfab.com/3d-models/rhyzome-plant-7191a1b935ac452987866573713e4da5",
+          "download_destination": "Assets/Resources/FurniturePrefabs/"
+        }
+      ]
+    },
+    {
+      "asset": "legacy_bookshelf",
+      "model_id": "71af93b1d15f4f48ad836d36110626f7",
+      "source_page": "https://sketchfab.com/3d-models/bookshelf-cc0-71af93b1d15f4f48ad836d36110626f7",
+      "api_source": "https://api.sketchfab.com/v3/models/71af93b1d15f4f48ad836d36110626f7",
+      "title": "Bookshelf [CC0]",
+      "author": {
+        "display_name": "Crew Froebel",
+        "username": "crufro",
+        "profile_url": "https://sketchfab.com/crufro"
+      },
+      "license": {
+        "uri": "https://api.sketchfab.com/v3/licenses/322a749bcfa841b29dff1e8a1bb74b0b",
+        "label": "CC Attribution",
+        "fullName": "Creative Commons Attribution",
+        "requirements": "Author must be credited. Commercial use is allowed.",
+        "url": "http://creativecommons.org/licenses/by/4.0/",
+        "slug": "by"
+      },
+      "is_downloadable": true,
+      "source_triangle_count": 144804,
+      "local_path": "Assets/Resources/FurniturePrefabs/bookshelf_cc0/scene.gltf",
+      "local_sha256": "1ea0ee3928fdab94a32dd592c3584a465576e63213b6b361ddae8914c7aca1d8",
+      "download_record_evidence": [
+        {
+          "archive_name": "bookshelf_cc0.zip",
+          "source_page": "https://sketchfab.com/3d-models/bookshelf-cc0-71af93b1d15f4f48ad836d36110626f7",
+          "download_destination": "Assets/Resources/FurniturePrefabs/"
+        }
+      ]
+    }
+  ]
+}

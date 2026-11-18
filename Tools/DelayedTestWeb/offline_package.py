@@ -73,11 +73,15 @@ def export_package(lookup_id, exports_dir=DEFAULT_EXPORTS_DIR, output_dir=None, 
         'Use Chrome, Edge or Firefox. Do not preview the source or search for answers. After the test, download the result JSON and send it to the researcher.')
     html = html.replace('Both word tests and furniture matching have been saved separately. You may now close this page.',
         'Your answers are recorded in this open page, but have NOT been sent to the researcher. Download the result JSON below, verify it is in your Downloads folder, and send that file back. Scores will be calculated by the researcher.')
-    html = html.replace('<div class="score-grid">', '<button id="offlineDownload" class="primary-button" type="button">Download result JSON</button><p id="offlineDownloadStatus" class="lead" role="status"></p><div class="score-grid">')
+    # The completion page shows a receipt, not participant scores. Insert the offline
+    # download action beside that stable receipt instead of the retired score grid.
+    html, download_substitutions = re.subn(r'<p class="result-reference">',
+        '<button id="offlineDownload" class="primary-button" type="button">Download result JSON</button>'
+        '<p id="offlineDownloadStatus" class="lead" role="status"></p><p class="result-reference">', html)
     data_text = json.dumps(public, ensure_ascii=False).replace("<", "\\u003c").replace(">", "\\u003e").replace("&", "\\u0026")
     embedded = '<script id="offlineData" type="application/json">' + data_text + '</script><script>\n' + adapter + '\n' + frontend + '\n</script>'
     html, substitutions = re.subn(r'<script src="app.js\?v=\d+" defer></script>', lambda _: embedded, html)
-    if substitutions != 1 or 'id="offlineDownload"' not in html:
+    if substitutions != 1 or download_substitutions != 1:
         raise ValueError("The page template changed; review offline export integration.")
     (participant / "START_TEST.html").write_text(html, encoding="utf-8")
     instructions = ("TEST01" if record.participant_id == "TEST01" else record.participant_id) + " — OFFLINE FOLLOW-UP TEST\n\n" + (

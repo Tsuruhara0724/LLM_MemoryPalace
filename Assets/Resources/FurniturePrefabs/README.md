@@ -45,16 +45,16 @@ is intentionally shortened to 1.50 m while retaining its height and using a 0.85
 | Bed | `1.179 x 0.712 x 1.800` | 1.80 m total length, including frame |
 | Wardrobe | `1.374 x 1.800 x 0.629` | 1.80 m height |
 | Desk | `1.256 x 0.750 x 0.623` | 0.75 m height |
-| Chair | `1.000 x 1.265 x 0.750` | 1.00 m horizontal long side; source proportions preserved |
+| Chair | `0.700 x 0.886 x 0.525` | Uniformly reduced to 70% of its previous size |
 | Bookshelf | `0.885 x 1.800 x 0.719` | 1.80 m height |
-| Bathtub | `1.700 x 0.592 x 0.771` | 1.70 m length |
+| Bathtub | `2.500 x 0.940 x 0.800` | Current basin extended along X to 2.5 floor cells; height and depth retained |
 | Sofa | `1.500 x 0.810 x 0.850` | 1.50 m length, 0.85 m depth; height retained |
 | Television | `1.220 x 0.717 x 0.120` | 1.22 m width |
 | Air Conditioner | `0.900 x 0.232 x 0.200` | 0.90 m width |
 | Window | `1.200 x 1.259 x 0.068` | 1.20 m width |
 | Floor Lamp | `0.428 x 1.650 x 0.428` | 1.65 m height |
 | Plant | `0.645 x 1.200 x 0.660` | 1.20 m height |
-| Toilet | `0.357 x 0.800 x 0.632` | 0.80 m cistern height |
+| Toilet | `0.715 x 1.600 x 1.264` | Uniformly enlarged to 2x its previous size |
 
 Player scale uses the same meters. Eye height and its UI/Inspector calibration retain their
 existing behavior and defaults; furniture scaling does not change eye height.

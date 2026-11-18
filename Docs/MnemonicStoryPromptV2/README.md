@@ -1,5 +1,7 @@
 # Mnemonic Story Prompt Framework — MSF-2.1 Prompt Policy
 
+> Historical continuous-story design. The active Unity workflow is now [IM-1.0 independent per-word stories](../ISOLATED_MNEMONICS.md); this directory is retained for reference and is not loaded at runtime.
+
 状态（2026-10-22）：**八个模板已更新；核心 Prompt 策略已适配 Unity 运行时；完整四候选/独立 Audit 管线尚未接入。** Unity 使用 `MnemonicStoryPrompts.cs` 构造请求，并不在运行时读取本目录。它仍执行一次规划、一次成文与至多一次修复，保留现有 JSON、模型参数和 160–210 词预算。下文的四蓝图、profile、独立审计和扩展输出是完整框架设计，不应当作当前运行时能力。
 
 Prompt 内容版本：`MSF-2.1`。本目录三个 Schema 的序列化版本仍为 `MSF-2.0`，占位符 `{{FRAMEWORK_VERSION}}` 必须继续展开为 `MSF-2.0`；Unity 的最简输出本来就没有此字段。详见 `PROMPT_ONLY_CHANGES.md`。

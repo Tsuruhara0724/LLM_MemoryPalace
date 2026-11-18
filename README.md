@@ -3,7 +3,7 @@
 中文 | [English](README.en.md)
 
 
-用于西班牙语词汇学习研究的 Unity 桌面 / VR 项目。参与者创建或熟悉房间，阅读自写或生成的英文故事，将 8 个目标词分配给家具，再进入 VR 学习和测验。
+用于西班牙语词汇学习研究的 Unity 桌面 / VR 项目。参与者创建或熟悉房间，为每个目标词自写或生成一条英文独立故事，将 8 个目标词分配给家具，再进入 VR 学习和测验。
 
 当前条件为 **Self room / Example room × Self story / LLM story** 的 2 × 2 设计。环境和流程以本仓库代码及下列开发指南为准；旧研究稿中的三条件或 20 分钟流程不代表当前实现。
 
@@ -23,6 +23,7 @@
 - [第三方素材与交接边界](Docs/THIRD_PARTY_ASSETS.md)。
 - [开机后的服务启动方法](Docs/STARTUP.md)。
 - [VR 点击家具进入学习](Docs/VR_CLICK_TO_LEARN.md)。
+- [逐词独立助记流程与兼容性](Docs/ISOLATED_MNEMONICS.md)。
 - [自写英文故事的变形识别与西语标注](Docs/PARTICIPANT_STORY_ENGLISH.md)。
 - [可编辑场景 UI](Assets/Scenes/EditableSceneUI_README.md)。
 - [故事 Prompt 运行时与完整框架的区别](Docs/MnemonicStoryPromptV2/README.md)。

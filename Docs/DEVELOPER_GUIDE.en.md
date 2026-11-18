@@ -5,18 +5,18 @@
 
 ## 1. Project overview
 
-This is a Unity desktop / VR vocabulary-learning experiment. The PC handles room preparation, vocabulary screening, story writing or selection, and furniture matching. Quest handles spatial learning and subsequent assessments. The PC also supports development checks without a headset.
+This is a Unity desktop / VR vocabulary-learning experiment. The PC handles room preparation, vocabulary screening, per-word story writing or timed reading, and furniture matching. Quest handles spatial learning and subsequent assessments. The PC also supports development checks without a headset.
 
 The current experiment has two factors:
 
 | Setup condition | Room source | Story source |
 | --- | --- | --- |
 | `1 · Self room / Self story` | Participant-created familiar room | Participant-written English story |
-| `2 · Self room / LLM story` | Participant-created familiar room | Participant selects a generated story |
+| `2 · Self room / LLM story` | Participant-created familiar room | Read one generated story per word for 10 minutes |
 | `3 · Example room / Self story` | Preset `example_room.json` | Participant-written English story |
-| `4 · Example room / LLM story` | Preset `example_room.json` | Participant selects a generated story |
+| `4 · Example room / LLM story` | Preset `example_room.json` | Read one generated story per word for 10 minutes |
 
-Older documents describe three conditions, baseline conditions, or 20-minute learning. Do not use them as instructions for this version. Current time targets are 10 minutes for the room, 5 for screening, 10 for the story, 3 for matching, and 10 for learning. These are not universal forced transitions. Screening may continue beyond five minutes until eight unknown words are found. Actual durations are recorded; researchers must manage timing according to the approved protocol.
+Older documents describe three conditions, baseline conditions, or 20-minute learning. Do not use them as instructions for this version. Room building/exploration and Self writing/LLM reading each require 10 minutes. Ready phases advance at the deadline; unfinished participant work may continue with overtime recorded. Generation waiting is excluded from reading time. Furniture matching has no enforced minimum (three minutes is guidance only). VR learning requires ten minutes and normally completed tasks, with a hard stop at twelve minutes; overtime beyond ten and incomplete material at the limit are recorded. Screening may continue until eight unknown words are found. See [timing and export](ISOLATED_MNEMONICS.md#matched-preparation-exposure).
 
 ## 2. Requirements and first launch
 
@@ -109,7 +109,7 @@ Background logs are in `.utmp/project-services/`; Azure errors appear in its own
 
 ### Story API
 
-The UI labels are **Claude Haiku** and **GPT_Luna**. The service retains the historical filename `OllamaLlmService.cs`, but requests can use configured cloud endpoints. Its name does not imply that a local model must be running.
+The UI labels are **Claude** and **GPT_Luna**. The local configuration selects the actual Claude model, which is exported as `storyModel`. The service retains the historical filename `OllamaLlmService.cs`, but requests can use configured cloud endpoints. Its name does not imply that a local model must be running.
 
 The following local Resources configuration files are supported and should remain Git-ignored. Supply your own endpoint, available model, and credentials.
 
@@ -154,20 +154,22 @@ The launcher binds TTS and the package server for LAN access. Use a trusted rese
 1. **Setup:** enter Participant ID and select one of the four conditions. The formal vocabulary entry is **Formal 32-Word Pool**.
 2. **Room:** Self room opens Builder. Example room uses `Assets/Resources/ExampleRooms/example_room.json` for PC familiarization. Builder requires at least **nine distinct valid furniture types**, not nine copies of one type. The learning target remains eight words.
 3. **Spanish Pre-test:** screen the 32-word pool to find eight words unknown to the participant. Candidate order and the random seed are recorded. Do not bypass screening when fewer than eight unknown words are available.
-4. **Story:** for Self story, write a complete English story, select **Split Story Into Sentences**, and check each sentence's target assignment. After editing, use **Refresh Sentence Split**. For LLM story, generate candidates and let the participant select one; furniture positions do not determine the text.
+4. **Story:** Self story has one English input box per word. LLM story generates one independent story per word and displays all validated stories for ten minutes before furniture assignment. Each story has 10–20 English words total and 1–2 sentences. No candidate selection or sentence splitting. Both sources use English (Spanish) learning text with Spanish pronunciation. See [IM-1.0](ISOLATED_MNEMONICS.md).
 5. **Assign Words:** click an actual furniture model on PC, then select a word from the 2 × 4 cards. Each word maps to one furniture item and vice versa. Used words cannot be assigned twice. Use **Clear current assignment** to revise a mapping. Continue with **Finish Assignment And Enter VR Study**.
 6. **VR Study:** complete Ready / **Start learning**, follow the route, click furniture to learn, and capture scene views as described below.
 7. **Assessment and results:** complete the configured spatial-anchor, word-image, and meaning assessments, then save JSON / CSV. If using a later Google Form, link it with the same Session ID, not participant names.
 
-Time targets do not guarantee enforced minimum durations in every stage. Do not bypass readiness checks, the first-pass route, narration completion, or snapshot requirements for convenience. Do not silently change scoring, word count, condition enum values, export fields, or version labels. Protocol changes require updated documentation, regression checks, and a frozen revision.
+Room and story preparation enforce matched exposure; VR learning has a ten-minute minimum and twelve-minute maximum. Furniture matching remains unrestricted. Do not bypass readiness checks, the first-pass route, narration completion, or snapshot requirements for convenience. Do not silently change scoring, word count, condition enum values, export fields, or version labels. Protocol changes require updated documentation, regression checks, and a frozen revision.
 
 ### Participant stories remain English-only
 
-The offline inflection table supports common regular and irregular verbs, plurals, and comparative forms. After Split, the learning text can annotate the actual English form, for example `forgot (olvidar)`. Participants need not type Spanish. Ambiguous matches remain **Unassigned** for manual review; this is not a full semantic parser.
+The offline inflection table supports common regular and irregular verbs, plurals, and comparative forms. Each input box is already bound to its word. Learning text annotates the actual English form, for example `forgot (olvidar)`. Participants need not type Spanish; semantic accuracy still needs review.
 
-`originalParticipantStory` preserves the original input. Learning uses annotated `fullStory`, `storySegment`, and mnemonic text. Do not overwrite the original with the display version. Older packages still load but do not gain annotations automatically; re-Split and re-export them from PC. See [PARTICIPANT_STORY_ENGLISH.md](PARTICIPANT_STORY_ENGLISH.en.md).
+`originalParticipantStory` preserves the combined original input; each item's `originalStory` preserves its exact per-word draft. Learning uses annotated `fullStory`, `storySegment`, and mnemonic text. Do not overwrite the original with the display version. Older packages still load without rewriting their saved text. New sessions use per-word input and automatic annotation. See [PARTICIPANT_STORY_ENGLISH.md](PARTICIPANT_STORY_ENGLISH.en.md).
 
-### VR uses click-to-learn, not automatic proximity popups
+### VR learning interface and controls
+
+> The local project now uses the collaborator's Unity/VR UI. See [integration notes](VR_COLLABORATION_INTEGRATION.md) for the current behavior. The screen-centered card and controls below describe the pre-integration checkpoint.
 
 - Approaching and facing the correct furniture still highlights it. Highlighting alone opens no card and starts no narration.
 - Point the right-hand ray at the furniture model and press A. Distance, route order, and occlusion checks must pass before the fixed-screen learning card opens. A also selects UI controls and recall answers; X is unbound in this workflow.
@@ -279,7 +281,7 @@ Builder controls are `WASD` to move, hold the middle mouse button to rotate, mou
 - Inflections: `EnglishInflections.bytes`, rebuilt with `Tools/Build-EnglishInflections.ps1`. Preserve `EnglishInflectionsNotice.txt`. Runtime needs neither Python nor a network connection for matching.
 - Prompts: edit `MnemonicStoryPrompts.cs` to affect Unity. `Docs/MnemonicStoryPromptV2/` contains shareable templates, schemas, and the full framework; Unity does not read them at runtime.
 
-The current pipeline is planning, writing, and at most one repair. The full MSF-2.1 design's four-blueprint selection and independent Audit are not integrated runtime capabilities. Prompt changes require compatibility checks, preserved order / output contracts and budgets, and updated version notes.
+The current IM-1.0 pipeline independently plans and writes each word's story, with at most one repair. Each item has 10–20 English words and 1–2 sentences, without a continuous plot or candidate selection. The MSF-2.1 directory is historical design material. Prompt changes require compatibility checks, preserved order / output contracts and budgets, and updated version notes.
 
 The collaboration ZIP deliberately excludes all word-image PNGs and WordAudio. Blank images are for development only. Formal Spanish words use `localOnly` audio: missing files cause an error, not automatic cloud synthesis. Before a complete session, restore authorized images and restore approved audio or generate it through your own Azure account. See the [asset inventory](THIRD_PARTY_ASSETS.en.md).
 
@@ -306,7 +308,7 @@ Run the delayed-test service's unit tests from the project root:
 python -m unittest discover -s Tools/DelayedTestWeb/tests -p "test_*.py"
 ```
 
-Use an explicit test ID for PC smoke tests: Builder placement / rotation / deletion / undo, screening, story Split, unique eight-word matching, learning-card entry / exit, narration completion, snapshots, full assessment, and JSON / CSV export. Online generation and TTS may incur charges. Use your own test account, not unrestricted replay of participant data.
+Use an explicit test ID for PC smoke tests: Builder placement / rotation / deletion / undo, screening, per-word story entry and validation, unique eight-word matching, learning-card entry / exit, narration completion, snapshots, full assessment, and JSON / CSV export. Online generation and TTS may incur charges. Use your own test account, not unrestricted replay of participant data.
 
 Headset-free checks cover logic and some rendering, not Quest frame rate, tracking, controller compatibility, or discomfort. This guide does not claim headset acceptance testing for the current version or require headset testing after every documentation change.
 
@@ -350,7 +352,7 @@ Full repository history still contains older participant data. Grant private Git
 | Slow Play entry; restarting the Editor helps temporarily | Console and timed Editor.log stages, script / asset refresh, OpenXR initialization, Meta Quest Link, and the active XR runtime. Record reproducible steps before changing settings; deleting Library or disabling XR is not a diagnosis. |
 | Furniture is missing, pink, or simplified | Authorized source assets, missing Mesh / Material, URP compatibility, and matching modelKey values. A fallback does not mean formal materials were installed correctly. |
 | Builder Done is unavailable | At least nine distinct valid furniture types within bounds are required, not nine learning words. |
-| Participant story targets are not detected | Split / Refresh, English meaning, actual inflection, and sentence assignment. Resolve ambiguity manually; do not require Spanish input. |
+| Participant stories cannot continue | Check each word's input: 10–20 words, 1–2 sentences, and the English target or a supported inflection. Follow the per-input feedback; splitting, classification and Spanish input are unnecessary. |
 | Online generation fails | Selected backend, local configuration, model access, endpoint, network, and limits. A stopped Ollama service does not explain every cloud error. |
 | TTS health is OK but no speech is heard | Use Test Configured Voice. Check Azure subscription status, credit, region / key, proxy errors, and system volume. Health does not test synthesis permission. |
 | Quest cannot fetch packages or speech | LAN IP rather than localhost, mutual reachability, firewall, server binding, exported URL, and USB / adb authorization and package ID as applicable. |
