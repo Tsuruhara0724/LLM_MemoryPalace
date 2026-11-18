@@ -36,6 +36,7 @@ namespace MemPalaceLLM.Editor
             try
             {
                 controller = root.AddComponent<MemoryPalaceExperimentController>();
+                UseSeatedMovement(controller); // These checks cover seated controller movement; standing is the default (VR-08).
                 Set(controller, "stage", ExperimentStage.Study);
                 Set(controller, "enableVrStudyMode", true);
                 Set(controller, "vrHeadTrackingActive", true);
@@ -358,6 +359,12 @@ namespace MemPalaceLLM.Editor
 
         // VR-06: tracked head movement into or through a virtual wall must never push the rig,
         // otherwise the virtual room drifts away from the physical floor calibration.
+        private static void UseSeatedMovement(MemoryPalaceExperimentController controller)
+        {
+            var field = typeof(MemoryPalaceExperimentController).GetField("vrStudyMovement", Private);
+            field.SetValue(controller, Enum.Parse(field.FieldType, "ControllerSeated"));
+        }
+
         private static void CheckStandingWalkIgnoresWalls(MemoryPalaceExperimentController controller, Transform rig, Transform head, Transform fixtureRoot)
         {
             var movementField = typeof(MemoryPalaceExperimentController).GetField("vrStudyMovement", Private);

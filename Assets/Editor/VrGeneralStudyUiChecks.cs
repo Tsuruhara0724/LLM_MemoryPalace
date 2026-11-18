@@ -30,6 +30,9 @@ namespace MemPalaceLLM.Editor
                 hand.SetParent(root.transform);
                 hand.position = new Vector3(-0.25f, -0.35f, 0.55f);
                 controller = root.AddComponent<MemoryPalaceExperimentController>();
+                // These checks cover seated controller movement; standing is the default (VR-08).
+                var movementField = typeof(MemoryPalaceExperimentController).GetField("vrStudyMovement", Private);
+                movementField.SetValue(controller, Enum.Parse(movementField.FieldType, "ControllerSeated"));
                 Set(controller, "runtimeCamera", camera);
                 Set(controller, "vrLeftControllerAnchor", hand);
                 Set(controller, "vrWorldUiRoot", root.transform);

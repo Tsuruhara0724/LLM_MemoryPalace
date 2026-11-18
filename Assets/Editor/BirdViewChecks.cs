@@ -278,6 +278,9 @@ namespace MemPalaceLLM.Editor
             {
                 var controller = root.AddComponent<MemoryPalaceExperimentController>();
                 var type = typeof(MemoryPalaceExperimentController);
+                // These checks cover seated controller movement; standing is the default (VR-08).
+                var movementField = type.GetField("vrStudyMovement", Private);
+                movementField.SetValue(controller, Enum.Parse(movementField.FieldType, "ControllerSeated"));
                 void Set(string name, object value) => type.GetField(name, Private).SetValue(controller, value);
                 object Call(string name, params object[] arguments) => type.GetMethod(name, Private).Invoke(controller, arguments);
                 RoomSpecCatalog.SetCurrentRoom(DemoRoom());
