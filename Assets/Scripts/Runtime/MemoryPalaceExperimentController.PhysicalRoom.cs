@@ -231,6 +231,7 @@ namespace MemPalaceLLM
 
                 if (physicalCalibration.valid && !physicalMappingReapplyPending)
                 {
+                    MaintainPhysicalRoomFloorHeight();
                     if (!PhysicalMappingIntact())
                         InvalidatePhysicalCalibration("Room size or tracking frame changed. Recalibrate with 1:1 tracking.");
                     else if (!ValidatePhysicalCurrentPosition(runtimeCamera.transform.position, raw, out physicalEntryStatus))
@@ -261,6 +262,22 @@ namespace MemPalaceLLM
             Time.unscaledTime - physicalEntryValidSince >= 0.6f;
         private bool UnitTrackingScale() => VrTrackingSpace != null &&
             (VrTrackingSpace.lossyScale - Vector3.one).sqrMagnitude < 0.00001f;
+
+        private void MaintainPhysicalRoomFloorHeight()
+        {
+            if (!UsesFixedPhysicalFrame || !physicalCalibration.valid || physicalMappingReapplyPending ||
+                vrRigRoot == null || !UnitTrackingScale()) return;
+            var space = VrTrackingSpace;
+            var expected = physicalVirtualOrigin - physicalCalibration.trackingToRoom * physicalCalibration.trackingOrigin;
+            // Meta's FirstPersonLocomotor also writes the origin height when there is no stick input.
+            // Keep the calibrated floor; leave native eye height, horizontal movement and turns alone.
+            // A changed yaw/XZ frame must still fail the normal calibration integrity check.
+            if (Quaternion.Angle(space.rotation, physicalCalibration.trackingToRoom) > 0.1f ||
+                Vector2.Distance(new Vector2(space.position.x, space.position.z), new Vector2(expected.x, expected.z)) > 0.01f)
+                return;
+            vrRigRoot.position += Vector3.up * (expected.y - space.position.y);
+        }
+
         private bool PhysicalMappingIntact() => physicalCalibration.valid && physicalCalibration.size == PhysicalRoomSize &&
             UnitTrackingScale() && Vector3.Distance(VrTrackingSpace.position, physicalVirtualOrigin -
                 physicalCalibration.trackingToRoom * physicalCalibration.trackingOrigin) <= 0.01f &&

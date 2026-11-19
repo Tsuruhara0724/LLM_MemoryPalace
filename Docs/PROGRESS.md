@@ -1,5 +1,11 @@
 # Progress
 
+### 2026-11-19 — height-only calibration fix
+
+- Live diagnosis found a 0.10144 m Y-only tracking-frame offset after accepted A/B calibration; the enabled Meta FirstPersonLocomotor writes the rig origin to its capsule feet even without stick input.
+- Hold the calibrated floor Y before integrity validation and in native tracking/before-render height callbacks. Only valid, unit-scale frames with matching horizontal position/yaw are eligible. Native local HMD height/crouching is unchanged; joystick logic, SDK locomotion components and horizontal/yaw invalidation remain unchanged at the researcher's request.
+- Unity compilation and five focused offline groups passed (room/ghost, saved room, learning rounds, BirdView, gaze). Play Mode synthetic repeated height-write/crouch checks passed 31 assertions across Study/Recall/Result, including retained turn invalidation. Console ground truth reported zero errors after Play verification; Editor returned to stopped mode. Script: outer workspace `outputs/check-physical-height-only.cs`. Headset acceptance still pending: record A/B, keep sticks neutral, stand/crouch, and confirm the calibrated state persists.
+
 ### 2026-11-18 — Ghost checks limited to entry/recovery
 
 - Virtual floor coverage, furniture colliders and render-bound checks now gate START and explicit recovery only. Active Study/Recall can pass through virtual geometry without triggering Ghost, stopping narration/timers, or offsetting the 1:1 frame. Real-area margin, tracking and calibration-frame protections remain active.

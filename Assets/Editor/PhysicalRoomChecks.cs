@@ -227,8 +227,27 @@ namespace MemPalaceLLM.Editor
                 Expect(Vector3.Distance(camera.transform.position, physicalOrigin + new Vector3(5, 1.6f, 3)) < .0001f && rig.position == mappedRig,
                     "Real movement follows the fixed frame without moving the rig.");
                 Expect((bool)Call("PhysicalMappingIntact"), "An applied rigid frame must validate.");
+                rig.position += Vector3.down * .10144f;
+                Expect(!(bool)Call("PhysicalMappingIntact"), "SDK origin-height drift reproduces the calibration integrity failure.");
+                Call("MaintainPhysicalRoomFloorHeight");
+                Expect((bool)Call("PhysicalMappingIntact") && Vector3.Distance(rig.position, mappedRig) < .0001f,
+                    "Only origin Y drift is restored to the calibrated floor.");
+                var crouched = camera.transform.localPosition - Vector3.up * .4f;
+                camera.transform.localPosition = crouched;
+                Call("MaintainVrStudyEyeHeight", crouched, UnityEngine.XR.TrackingOriginModeFlags.Floor, Time.unscaledTime);
+                Expect(camera.transform.localPosition == crouched && Vector3.Distance(rig.position, mappedRig) < .0001f,
+                    "Holding the floor does not cancel native crouching or change local head tracking.");
+                camera.transform.localPosition += Vector3.up * .4f;
                 rig.position += Vector3.right;
+                var displaced = rig.position;
+                Call("MaintainPhysicalRoomFloorHeight");
+                Expect(rig.position == displaced, "Height maintenance cannot compensate a changed horizontal frame.");
                 Expect(!(bool)Call("PhysicalMappingIntact"), "An unsolicited rig offset invalidates the frame.");
+                rig.position = mappedRig; rig.rotation = Quaternion.Euler(0, 45, 0) * rig.rotation;
+                var turned = rig.rotation;
+                Call("MaintainPhysicalRoomFloorHeight");
+                Expect(rig.rotation == turned && !(bool)Call("PhysicalMappingIntact"),
+                    "Existing artificial turns still invalidate calibration; height maintenance does not undo them.");
                 Set("physicalRoomSessionActive", true); Set("stage", ExperimentStage.Recall);
                 var recallPosition = rig.position; var recallRotation = rig.rotation;
                 Call("SetRuntimeCameraPose", Vector3.one * 100, Quaternion.Euler(0, 180, 0));

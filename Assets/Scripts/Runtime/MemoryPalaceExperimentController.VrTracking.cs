@@ -157,7 +157,11 @@ namespace MemPalaceLLM
 
         private void MaintainVrStudyEyeHeight(Vector3 localEye, TrackingOriginModeFlags origin, float now)
         {
-            if (UsesFixedPhysicalRoom) return; // Preserve the calibrated floor and native eye height.
+            if (UsesFixedPhysicalRoom)
+            {
+                MaintainPhysicalRoomFloorHeight(); // Also hold the floor at the native tracking/before-render callback.
+                return;
+            }
             if (!vrStudyHeightBaselineReady || vrRigRoot == null || !IsFiniteVrHeadPosition(localEye))
                 return;
 
