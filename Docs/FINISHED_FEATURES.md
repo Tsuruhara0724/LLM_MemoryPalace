@@ -15,6 +15,8 @@ Items moved here from the [backlog](TO_BE_IMPLEMENTED.md) once they are implemen
 | VR-03 | Left-controller attachment of general panels | Pending |
 | VR-04 | Builder outline, revalidation on shrink, nine-furniture gate | Pending |
 | VR-06 | Tracked movement and walking gain ignore walls; joystick wall collision optional | Pending |
+| VR-08 | Standing movement is the default on the assignment screen | Pending |
+| UI-AUDIT-2026-11-19 | Eight desktop UI layout bugs fixed; stages and overlays are prefabs | Not applicable (desktop UI) |
 
 ## VR-01: Physical walking
 
@@ -67,3 +69,35 @@ Moved 2026-11-17. Open work: [backlog VR-06](TO_BE_IMPLEMENTED.md#vr-06-no-wall-
 - [x] Decide joystick and gain behavior: walking gain above 1 never collides; joystick collision is the off-by-default `vrJoystickWallCollision` toggle. Standing mode is unaffected by the toggle.
 - [x] Keep wall colliders that other systems need: no colliders were removed; the existing "A solid wall blocks selection through it" check still passes.
 - [x] Offline check in `VrStudyFocusChecks.CheckStandingWalkIgnoresWalls()`: in standing and seated mode, tracked movement through a wall while outside the room footprint leaves `vrRigRoot` unchanged. The former code moved the head 17.4 m back at that position.
+
+## VR-08: Standing movement as the default
+
+Moved 2026-11-19 (commit `b4fb19a`). Requested by the researcher on 2026-11-19.
+
+The VR movement choice on the furniture-assignment screen now starts on **Physical Walking (Standing)** instead of **Controller Movement (Seated)**: `vrStudyMovement` in `MemoryPalaceExperimentController.cs` defaults to `VrStudyMovement.PhysicalStanding`. The researcher can still switch to seated with the `Assignment_StudyMovement` button. Enum values (`ControllerSeated = 1`, `PhysicalStanding = 2`) and the session-package field are unchanged. The vignette test still forces seated mode and restores the previous choice.
+
+- [x] Change the starting value to standing.
+- [x] Offline checks that cover seated movement (Study focus, General VR study UI, BirdView) set seated explicitly.
+- [ ] Not verified: clicking through the assignment screen in Play Mode, and Quest acceptance.
+
+## UI-AUDIT-2026-11-19: Desktop scene UI layout bugs
+
+Moved 2026-11-19 from [BUGS_TO_FIX.md](BUGS_TO_FIX.md).
+
+- **Status:** Fixed on branch `jeyshel/ui-bugs-and-prefabs` (commit `c50e510`); offline and desktop Play Mode checks only.
+- **How they were found:** a layout check run in the Editor over all 11 `Stage_*` stages and 5 `Overlay_*` overlays (text taller than its box, scroll content barely taller than its panel, overlapping text), then Play Mode screenshots of each stage with runtime text, in a 1280×720 Game view.
+
+| Screen | Bug | Fix in `SampleScene` |
+| --- | --- | --- |
+| Explore the example room | Scrollbar only revealed the **Finish** button; title cut to "Explore the example" (JL repo BUG-004) | Text rows size to their text; `Familiarization_Panel` height fits its content (230 → 261 px) |
+| Study (desktop) | Title cut to "VR Memory Palace"; left panel scrolled because of fixed empty text boxes | Text rows in `Study_LeftPanel_Content` size to their text |
+| Furniture assignment | Left panel scrolled; movement and Finish buttons pushed below the fold | Text rows in `Assignment_LeftPanel_Content` size to their text |
+| Context overlay ("Assignment saved", "Choose furniture") | Title and body overlapped (JL repo BUG-003): the two rects had swapped offsets | `Overlay_ContextTitle` is a 26 px band at the top, `Overlay_ContextBody` below it |
+| Word-image overlay | Label box was 432 px tall inside a 380 px panel | `Overlay_WordImageLabel` is a 52 px band at the top |
+| Header stage badge | Long stage names ("Final test A - Spatial anchor", "Write per-word stories") wrapped to two lines | `Common_StageBadge` is 380 px wide (was 226) |
+| Questionnaire | Slider handles were twice the slider height; row labels floated mid-row | Handles fit the slider (16 px wide); `*_Header` grids aligned left |
+| Setup | Page scrolled 93 px to show the bottom of the Room card | Title, intro and card text size to their text; card rows fit their tallest card |
+
+- **Not changed:** long pages (generation, story writing, recall, questionnaire, results) still scroll because their content is genuinely long. The Builder (`Stage_RoomBuilder`) had no findings.
+- **Not verified:** the Recall typed-answer state, assignment/study screens with a furniture item selected (word image and snapshot sizes), and any window size other than 1280×720. Those need a real session with data.
+- **Rebake warning:** `MemoryPalaceSceneUiBuilder` still holds the old sizes. **Bake Legacy UI Into SampleScene** would bring these bugs back and replace the prefab instances.

@@ -12,3 +12,4 @@
 - **Observed:** Returning changes the simple UI and subsequent screens unexpectedly. The exact visual or behavioral changes still need to be captured during reproduction.
 - **Expected:** Returning restores the same simple UI presentation and navigation flow as before opening Researcher settings. Later screens should behave consistently with that flow.
 - **Fix verification:** Compare a fresh simple-UI flow with one that opens Researcher settings and returns; verify the home screen and subsequent screens match when no settings were changed.
+- **Note:** a fix exists on branch `jeyshel/legacy-ui-review` (commit `d431c38`), copied here unmerged on 2026-11-19.

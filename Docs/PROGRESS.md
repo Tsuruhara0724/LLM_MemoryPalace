@@ -38,6 +38,18 @@ VR-05 (headset build and PC-to-headset session handoff) was removed from scope o
 
 Newest first. Record what changed, what was verified, and what was not.
 
+### 2026-11-19 — VR-08: standing movement by default
+
+- The VR movement choice on the furniture-assignment screen now starts on **Physical Walking (Standing)**; the researcher can still switch to seated. Enum values and the session-package field are unchanged.
+- Three offline checks relied on the old seated default and now set seated explicitly (Study focus, General VR study UI, BirdView). With the Editor ticking, all offline checks pass except the existing preparation-exposure failure. Not tested on Quest.
+
+### 2026-11-19 — desktop UI fixes and stage prefabs
+
+- Fixed the desktop scene UI layout bugs listed in [FINISHED_FEATURES.md](FINISHED_FEATURES.md#ui-audit-2026-11-19-desktop-scene-ui-layout-bugs): unnecessary scrollbars (Setup, explore room, assignment, study), cut-off titles, overlapping context overlay text, the word-image label box, the header badge, and questionnaire slider handles.
+- Saved the other 10 desktop stages and all 5 overlays as connected prefabs in `Assets/Prefabs/UI/` (Room Builder already was one). Control names are unchanged. `Story_SentenceTemplate` was rebuilt without its broken component: a `MemoryPalaceSentenceAssignmentRow` stored with an in-scene script that no longer loads and that no code uses. Unity refuses to save it in a prefab.
+- Brought branch `jeyshel/legacy-ui-review` (BUG-001 fix) into this repository without merging it.
+- Verification: **Validate Editable Scene UI** passed. 13 of 14 offline check groups passed, run one by one. Preparation exposure fails as before (`SkipExposureForTesting`), and the furniture metric-scale check fails because `Assets/Furniture Mega Pack` is absent from this checkout ("bed has geometry"). Desktop Play Mode screenshots of every stage, with no Console errors. Not tested on Quest or at other window sizes.
+
 ### 2026-11-18 (personal project)
 
 - Integrated JL PR #5 after pushing the pre-integration checkpoint `bec42af` to the personal repository. Preserved the local default room, furniture sizes, eye height, research features and physical-room calibration/persistence.

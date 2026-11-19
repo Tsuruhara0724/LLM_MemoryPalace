@@ -156,7 +156,8 @@ namespace MemPalaceLLM
         [Tooltip("Visible shoe width (X), height (Y), and total heel-to-toe length (Z).")]
         [SerializeField] private Vector3 vrWalkingShoeSize = new Vector3(0.10f, 0.07f, 0.26f);
 
-        private VrStudyMovement vrStudyMovement = VrStudyMovement.ControllerSeated;
+        // VR-08: physical walking is the default; the researcher can still switch to seated.
+        private VrStudyMovement vrStudyMovement = VrStudyMovement.PhysicalStanding;
         private Vector3 vrStudyEntryPosition;
 
         private bool UsesStandingVrStudy => vrStudyMovement == VrStudyMovement.PhysicalStanding;
