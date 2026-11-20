@@ -70,7 +70,7 @@ flowchart TD
     Setup --> Choice{Room condition}
     Choice -->|Self room| Builder[RoomBuilder]
     Choice -->|Example room| Familiar[RoomFamiliarization]
-    Builder --> PreTest
+    Builder --> Familiar
     Familiar --> PreTest
     PreTest --> Story{Story condition}
     Story -->|Participant| Author[StoryAuthoring]
@@ -86,7 +86,7 @@ flowchart TD
 | Step | Controller methods to follow | Behavior and important gates |
 | --- | --- | --- |
 | Setup | `BeginSimpleSetupFlow`, `BeginPlaySession` | Prepares the formal pool and starts a session. A Play session retains its selected condition. |
-| Room | `OpenRoomBuilder`, `CompleteRoomBuilding`, `StartDefaultRoomFamiliarization` | Self rooms use the grid Builder; example rooms load `ExampleRooms/example_room`. Builder completion requires at least nine distinct valid furniture types. |
+| Room | `OpenRoomBuilder`, `CompleteRoomBuilding`, `StartRoomFamiliarization` | Self rooms use the grid Builder with a ten-minute soft limit/overtime reminder, then the same fixed two-minute PC exploration used by example rooms. Builder requires nine distinct valid furniture types; exploration automatically enters screening. |
 | Screening | `BeginPreTest`, `SubmitPreTestAnswer`, `CompletePreTest` | Shuffles the formal candidate pool using a recorded seed and collects eight unknown words. Fewer than eight blocks progression. |
 | Participant story | `BeginParticipantStoryPhase`, `SplitParticipantStoryIntoSentences`, `FinalizeParticipantStory` | The participant classifies sentences into target-word segments. Original input and annotated study text are stored separately. |
 | LLM story | `BeginLlmStoryPhase`, `StartLlmStoryGenerationRequest`, `ConfirmSelectedLlmStory` | Generates candidates, validates them, and uses the selected story. The configured candidate count is three. |

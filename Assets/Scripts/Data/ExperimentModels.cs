@@ -358,6 +358,8 @@ namespace MemPalaceLLM
         public float preTestDurationSeconds;
         public float storyAuthoringDurationSeconds;
         public ExposureTimingData roomExposureTiming;
+        public ExposureTimingData roomBuildingExposureTiming;
+        public ExposureTimingData furnitureAssignmentExposureTiming;
         public ExposureTimingData storyExposureTiming;
         public ExposureTimingData studyExposureTiming;
         public float llmGenerationDurationSeconds;
@@ -427,6 +429,8 @@ namespace MemPalaceLLM
         public float questionnaireDurationSeconds;
         public float storyAuthoringDurationSeconds;
         public ExposureTimingData roomExposureTiming;
+        public ExposureTimingData roomBuildingExposureTiming;
+        public ExposureTimingData furnitureAssignmentExposureTiming;
         public ExposureTimingData storyExposureTiming;
         public ExposureTimingData studyExposureTiming;
         public float llmGenerationDurationSeconds;

@@ -921,6 +921,7 @@ namespace MemPalaceLLM
             UpdateContextInstruction();
             UpdatePreparationExposure();
             UpdateEditableSceneUiRuntime();
+            if (preparationOvertimeReminderPending) return;
 
             if (stage == ExperimentStage.Study)
             {
@@ -1032,6 +1033,7 @@ namespace MemPalaceLLM
 
         private void OnGUI()
         {
+            if (preparationOvertimeReminderPending) return;
             if (DrawVignetteTestOperatorUi()) return;
             // Legacy IMGUI is the desktop-only operator/debug interface. Rendering it while
             // XR is active places the same large panels in the participant's headset view.
@@ -2333,8 +2335,10 @@ namespace MemPalaceLLM
             GUILayout.Label("Room", setupSectionTitleStyle);
             GUILayout.Label(ConditionUsesSelfRoom() ? "Participant-created familiar room" : "Prepared example_room.json", setupSectionTitleStyle);
             GUILayout.Label(ConditionUsesSelfRoom()
-                ? "The room builder opens for a 10-minute creation phase after starting."
-                : "example_room.json opens for a 10-minute PC familiarization phase after starting.", setupBodyStyle);
+                ? skipRoomExploration ? "Build with a 10-minute soft limit, then continue to the pre-test."
+                    : "Build with a 10-minute soft limit, then explore your room on PC for exactly 2 minutes."
+                : skipRoomExploration ? "Use example_room.json and continue directly to the pre-test."
+                    : "Explore example_room.json on PC for exactly 2 minutes before the pre-test.", setupBodyStyle);
             GUILayout.Space(5f);
             if (ConditionUsesSelfRoom())
             {
@@ -2409,22 +2413,23 @@ namespace MemPalaceLLM
             {
                 ExperimentCondition.SelfRoomSelfStory => "Condition 1: create a familiar room, complete the pre-test, write a story, and map words to furniture.",
                 ExperimentCondition.SelfRoomLlmStory => "Condition 2: create a familiar room, complete the pre-test, receive one LLM story per word, and map words to furniture.",
-                ExperimentCondition.DefaultRoomSelfStory => "Condition 3: explore example_room.json, complete the pre-test, write a story, and map words to furniture.",
-                ExperimentCondition.DefaultRoomLlmStory => "Condition 4: explore example_room.json, complete the pre-test, receive one LLM story per word, and map words to furniture.",
+                ExperimentCondition.DefaultRoomSelfStory => "Condition 3: use example_room.json, complete the pre-test, write a story, and map words to furniture.",
+                ExperimentCondition.DefaultRoomLlmStory => "Condition 4: use example_room.json, complete the pre-test, receive one LLM story per word, and map words to furniture.",
                 _ => string.Empty
             };
         }
 
         private string GetSimpleSetupNextStepLabel()
         {
-            return ConditionUsesSelfRoom() ? "Begin · Create familiar room  →" : "Begin · Explore example room  →";
+            return ConditionUsesSelfRoom() ? "Begin · Create familiar room  →"
+                : skipRoomExploration ? "Begin · Vocabulary pre-test  →" : "Begin · Explore example room  →";
         }
 
         private string GetSimpleSetupNextStepHint()
         {
-            return ConditionUsesSelfRoom()
-                ? "10 min room creation  →  5 min pre-test  →  story  →  mapping  →  10 min HMD study"
-                : "10 min room exploration  →  5 min pre-test  →  story  →  mapping  →  10 min HMD study";
+            return (ConditionUsesSelfRoom() ? "Room creation (10 min soft limit) → " : string.Empty)
+                + (skipRoomExploration ? string.Empty : "2 min room exploration → ")
+                + "5 min pre-test → story → mapping → 10 min HMD study";
         }
 
         private void BeginSimpleSetupFlow()
@@ -2479,7 +2484,9 @@ namespace MemPalaceLLM
                 StartRoomExposure("self_room_building");
                 statusMessage = reuseLoadedRoom
                     ? $"Reusing {roomArchiveLoadFileName}. Review the room, then press Done."
-                    : "Create the participant's familiar room. Target time: 10 minutes.";
+                    : skipRoomExploration
+                        ? "Create your familiar room within 10 minutes. Overtime is recorded; press Done when ready for the pre-test."
+                        : "Create your familiar room within 10 minutes. Overtime is recorded; press Done when ready for 2-minute exploration.";
                 LogInteraction(
                     reuseLoadedRoom ? "saved_room_reuse_started" : "self_room_creation_started",
                     string.Empty,
@@ -2489,22 +2496,32 @@ namespace MemPalaceLLM
             else
             {
                 ReloadDefaultRoomForSetup();
-                StartDefaultRoomFamiliarization();
+                StartRoomFamiliarization();
             }
         }
 
-        private void StartDefaultRoomFamiliarization()
+        private void StartRoomFamiliarization()
         {
+            if (skipRoomExploration)
+            {
+                roomExposureTiming = null;
+                roomPhaseDurationSeconds = roomBuildingExposureTiming?.actualSeconds ?? 0f;
+                LogInteraction("room_exploration_skipped", string.Empty, string.Empty,
+                    "PC exploration temporarily disabled; building timing is preserved.");
+                BeginPreTest();
+                return;
+            }
             ClearStudyRoom();
             currentItems = new List<MnemonicItemData>();
             BuildStudyRoom();
             stage = ExperimentStage.RoomFamiliarization;
-            StartRoomExposure("prepared_room_exploration");
+            StartRoomExposure(ConditionUsesSelfRoom() ? "self_room_exploration" : "prepared_room_exploration");
             selectedStudyItem = null;
             ResetCameraForFurnitureAssignment();
             ClearVrStudyRuntime();
-            statusMessage = "Explore the prepared example_room.json on PC. Target time: 10 minutes.";
-            LogInteraction("default_room_familiarization_started", string.Empty, string.Empty, statusMessage);
+            statusMessage = "Explore the room on PC for exactly 2 minutes. The vocabulary pre-test starts automatically.";
+            LogInteraction(ConditionUsesSelfRoom() ? "self_room_familiarization_started" : "default_room_familiarization_started",
+                string.Empty, string.Empty, statusMessage);
         }
 
         private void DrawRoomFamiliarizationView()
@@ -2513,15 +2530,12 @@ namespace MemPalaceLLM
             GUI.Box(rect, GUIContent.none, panelStyle);
             RegisterGuiRect(rect);
             GUILayout.BeginArea(rect);
-            GUILayout.Label("Explore The Example Room", titleStyle);
+            GUILayout.Label("Explore The Room", titleStyle);
             GUILayout.Label("WASD: move · Right mouse drag: look. Become familiar with the furniture and layout; no target words are shown.", mutedStyle);
             GUILayout.Space(8f);
             GUILayout.Label(ExposureTimerText(roomExposureTiming, roomPhaseStartTime), labelStyle);
             GUILayout.Space(8f);
-            GUI.enabled = RoomExposureTimeComplete();
-            if (GUILayout.Button("Finish Room Familiarization → Pre-test", buttonStyle)) CompleteSceneUiRoomFamiliarization();
-            GUI.enabled = true;
-            GUILayout.Label("Explore for 10 minutes. The pre-test starts automatically when time ends.", mutedStyle);
+            GUILayout.Label("Explore for exactly 2 minutes. The pre-test starts automatically when time ends.", mutedStyle);
             GUILayout.EndArea();
         }
 
@@ -2766,7 +2780,10 @@ namespace MemPalaceLLM
 
             GUILayout.BeginVertical(sectionStyle);
             GUILayout.Label("Demo Flow", smallTitleStyle);
-            GUILayout.Label("Four conditions cross room source (self-created/default) with story source (self-written/LLM). Every condition follows the same phase order: 10-minute PC room phase, 5-minute Spanish pre-test, 10-minute story phase, 3-minute furniture mapping, audio preparation, 10-minute HMD study, immediate post-test, then a later Google Form joined by Session ID.", guideStyle);
+            GUILayout.Label("Four conditions cross room source (self-created/default) with story source (self-written/LLM). Room preparation: "
+                + (skipRoomExploration ? "Self: building with a 10-minute soft limit; Example: use prepared room. PC exploration is skipped."
+                    : "Self: building with a 10-minute soft limit, then 2-minute PC exploration; Example: 2-minute PC exploration.")
+                + " Then: 5-minute Spanish pre-test, 10-minute story phase, 3-minute furniture mapping, audio preparation, 10-minute HMD study, immediate post-test, then a later Google Form joined by Session ID.", guideStyle);
             GUILayout.EndVertical();
 
             GUILayout.BeginVertical(sectionStyle);
@@ -3324,7 +3341,7 @@ namespace MemPalaceLLM
             var previousGuiEnabled = GUI.enabled;
             GUI.enabled = previousGuiEnabled && canCompleteRoom && CanFinishRoomExposure();
             if (GUILayout.Button(playSessionActive && ConditionUsesSelfRoom()
-                    ? "Done - Continue to pre-test"
+                    ? skipRoomExploration ? "Done - Continue to pre-test" : "Done - Explore room for 2 minutes"
                     : "Done - Use this room", setupPrimaryButtonStyle))
             {
                 CompleteRoomBuilding();
@@ -3359,9 +3376,10 @@ namespace MemPalaceLLM
 
         private void CompleteRoomBuilding()
         {
+            if (stage != ExperimentStage.RoomBuilder) return;
             if (!CanFinishRoomExposure())
             {
-                statusMessage = "Continue building or reviewing the room until the 10-minute period ends.";
+                statusMessage = "Acknowledge the building-time reminder before continuing.";
                 return;
             }
             if (!TryValidateSelfRoomBuildArea(out var buildAreaError))
@@ -3399,13 +3417,14 @@ namespace MemPalaceLLM
             if (playSessionActive && ConditionUsesSelfRoom())
             {
                 CompleteExposureRecord(roomExposureTiming, roomPhaseStartTime);
+                roomBuildingExposureTiming = CopyExposureTiming(roomExposureTiming);
                 roomPhaseDurationSeconds = roomExposureTiming.actualSeconds;
                 LogInteraction(
                     "self_room_creation_completed",
                     string.Empty,
                     string.Empty,
                     $"Duration {roomPhaseDurationSeconds:F1}s; {RoomSpecCatalog.AnchorCount} anchors; room JSON {Path.GetFileName(savedRoomPath)}.");
-                BeginPreTest();
+                StartRoomFamiliarization();
             }
             else
             {
@@ -7374,7 +7393,7 @@ namespace MemPalaceLLM
             GUILayout.Label("PC phase: use WASD to move, right mouse drag to look, then click an actual furniture model. Its eight-word selection card opens on the right.", mutedStyle);
             GUILayout.Space(8f);
             GUILayout.Label($"Assigned: {CountSelfChoiceAssignments()} / {currentItems.Count}", labelStyle);
-            GUILayout.Label($"Target: 03:00 · Elapsed: {FormatPhaseTime(Time.unscaledTime - selfChoiceStartTime)} · Remaining: {FormatPhaseTime(FurnitureAssignmentTargetSeconds - (Time.unscaledTime - selfChoiceStartTime))}", labelStyle);
+            GUILayout.Label(ExposureTimerText(furnitureAssignmentExposureTiming, selfChoiceStartTime), labelStyle);
             DrawAssignmentStoryStatus();
             GUILayout.Space(8f);
             for (var i = 0; i < currentItems.Count; i++)
@@ -7508,7 +7527,7 @@ namespace MemPalaceLLM
             GUILayout.Label("PC phase: use WASD to move, right mouse drag to look, then click an actual furniture model. Its eight-word selection card opens on the right.", mutedStyle);
             GUILayout.Space(8);
             GUILayout.Label($"Assigned: {CountSelfChoiceAssignments()} / {currentItems.Count}", labelStyle);
-            GUILayout.Label($"Target: 03:00 · Elapsed: {FormatPhaseTime(Time.unscaledTime - selfChoiceStartTime)} · Remaining: {FormatPhaseTime(FurnitureAssignmentTargetSeconds - (Time.unscaledTime - selfChoiceStartTime))}", labelStyle);
+            GUILayout.Label(ExposureTimerText(furnitureAssignmentExposureTiming, selfChoiceStartTime), labelStyle);
             DrawAssignmentStoryStatus();
             GUILayout.Space(8);
 
@@ -7857,6 +7876,8 @@ namespace MemPalaceLLM
                 preTestDurationSeconds = preTestDurationSeconds,
                 storyAuthoringDurationSeconds = storyAuthoringDurationSeconds,
                 roomExposureTiming = CopyExposureTiming(roomExposureTiming),
+                roomBuildingExposureTiming = CopyExposureTiming(roomBuildingExposureTiming),
+                furnitureAssignmentExposureTiming = CopyExposureTiming(furnitureAssignmentExposureTiming),
                 storyExposureTiming = CopyExposureTiming(storyExposureTiming),
                 studyExposureTiming = CopyExposureTiming(studyExposureTiming),
                 llmGenerationDurationSeconds = llmGenerationDurationSeconds,
@@ -8316,6 +8337,8 @@ namespace MemPalaceLLM
             preTestDurationSeconds = package.preTestDurationSeconds;
             storyAuthoringDurationSeconds = package.storyAuthoringDurationSeconds;
             roomExposureTiming = CopyExposureTiming(package.roomExposureTiming);
+            roomBuildingExposureTiming = CopyExposureTiming(package.roomBuildingExposureTiming);
+            furnitureAssignmentExposureTiming = CopyExposureTiming(package.furnitureAssignmentExposureTiming);
             storyExposureTiming = CopyExposureTiming(package.storyExposureTiming);
             studyExposureTiming = CopyExposureTiming(package.studyExposureTiming);
             llmGenerationDurationSeconds = package.llmGenerationDurationSeconds;
@@ -11311,13 +11334,15 @@ namespace MemPalaceLLM
             selfChoiceCandidateIndex = 0;
             selfChoiceStartTime = Time.unscaledTime;
             selfChoiceDurationSeconds = 0f;
+            furnitureAssignmentExposureTiming = new ExposureTimingData {
+                activity = "furniture_assignment", targetSeconds = FurnitureAssignmentTargetSeconds };
             LoadWordImagesForCurrentItems();
             BuildSelfChoiceRoom();
             stage = ExperimentStage.SelfAuthoring;
             selectedStudyItem = null;
             ResetCameraForFurnitureAssignment();
             ClearVrStudyRuntime();
-            statusMessage = "On PC, click an actual furniture model and choose one unused word from its 2 × 4 card. Target time: 3 minutes.";
+            statusMessage = "Match all words to furniture within 3 minutes. If unfinished, a reminder appears and extra time is recorded.";
             LogInteraction("furniture_assignment_started", string.Empty, string.Empty, statusMessage);
         }
 
@@ -11458,6 +11483,7 @@ namespace MemPalaceLLM
 
         private void AssignWordToSelectedFurniture(MnemonicItemData candidate)
         {
+            if (preparationOvertimeReminderPending) return;
             if (stage != ExperimentStage.SelfAuthoring || selectedStudyItem == null || candidate == null)
             {
                 statusMessage = "Click a furniture model before choosing a word.";
@@ -11513,6 +11539,7 @@ namespace MemPalaceLLM
 
         private void ClearSelectedFurnitureAssignment()
         {
+            if (preparationOvertimeReminderPending) return;
             if (selectedStudyItem == null)
             {
                 return;
@@ -11828,6 +11855,7 @@ namespace MemPalaceLLM
 
         private void FinalizeSelfChoiceAndEnterStudy(bool skipVoiceAudioForDebug = false)
         {
+            if (preparationOvertimeReminderPending) return;
             if (skipVoiceAudioForDebug && isPreparingVoiceAudioBeforeStudy)
             {
                 CancelPreStudyVoiceAudioPreparation("Voice preparation skipped for VR debugging.");
@@ -11866,7 +11894,8 @@ namespace MemPalaceLLM
                 });
             }
 
-            selfChoiceDurationSeconds = Time.unscaledTime - selfChoiceStartTime;
+            CompleteExposureRecord(furnitureAssignmentExposureTiming, selfChoiceStartTime);
+            selfChoiceDurationSeconds = GetFurnitureAssignmentElapsedSeconds();
             LogInteraction("self_choice_completed", string.Empty, string.Empty, $"Completed {currentItems.Count} assignments in {selfChoiceDurationSeconds:F1}s.");
             TryWriteCurrentVRSessionPackage(out lastVrSessionPackagePath, out _);
             ClearVrStudyRuntime();
@@ -18027,6 +18056,8 @@ namespace MemPalaceLLM
                 questionnaireDurationSeconds = questionnaireDurationSeconds,
                 storyAuthoringDurationSeconds = storyAuthoringDurationSeconds,
                 roomExposureTiming = CopyExposureTiming(roomExposureTiming),
+                roomBuildingExposureTiming = CopyExposureTiming(roomBuildingExposureTiming),
+                furnitureAssignmentExposureTiming = CopyExposureTiming(furnitureAssignmentExposureTiming),
                 storyExposureTiming = CopyExposureTiming(storyExposureTiming),
                 studyExposureTiming = CopyExposureTiming(studyExposureTiming),
                 llmGenerationDurationSeconds = llmGenerationDurationSeconds,
@@ -18255,7 +18286,7 @@ namespace MemPalaceLLM
         private string BuildRecallCsv(ExperimentSessionExport export)
         {
             var builder = new StringBuilder();
-            builder.AppendLine("participant_id,session_id,condition,condition_label,room_source,story_source,story_workflow,story_status,furniture_assignment_status,furniture_assignment_count,furniture_assignment_total,hmd_entry_status,hmd_entry_ready,provider,llm_attempts,llm_error,room_id,room_name,pre_test_screened_word_count,pre_test_random_seed,room_target_seconds,room_actual_seconds,room_overtime_seconds,room_incomplete_at_deadline,room_timing_deviation,room_exposure_completed,story_target_seconds,story_actual_seconds,story_overtime_seconds,story_incomplete_at_deadline,story_timing_deviation,story_exposure_completed,study_target_seconds,study_actual_seconds,study_overtime_seconds,study_incomplete_at_deadline,study_timing_deviation,study_exposure_completed,study_maximum_seconds,study_maximum_reached,study_incomplete_at_maximum,llm_generation_wait_seconds,phase,target_word,expected_meaning,target_anchor_id,option_words,option_labels,chosen_word,chosen_label,response_time_seconds,is_correct");
+            builder.AppendLine("participant_id,session_id,condition,condition_label,room_source,story_source,story_workflow,story_status,furniture_assignment_status,furniture_assignment_count,furniture_assignment_total,hmd_entry_status,hmd_entry_ready,provider,llm_attempts,llm_error,room_id,room_name,pre_test_screened_word_count,pre_test_random_seed,room_target_seconds,room_actual_seconds,room_overtime_seconds,room_incomplete_at_deadline,room_timing_deviation,room_exposure_completed,story_target_seconds,story_actual_seconds,story_overtime_seconds,story_incomplete_at_deadline,story_timing_deviation,story_exposure_completed,study_target_seconds,study_actual_seconds,study_overtime_seconds,study_incomplete_at_deadline,study_timing_deviation,study_exposure_completed,study_maximum_seconds,study_maximum_reached,study_incomplete_at_maximum,llm_generation_wait_seconds,room_building_target_seconds,room_building_actual_seconds,room_building_overtime_seconds,room_building_incomplete_at_deadline,room_building_timing_deviation,room_building_exposure_completed,matching_target_seconds,matching_actual_seconds,matching_overtime_seconds,matching_incomplete_at_deadline,matching_timing_deviation,matching_exposure_completed,phase,target_word,expected_meaning,target_anchor_id,option_words,option_labels,chosen_word,chosen_label,response_time_seconds,is_correct");
 
             for (int i = 0; i < export.snapshotTestResponses.Count; i++)
             {
@@ -18298,6 +18329,9 @@ namespace MemPalaceLLM
         private void ResetSessionState()
         {
             roomExposureTiming = null;
+            roomBuildingExposureTiming = null;
+            furnitureAssignmentExposureTiming = null;
+            DismissPreparationOvertimeReminder();
             storyExposureTiming = null;
             studyExposureTiming = null;
             llmGenerationStartTime = 0f;
@@ -19047,6 +19081,8 @@ namespace MemPalaceLLM
                 .Append(export.studyExposureTiming == null ? "" : export.studyExposureTiming.maximumReached ? "1" : "0").Append(',')
                 .Append(export.studyExposureTiming == null ? "" : export.studyExposureTiming.incompleteAtMaximum ? "1" : "0").Append(',');
             builder.Append(export.llmGenerationDurationSeconds.ToString("F3", System.Globalization.CultureInfo.InvariantCulture)).Append(',');
+            AppendCsvExposureTiming(builder, export.roomBuildingExposureTiming);
+            AppendCsvExposureTiming(builder, export.furnitureAssignmentExposureTiming);
         }
 
         private string BuildWordMeaningListSummary(List<WordEntry> words)

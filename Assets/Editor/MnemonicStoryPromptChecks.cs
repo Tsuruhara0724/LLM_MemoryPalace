@@ -69,10 +69,31 @@ namespace MemPalaceLLM.Editor
             Expect(Parse(merged, words).orderedItems[0].originalStory == bird, "Repair cannot overwrite an already valid item.");
             Expect(Parse(merged, words).orderedItems[1].originalStory == forget, "Invalid item receives the repaired scene.");
 
+            var partialRepair = JsonUtility.ToJson(new Envelope { items = new[] { new Item { word = "olvidar", storySegment = forget } } });
+            merged = (string)Method("PreserveValidIsolatedItems").Invoke(null, new object[] { JsonUtility.ToJson(broken), partialRepair, words });
+            Expect(Parse(merged, words).orderedItems[0].originalStory == bird && Parse(merged, words).orderedItems[1].originalStory == forget,
+                "A repair containing only the failed item merges with untouched valid stories.");
+            var repairPrompt = (string)Method("BuildStoryRepairPrompt").Invoke(null,
+                new object[] { words, "{}", JsonUtility.ToJson(broken), "Invalid second item" });
+            Expect(repairPrompt.Contains("Exactly 1 items") && repairPrompt.Contains("actual word count=3") &&
+                repairPrompt.Contains("required English='forget'") && !repairPrompt.Contains(bird),
+                "Repair targets only failed stories, supplying exact lexical and word-count diagnostics.");
+            const string longBird = "A bird taps loudly on your window until you wake and open your eyes to see its very bright yellow feathers.";
+            var tooLong = JsonUtility.ToJson(new Envelope { items = new[] {
+                new Item { word = "pájaro", storySegment = longBird }, new Item { word = "olvidar", storySegment = forget } } });
+            repairPrompt = (string)Method("BuildStoryRepairPrompt").Invoke(null, new object[] { words, "{}", tooLong, "Too long" });
+            Expect(repairPrompt.Contains("actual word count=21") && repairPrompt.Contains("rewrite target=12–14") && !repairPrompt.Contains(forget),
+                "Overlong repair includes actual word count and excludes the valid original story.");
+            repairPrompt = (string)Method("BuildStoryRepairPrompt").Invoke(null, new object[] { words, "{}", "{bad json", "Malformed JSON" });
+            Expect(repairPrompt.Contains("Exactly 2 items") && repairPrompt.Contains("Malformed JSON"),
+                "Malformed responses retain complete structural repair coverage.");
+
             var plan = (string)Method("BuildCausalStoryPlanPrompt").Invoke(null, new object[] { words });
             var writer = (string)Method("BuildStoryPrompt").Invoke(null, new object[] { words, "{}" });
             Expect(plan.Contains("IM-1.0") && writer.Contains("IM-1.0") && writer.Contains("10–20"), "Runtime stages use the isolated contract.");
             Expect(!writer.Contains("one continuous paragraph") && writer.Contains("NO SPATIAL BINDING"), "Continuity is removed while spatial assignment remains separate.");
+            Expect(writer.Contains("12–14") && IsolatedMnemonicStories.MaxWords == 20,
+                "Generation has a shorter internal target while the shared twenty-word hard limit is unchanged.");
             Debug.Log("ISOLATED MNEMONIC CHECK PASSED: " + checks + "; offline, no LLM/TTS calls.");
         }
 

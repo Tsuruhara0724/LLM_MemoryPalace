@@ -1033,6 +1033,31 @@ namespace MemPalaceLLM
             string rejectedResponse,
             string validationError)
         {
+            if (TryParseIsolatedEnvelope(rejectedResponse, out var original, out _))
+            {
+                var failedWords = new List<WordEntry>();
+                var failedItems = new List<GeneratedStoryItem>();
+                var issues = new StringBuilder();
+                foreach (var target in words)
+                {
+                    var matches = Array.FindAll(original.items, item => item != null && item.word == target.word);
+                    var issue = "Return exactly one item for this target.";
+                    if (matches.Length == 1 && ValidateGeneratedIsolatedItem(matches[0].storySegment, target, words, out issue)) continue;
+                    failedWords.Add(target);
+                    if (matches.Length > 0) failedItems.Add(matches[0]);
+                    issues.AppendLine($"{target.word}: required English='{target.meaning}'; actual word count=" +
+                        $"{IsolatedMnemonicStories.CountWords(matches.Length > 0 ? matches[0].storySegment : null)}; " +
+                        $"maximum=20; rewrite target=12–14 words. {issue}");
+                }
+                // Malformed/unknown extra items may need the complete structural repair instead.
+                if (failedWords.Count > 0)
+                {
+                    original.items = failedItems.ToArray();
+                    original.fullStory = string.Empty;
+                    return MnemonicStoryPrompts.BuildRepair(failedWords, causalPlanJson,
+                        JsonUtility.ToJson(original), issues.ToString());
+                }
+            }
             return MnemonicStoryPrompts.BuildRepair(words, causalPlanJson, rejectedResponse, validationError);
         }
 

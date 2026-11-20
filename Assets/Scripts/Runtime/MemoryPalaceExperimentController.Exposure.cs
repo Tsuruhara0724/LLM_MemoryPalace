@@ -5,11 +5,18 @@ namespace MemPalaceLLM
     public sealed partial class MemoryPalaceExperimentController
     {
         private ExposureTimingData roomExposureTiming;
+        private ExposureTimingData roomBuildingExposureTiming;
+        private ExposureTimingData furnitureAssignmentExposureTiming;
+        private const float RoomExplorationSeconds = 2f * 60f;
+        [SerializeField, Tooltip("Temporarily skip PC room exploration in both room conditions. Disable to restore the fixed two-minute exploration.")]
+        private bool skipRoomExploration = true;
+        private bool preparationOvertimeReminderPending;
+        private GameObject preparationOvertimePopup;
         private ExposureTimingData storyExposureTiming;
         private ExposureTimingData studyExposureTiming;
         private const float StudyExposureMaximumSeconds = 12f * 60f;
 
-        // For testing, skip the exposure timing and allow immediate completion of the room and story phases.
+        // Story/VR testing bypass. Room building/exploration always follows the participant protocol.
         private const bool SkipExposureForTesting = true;
 
         private float llmGenerationStartTime;
@@ -18,8 +25,9 @@ namespace MemPalaceLLM
         private void StartRoomExposure(string activity)
         {
             roomPhaseStartTime = Time.unscaledTime;
-            roomPhaseDurationSeconds = 0f;
-            roomExposureTiming = new ExposureTimingData { activity = activity, targetSeconds = RoomPhaseTargetSeconds };
+            roomPhaseDurationSeconds = roomBuildingExposureTiming?.actualSeconds ?? 0f;
+            roomExposureTiming = new ExposureTimingData { activity = activity,
+                targetSeconds = activity == "self_room_building" ? RoomPhaseTargetSeconds : RoomExplorationSeconds };
         }
 
         private void StartStoryExposure(string activity)
@@ -31,49 +39,63 @@ namespace MemPalaceLLM
 
         private static float ExposureElapsed(float startedAt) => Mathf.Max(0f, Time.unscaledTime - startedAt);
         private bool RoomExposureTimeComplete() =>
-            SkipExposureForTesting || (roomExposureTiming != null &&
-            ExposureElapsed(roomPhaseStartTime) >= roomExposureTiming.targetSeconds);
+            roomExposureTiming != null &&
+            ExposureElapsed(roomPhaseStartTime) >= roomExposureTiming.targetSeconds;
 
         private bool StoryExposureTimeComplete() =>
             SkipExposureForTesting || (storyExposureTiming != null &&
             ExposureElapsed(storyAuthoringStartTime) >= storyExposureTiming.targetSeconds);
 
-        private bool CanFinishRoomExposure() =>
-            !(playSessionActive && ConditionUsesSelfRoom()) || RoomExposureTimeComplete();
+        // Ten minutes is a soft building limit, not a minimum or an automatic completion.
+        private bool CanFinishRoomExposure() => !preparationOvertimeReminderPending;
 
         private bool StudyExposureTimeComplete() =>
             SkipExposureForTesting || studyExposureTiming == null ||
             studyExposureTiming.completed ||
             GetStudyElapsedSeconds() >= studyExposureTiming.targetSeconds;
 
-        // Apply the same deadline to each pair. Only incomplete work is allowed to continue;
-        // after a missed deadline the participant explicitly finishes when ready.
         private void UpdatePreparationExposure()
         {
             if (physicalLearningSuspended && UsesFixedPhysicalRoom) return;
-            if (SkipExposureForTesting) return;
 
             if ((stage == ExperimentStage.RoomBuilder || stage == ExperimentStage.RoomFamiliarization) && roomExposureTiming != null)
             {
                 UpdateExposureRecord(roomExposureTiming, roomPhaseStartTime);
-                roomPhaseDurationSeconds = roomExposureTiming.actualSeconds;
+                roomPhaseDurationSeconds = (roomBuildingExposureTiming?.actualSeconds ?? 0f) + roomExposureTiming.actualSeconds;
                 if (!roomExposureTiming.deadlineReached && RoomExposureTimeComplete())
                 {
                     var ready = stage == ExperimentStage.RoomFamiliarization ||
                         (HasMinimumGridFurnitureTypes(out _) && TryValidateSelfRoomBuildArea(out _));
                     ReachExposureDeadline(roomExposureTiming, ready);
-                    if (ready)
+                    if (stage == ExperimentStage.RoomFamiliarization)
+                        CompleteSceneUiRoomFamiliarization();
+                    else
                     {
-                        if (stage == ExperimentStage.RoomFamiliarization) CompleteSceneUiRoomFamiliarization();
-                        else
-                        {
-                            CompleteRoomBuilding();
-                            if (stage == ExperimentStage.RoomBuilder)
-                                roomExposureTiming.deviationReason = "room_save_failed_at_deadline";
-                        }
+                        roomExposureTiming.deviationReason = "building_overtime";
+                        statusMessage = "The 10-minute building limit has been reached. Finish your room when ready; overtime is recorded.";
+                        ShowRoomBuildOvertimeReminder();
                     }
                 }
             }
+            if (stage == ExperimentStage.SelfAuthoring && furnitureAssignmentExposureTiming != null && !furnitureAssignmentExposureTiming.completed)
+            {
+                UpdateExposureRecord(furnitureAssignmentExposureTiming, selfChoiceStartTime);
+                selfChoiceDurationSeconds = furnitureAssignmentExposureTiming.actualSeconds;
+                if (!furnitureAssignmentExposureTiming.deadlineReached && selfChoiceDurationSeconds >= FurnitureAssignmentTargetSeconds)
+                {
+                    var ready = AllSelfChoiceAssignmentsComplete();
+                    ReachExposureDeadline(furnitureAssignmentExposureTiming, ready);
+                    if (!ready)
+                    {
+                        furnitureAssignmentExposureTiming.deviationReason = "matching_overtime";
+                        statusMessage = "The 3-minute matching limit has been reached. Finish the remaining matches; extra time is recorded.";
+                        LogInteraction("furniture_assignment_overtime_reminder", string.Empty, string.Empty,
+                            $"Assigned {CountSelfChoiceAssignments()}/{currentItems.Count}; overtime is recorded.");
+                        ShowPreparationOvertimeReminder("3-minute matching limit reached\n\nSome words are not matched yet.\nContinue matching when ready; extra time is being recorded.");
+                    }
+                }
+            }
+            if (SkipExposureForTesting) return;
             if ((stage == ExperimentStage.StoryAuthoring || stage == ExperimentStage.StoryReview) && storyExposureTiming != null)
             {
                 UpdateExposureRecord(storyExposureTiming, storyAuthoringStartTime);
@@ -109,6 +131,43 @@ namespace MemPalaceLLM
             }
         }
 
+        private void ShowRoomBuildOvertimeReminder()
+        {
+            LogInteraction("room_building_overtime_reminder", string.Empty, string.Empty, statusMessage);
+            ShowPreparationOvertimeReminder("10-minute building limit reached\n\nYou may continue building until your room is ready.\nExtra time is being recorded.");
+        }
+
+        private void ShowPreparationOvertimeReminder(string message)
+        {
+            preparationOvertimeReminderPending = true;
+            if (!Application.isPlaying) return;
+            if (preparationOvertimePopup == null)
+            {
+                // Reuse the existing overlay canvas/text/button builders; no scene or prefab rebake.
+                var canvas = CreateVignetteCanvas("PreparationOvertimeReminder", false);
+                preparationOvertimePopup = canvas.gameObject;
+                canvas.transform.SetParent(transform, false);
+                canvas.sortingOrder = 30000;
+                canvas.gameObject.AddComponent<UnityEngine.UI.Image>().color = new Color(0.035f, 0.05f, 0.07f, 0.96f);
+                VignetteText(canvas.transform, string.Empty,
+                    32, new Vector2(0f, 55f), new Vector2(1000f, 260f));
+                VignetteMenuButton(canvas.transform, "Continue", new Vector2(0f, -140f), DismissPreparationOvertimeReminder);
+            }
+            preparationOvertimePopup.GetComponentInChildren<UnityEngine.UI.Text>(true).text = message;
+            preparationOvertimePopup.SetActive(true);
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+
+        private float GetFurnitureAssignmentElapsedSeconds() => furnitureAssignmentExposureTiming?.completed == true
+            ? furnitureAssignmentExposureTiming.actualSeconds : ExposureElapsed(selfChoiceStartTime);
+
+        private void DismissPreparationOvertimeReminder()
+        {
+            preparationOvertimeReminderPending = false;
+            if (preparationOvertimePopup != null) preparationOvertimePopup.SetActive(false);
+        }
+
         private void ReachExposureDeadline(ExposureTimingData timing, bool ready)
         {
             timing.deadlineReached = true;
@@ -136,8 +195,9 @@ namespace MemPalaceLLM
             timing.completed = true;
             timing.deadlineReached = timing.actualSeconds >= timing.targetSeconds;
             if (string.IsNullOrEmpty(timing.deviationReason) && timing.overtimeSeconds > 1f)
-                timing.deviationReason = timing.activity == "vr_learning"
-                    ? "participant_transition_delay" : "deadline_processing_delay";
+                timing.deviationReason = timing.activity == "self_room_building" ? "building_overtime"
+                    : timing.activity == "furniture_assignment" ? "matching_overtime"
+                    : timing.activity == "vr_learning" ? "participant_transition_delay" : "deadline_processing_delay";
             LogInteraction("exposure_completed", string.Empty, string.Empty,
                 $"{timing.activity}; actual={timing.actualSeconds:F3}s; target={timing.targetSeconds:F0}s; " +
                 $"overtime={timing.overtimeSeconds:F3}s; incompleteAtDeadline={timing.incompleteAtDeadline}; {timing.deviationReason}");
@@ -164,9 +224,11 @@ namespace MemPalaceLLM
         {
             if (timing == null) return string.Empty;
             var elapsed = timing.completed ? timing.actualSeconds : ExposureElapsed(startedAt);
+            var targetLabel = timing.activity == "self_room_building" ? "Building limit"
+                : timing.activity == "furniture_assignment" ? "Matching limit" : "Required";
             return elapsed < timing.targetSeconds
-                ? $"Required {FormatPhaseTime(timing.targetSeconds)} | Elapsed {FormatPhaseTime(elapsed)} | Remaining {FormatPhaseTime(timing.targetSeconds - elapsed)}"
-                : $"Required {FormatPhaseTime(timing.targetSeconds)} | Elapsed {FormatPhaseTime(elapsed)} | Overtime +{FormatPhaseTime(elapsed - timing.targetSeconds)}";
+                ? $"{targetLabel} {FormatPhaseTime(timing.targetSeconds)} | Elapsed {FormatPhaseTime(elapsed)} | Remaining {FormatPhaseTime(timing.targetSeconds - elapsed)}"
+                : $"{targetLabel} {FormatPhaseTime(timing.targetSeconds)} | Elapsed {FormatPhaseTime(elapsed)} | Overtime +{FormatPhaseTime(elapsed - timing.targetSeconds)}";
         }
 
         private void BeginLlmStoryReview()

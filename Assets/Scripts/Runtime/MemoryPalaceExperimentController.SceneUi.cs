@@ -315,7 +315,7 @@ namespace MemPalaceLLM
             {
                 ExperimentStage.Setup => "Configure one controlled vocabulary-learning session.",
                 ExperimentStage.RoomBuilder => $"Shape a familiar place, then add at least {MinimumGridFurnitureTypeCount} distinct landmarks.",
-                ExperimentStage.RoomFamiliarization => "Learn the prepared room before the vocabulary task begins.",
+                ExperimentStage.RoomFamiliarization => "Explore the room on PC for exactly 2 minutes before the vocabulary task begins.",
                 ExperimentStage.PreTest => "Spanish → English screening · no correctness feedback is shown.",
                 ExperimentStage.Generation => "Preparing one independent English story per word. Reading time starts after generation.",
                 ExperimentStage.StoryReview => "Read every story during the full 10-minute period.",
@@ -381,6 +381,7 @@ namespace MemPalaceLLM
                 "Setup_RoomDescription",
                 ConditionUsesSelfRoom()
                     ? "Participant-created familiar room. A saved room JSON may be reused."
+                    : skipRoomExploration ? "Prepared example_room.json. Continue directly to the pre-test."
                     : "Prepared example_room.json. The participant explores it before the pre-test.");
             editableSceneUi.SetInteractable("Setup_Start", !isGeneratingRoom && !isGenerating);
             editableSceneUi.SetInteractable("Setup_StartSaved", !playSessionActive);
@@ -452,16 +453,19 @@ namespace MemPalaceLLM
             editableSceneUi.SetInteractable("Room_Done", canComplete && CanFinishRoomExposure());
             editableSceneUi.SetText(
                 "Room_DoneLabel",
-                !CanFinishRoomExposure() ? "Use the full 10 minutes" : canComplete
-                    ? playSessionActive && ConditionUsesSelfRoom() ? "Complete room  →" : "Save completed room"
+                !CanFinishRoomExposure() ? "Acknowledge the time reminder" : canComplete
+                    ? playSessionActive && ConditionUsesSelfRoom()
+                        ? skipRoomExploration ? "Finish → Pre-test" : "Finish → Explore (2 min)"
+                        : "Save completed room"
                     : remainingTypeCount > 0 ? $"Place {remainingTypeCount} more landmark{(remainingTypeCount == 1 ? string.Empty : "s")}" : "Finish the room outline");
         }
 
         private void RefreshSceneUiFamiliarization()
         {
+            editableSceneUi.SetText("Familiarization_Title", "Explore the room");
             editableSceneUi.SetText("Familiarization_Timer", ExposureTimerText(roomExposureTiming, roomPhaseStartTime));
-            editableSceneUi.SetText("Familiarization_Instructions", "WASD: move | Right mouse drag: look. Explore the furniture and layout for 10 minutes. The pre-test starts automatically when time ends.");
-            editableSceneUi.SetInteractable("Familiarization_Done", RoomExposureTimeComplete());
+            editableSceneUi.SetText("Familiarization_Instructions", "WASD: move | Right mouse drag: look. Explore the furniture and layout for exactly 2 minutes. The pre-test starts automatically when time ends.");
+            editableSceneUi.SetVisible("Familiarization_Done", false);
         }
 
         private void RefreshSceneUiPreTest()
@@ -604,11 +608,10 @@ namespace MemPalaceLLM
 
         private void RefreshSceneUiFurnitureAssignment()
         {
-            var elapsed = Time.unscaledTime - selfChoiceStartTime;
             editableSceneUi.SetText("Assignment_Count", $"Assigned {CountSelfChoiceAssignments()} / {currentItems.Count}");
             editableSceneUi.SetText(
                 "Assignment_Timer",
-                $"Target 03:00 | Elapsed {FormatPhaseTime(elapsed)} | Remaining {FormatPhaseTime(FurnitureAssignmentTargetSeconds - elapsed)}");
+                ExposureTimerText(furnitureAssignmentExposureTiming, selfChoiceStartTime));
             var summary = new StringBuilder();
             for (var i = 0; i < currentItems.Count; i++)
             {
@@ -919,8 +922,9 @@ namespace MemPalaceLLM
         {
             if (stage != ExperimentStage.RoomFamiliarization || !RoomExposureTimeComplete()) return;
             CompleteExposureRecord(roomExposureTiming, roomPhaseStartTime);
-            roomPhaseDurationSeconds = roomExposureTiming.actualSeconds;
-            LogInteraction("default_room_familiarization_completed", string.Empty, string.Empty, $"Duration {roomPhaseDurationSeconds:F1}s.");
+            roomPhaseDurationSeconds = (roomBuildingExposureTiming?.actualSeconds ?? 0f) + roomExposureTiming.actualSeconds;
+            LogInteraction(ConditionUsesSelfRoom() ? "self_room_familiarization_completed" : "default_room_familiarization_completed",
+                string.Empty, string.Empty, $"Exploration {roomExposureTiming.actualSeconds:F1}s; total room phase {roomPhaseDurationSeconds:F1}s.");
             BeginPreTest();
         }
 

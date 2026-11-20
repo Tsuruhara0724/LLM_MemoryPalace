@@ -1,5 +1,38 @@
 # Progress
 
+### 2026-11-20 — shorter story targets and focused repair
+
+- Writer and repair prompts now target one sentence of 12–14 English words, leaving margin below the unchanged 20-word acceptance maximum. Participant instructions and shared 10–20-word / 1–2-sentence validation remain unchanged.
+- The existing single repair request now focuses on invalid/missing/duplicate targets and supplies actual word counts, exact required English targets and validation diagnostics. Valid original stories are excluded from the repair story payload and merged back verbatim. Malformed/unknown-extra structure can still use full-target repair. No extra retry, local sentence truncation, fallback prose or model switch was added.
+- Compilation and offline story prompt/repair and participant-English checks passed. Checks include partial repair merging, 21-word diagnostics, preservation of valid originals, malformed-JSON fallback, and unchanged 20-word validation. The new prompt was confirmed loaded after Play Mode ended. No live generation/API requests were issued; real model compliance remains to be tested on the next explicit generation attempt.
+
+### 2026-11-20 — matching overtime reminder and recording
+
+- Matching now uses a 180-second soft limit. If incomplete at the deadline, the shared preparation popup appears once. Acknowledgement permits further manual matching; previous choices are preserved, no choices are auto-filled, and incomplete mappings still block VR. Early valid submission is allowed.
+- Reused `ExposureTimingData`, exposure logging/CSV helpers and the building-reminder overlay; renamed the shared modal's private fields accordingly. `furnitureAssignmentExposureTiming` is added to JSON/Quest packages and six `matching_*` CSV columns. Actual/overtime freezes at valid submission, before voice preparation. Session reset clears timing and the modal; story/VR testing bypass does not suppress matching reminders.
+- Unity compilation passed. Preparation exposure, experiment regression and general VR UI checks passed. Matching checks cover the 179/180-second boundary, partial mapping preservation, modal guards, one-time acknowledgement, 37 seconds of overtime, timing freeze, package/CSV retention, complete-at-deadline behavior and session reset. Console reported zero errors. No Play Mode/headset test was run for this revision.
+
+### 2026-11-20 — temporarily skip PC room exploration
+
+- Added Inspector toggle `Skip Room Exploration` (`skipRoomExploration`), enabled by default. Self room proceeds from completed building to vocabulary screening; Example room proceeds from loading directly to screening. Building limit, overtime and saved-room behavior are retained.
+- The existing two-minute exploration implementation remains intact. Uncheck the toggle on the experiment controller to restore it for subsequent entries. Skips log `room_exploration_skipped`; no exploration timing is fabricated, and total room time retains actual building time only. Setup/Finish labels follow the toggle.
+- Compilation and preparation timing/export checks passed, including both skip paths. The loaded scene controller reports the toggle enabled; Console reported zero errors. No scene/prefab save was required.
+
+### 2026-11-20 — exploration shortened to two minutes
+
+- Per the revised protocol, Self-room exploration after building and Example-room exploration both use a fixed 120 seconds instead of 180. Early exit remains blocked and screening starts automatically at the deadline. The ten-minute building soft limit, overtime reminder and recording are unchanged.
+- Updated participant UI text, timing/package checks and the current protocol documentation. Furniture matching retains its separate three-minute guidance.
+- Console status reported no compilation failure. Offline timing checks could not run because the user's Editor was in Play Mode. A subsequent read-only constant query lost its Editor connection without an answer, so runtime verification was not completed. No command was issued to stop or restart the user's session.
+
+### 2026-11-20 — room building plus fixed PC exploration
+
+- Self room: 600-second soft building limit, with a one-time overtime modal and continued overtime recording until explicit completion. Valid building may finish early. Saved rooms then enter the existing PC first-person `RoomFamiliarization` stage for 180 seconds. Example room goes directly to the same 180-second exploration. Early Finish is hidden and rejected; the first deadline update automatically starts screening.
+- Reused the existing exploration, timer, desktop movement and overlay canvas/text/button helpers. No scene/prefab rebuild or new stage IDs. Room timing is independent of the existing story/VR testing bypass, which remains unchanged.
+- New additive `roomBuildingExposureTiming` retains building duration/overtime in JSON, Quest packages and six CSV columns. New-session `roomExposureTiming` identifies self/prepared exploration. Total `roomPhaseDurationSeconds` includes both Self-room phases. Legacy missing records remain optional.
+- Unity compilation passed. Fourteen other offline check groups passed individually, including the updated room timing, CSV alignment, package round-trip, experiment, Builder and VR UI checks. The full aggregate stops at the unchanged `FurnitureMetricScaleChecks` Desk-height assertion (reported height 0.75 m); no furniture assets/checks were changed. Story/VR minimum-time assertions remain explicitly skipped while their existing testing bypass is enabled.
+- Synthetic Play Mode flow passed 15 assertions: real Builder save → self exploration, early-exit rejection, deadline transition, visible/clickable overtime modal, continued overtime, export fields, reset and default exploration. A real Update advanced default exploration at 180.003 s; remaining milliseconds are recorded frame scheduling delay. Synthetic room files were removed, the popup was visually inspected, and the Editor returned to stopped mode with no dirty scene or Console errors. No headset test was needed for this PC-only flow change. Verification script: outer workspace `outputs/check-room-preparation-flow.cs`.
+- During the final verification the Editor crashed and reopened. The previous log contains Meta/Oculus interaction exceptions, OpenXR action-set errors and a native Mono crash; the cause was not established. After reconnecting, compilation and the room timing/export checks passed, Play Mode was stopped, the scene was clean and Console reported zero errors. XR/SDK code was not changed as part of this task.
+
 ### 2026-11-19 — height-only calibration fix
 
 - Live diagnosis found a 0.10144 m Y-only tracking-frame offset after accepted A/B calibration; the enabled Meta FirstPersonLocomotor writes the rig origin to its capsule feet even without stick input.
