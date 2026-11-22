@@ -24827,6 +24827,57 @@ namespace MemPalaceLLM
                 vrPointerReticle.transform.position = hitPoint;
                 vrPointerReticle.SetActive(true);
             }
+
+            SetVrPointerDrawOnTop(vrStudyPanel != null && vrStudyPanel.DrawsOnTop &&
+                                  vrFocusedStudyHud != null && vrFocusedStudyHud.activeInHierarchy);
+        }
+
+        private Material vrPointerLineOnTopMaterial;
+        private Material vrPointerReticleOnTopMaterial;
+        private Material vrPointerLineNormalMaterial;
+        private Material vrPointerReticleNormalMaterial;
+
+        // While the learning card draws on top (it ignores depth), it would paint over the pointer's blue
+        // sphere and line. The pointer then also ignores depth and draws after the card; otherwise it keeps
+        // its normal depth-tested material. URP Unlit has no ZTest property, so the on-top copies use the
+        // built-in UI shader, whose depth test is unity_GUIZTestMode.
+        private void SetVrPointerDrawOnTop(bool onTop)
+        {
+            var reticleRenderer = vrPointerReticle != null ? vrPointerReticle.GetComponent<Renderer>() : null;
+            if (vrPointerLine == null || reticleRenderer == null) return;
+
+            if (onTop)
+            {
+                if (vrPointerLineOnTopMaterial == null)
+                {
+                    vrPointerLineOnTopMaterial = CreateVrPointerOnTopMaterial(Color.white); // Line colours come from vertices.
+                    vrPointerReticleOnTopMaterial = CreateVrPointerOnTopMaterial(new Color(0.42f, 0.86f, 1f, 0.9f));
+                }
+                if (vrPointerLine.sharedMaterial != vrPointerLineOnTopMaterial)
+                {
+                    vrPointerLineNormalMaterial = vrPointerLine.sharedMaterial;
+                    vrPointerLine.sharedMaterial = vrPointerLineOnTopMaterial;
+                }
+                if (reticleRenderer.sharedMaterial != vrPointerReticleOnTopMaterial)
+                {
+                    vrPointerReticleNormalMaterial = reticleRenderer.sharedMaterial;
+                    reticleRenderer.sharedMaterial = vrPointerReticleOnTopMaterial;
+                }
+                return;
+            }
+
+            if (vrPointerLine.sharedMaterial == vrPointerLineOnTopMaterial && vrPointerLineNormalMaterial != null)
+                vrPointerLine.sharedMaterial = vrPointerLineNormalMaterial;
+            if (reticleRenderer.sharedMaterial == vrPointerReticleOnTopMaterial && vrPointerReticleNormalMaterial != null)
+                reticleRenderer.sharedMaterial = vrPointerReticleNormalMaterial;
+        }
+
+        private static Material CreateVrPointerOnTopMaterial(Color color)
+        {
+            var material = new Material(Canvas.GetDefaultCanvasMaterial()) { name = "VR pointer (on top)", color = color };
+            material.SetInt("unity_GUIZTestMode", (int)CompareFunction.Always);
+            material.renderQueue = (int)RenderQueue.Overlay; // After the on-top card (Transparent queue).
+            return material;
         }
 
         private static void SetObjectMaterial(GameObject target, Color color)

@@ -1,5 +1,11 @@
 # Progress
 
+### 2026-11-23 — learning card on top when close; pointer drawn over the on-top card
+
+- Learning card: it also draws on top while the viewer is within 0.5 m (`VrStudyPanelView.ViewerDistance` < `FadeStartMeters`). The existing fade (hidden by 0.35 m) is unchanged, and the switch is logged with the reason "viewer within 0.5 m".
+- Pointer: the on-top card ignores depth and painted over the pointer's blue sphere and the end of its line. While the card draws on top, the line and sphere switch to on-top copies of the built-in UI material (`unity_GUIZTestMode` Always, Overlay queue), drawn after the card. They switch back to their normal depth-tested materials afterwards.
+- Verification: Unity compilation passed. **Check VR Click-to-Learn** passed 109 (3 new for within 0.5 m, 3 new for the pointer); General VR Study UI (36), Furniture Gaze (72) and Experiment Regression (95) passed. Not yet checked on the Quest.
+
 ### 2026-11-23 — Builder instructions visible again
 
 - Builder instructions: `Room_HudHint` showed the room timer instead of the controls whenever `roomExposureTiming` was set. Since the 10-minute building limit (`e9e53c0`) that timer runs for the whole Builder stage, so the instructions never appeared. The hint now always shows the controls. The timer moved to the title line in compact form (`CompactExposureTimerText`: "Remaining 08:22" / "Overtime +01:23"), because the full timer plus instructions need 61.7 px in the 60 px hint. Checked live in Play Mode: the title fits on one line and the hint uses 3 lines (46 of 60 px). The full timer text elsewhere is unchanged.

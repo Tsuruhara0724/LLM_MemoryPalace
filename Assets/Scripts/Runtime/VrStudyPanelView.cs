@@ -11,7 +11,7 @@ namespace MemPalaceLLM
     {
         private const float MinimumViewerClearanceMeters = 0.25f;
         // Closer than FadeStart the card fades; by FadeEnd it is hidden and its buttons are off.
-        private const float FadeStartMeters = 0.5f;
+        public const float FadeStartMeters = 0.5f;
         private const float FadeEndMeters = 0.35f;
         private const float MinimumReadableAlpha = 0.5f;
         [SerializeField] private Text wordText;
@@ -34,6 +34,9 @@ namespace MemPalaceLLM
 
         /// <summary>False while the card is faded out because the viewer is too close; its buttons are then disabled.</summary>
         public bool IsReadable { get; private set; } = true;
+
+        /// <summary>Horizontal distance from the viewer to the card's anchor, from the last PlaceAt.</summary>
+        public float ViewerDistance { get; private set; } = float.PositiveInfinity;
 
         /// <summary>
         /// True while the card ignores depth because other furniture overlaps or hides it. Only this
@@ -64,7 +67,8 @@ namespace MemPalaceLLM
         {
             // UGUI's visible side is local -Z. Turn only around the room's vertical axis.
             var awayFromViewer = Vector3.ProjectOnPlane(position - viewerPosition, Vector3.up);
-            ApplyViewerFade(awayFromViewer.magnitude);
+            ViewerDistance = awayFromViewer.magnitude;
+            ApplyViewerFade(ViewerDistance);
             if (awayFromViewer.sqrMagnitude < MinimumViewerClearanceMeters * MinimumViewerClearanceMeters)
             {
                 // Keep the vertical panel plane clear of the headset, including when the

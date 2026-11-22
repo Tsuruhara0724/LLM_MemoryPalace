@@ -292,6 +292,20 @@ namespace MemPalaceLLM.Editor
             Expect(!view.DrawsOnTop && AllDefault() && Get(controller, "vrStudyPanelBlockingAnchorId") == null,
                 "With no other furniture in the way, the card keeps depth-tested drawing.");
 
+            // Within 0.5 m the card also draws on top, while the existing fade still applies.
+            var viewerHead = ((Camera)Get(controller, "runtimeCamera")).transform;
+            var headPosition = viewerHead.position;
+            var towardHead = Vector3.ProjectOnPlane(headPosition - cardPosition, Vector3.up).normalized;
+            viewerHead.position = new Vector3(cardPosition.x, headPosition.y, cardPosition.z) + towardHead * 0.45f;
+            Refresh();
+            Expect(view.DrawsOnTop && AllOnTop() && view.ViewerDistance < 0.5f && view.IsReadable &&
+                   view.GetComponent<CanvasGroup>().alpha < 0.99f,
+                "Within 0.5 m the card draws on top and still fades.");
+            viewerHead.position = headPosition;
+            Refresh();
+            Expect(!view.DrawsOnTop && AllDefault() && Get(controller, "vrStudyPanelBlockingAnchorId") == null,
+                "Stepping back beyond 0.5 m restores depth-tested drawing.");
+
             var shelf = GameObject.CreatePrimitive(PrimitiveType.Cube);
             shelf.name = "Bookshelf";
             shelf.transform.SetParent(fixtureRoot);
@@ -305,6 +319,7 @@ namespace MemPalaceLLM.Editor
                     "Other furniture overlapping the card switches it to drawing on top.");
                 Expect(ReferenceEquals(Call(controller, "FindVrPanelButton", new object[] { nextRay, 8f, Vector3.zero }), next),
                     "Card buttons drawn on top stay clickable through the overlapping furniture.");
+                CheckPointerFollowsCardOnTop(controller, view, nextRay);
 
                 furnitureRoots[clickedAnchorId] = shelf.transform;
                 furnitureRoots.Remove(shelfId);
@@ -334,6 +349,43 @@ namespace MemPalaceLLM.Editor
             }
             Refresh();
             Expect(!view.DrawsOnTop && AllDefault(), "Removing the furniture restores normal drawing.");
+        }
+
+        // The on-top card ignores depth and would paint over the pointer's blue sphere and line, so they
+        // switch to an on-top material drawn after the card, and back when the card draws normally.
+        private static void CheckPointerFollowsCardOnTop(MemoryPalaceExperimentController controller, VrStudyPanelView view, Ray ray)
+        {
+            var line = new GameObject("Pointer check line").AddComponent<LineRenderer>();
+            line.positionCount = 2;
+            var normalLineMaterial = new Material(Shader.Find("Sprites/Default"));
+            line.sharedMaterial = normalLineMaterial;
+            var reticle = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            var reticleRenderer = reticle.GetComponent<Renderer>();
+            var normalReticleMaterial = reticleRenderer.sharedMaterial;
+            Set(controller, "vrPointerLine", line);
+            Set(controller, "vrPointerReticle", reticle);
+            try
+            {
+                bool OnTop(Material m) => m != null && m.GetInt("unity_GUIZTestMode") == (int)CompareFunction.Always &&
+                                          m.renderQueue >= (int)RenderQueue.Overlay;
+                Expect(view.DrawsOnTop, "Pointer check starts with the card drawn on top.");
+                Call(controller, "UpdateVrPointerVisual", ray.origin, ray.GetPoint(1f), true);
+                Expect(OnTop(line.sharedMaterial) && OnTop(reticleRenderer.sharedMaterial),
+                    "While the card is on top, the pointer line and sphere draw on top of it.");
+                view.SetDrawOnTop(false);
+                Call(controller, "UpdateVrPointerVisual", ray.origin, ray.GetPoint(1f), true);
+                Expect(line.sharedMaterial == normalLineMaterial && reticleRenderer.sharedMaterial == normalReticleMaterial,
+                    "When the card draws normally, the pointer gets its normal depth-tested materials back.");
+                view.SetDrawOnTop(true);
+            }
+            finally
+            {
+                Set(controller, "vrPointerLine", null);
+                Set(controller, "vrPointerReticle", null);
+                UnityEngine.Object.DestroyImmediate(line.gameObject);
+                UnityEngine.Object.DestroyImmediate(reticle);
+                UnityEngine.Object.DestroyImmediate(normalLineMaterial);
+            }
         }
 
         private static void CheckPointerPressMapping()

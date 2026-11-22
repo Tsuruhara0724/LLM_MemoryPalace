@@ -284,16 +284,24 @@ namespace MemPalaceLLM
                 CanPlayStudyWordPronunciation(item), isCapturingSnapshot, canLeave, hasSnapshot, advanceRoute);
         }
 
+        // Marker stored in vrStudyPanelBlockingAnchorId while the card is on top only because the viewer is close.
+        private const string VrStudyPanelViewerCloseKey = "(viewer within 0.5 m)";
+
         private void UpdateVrStudyPanelDrawOnTop(MnemonicItemData item)
         {
             var blocker = FindFurnitureObscuringVrStudyPanel(item, out var reason);
-            if (string.Equals(blocker, vrStudyPanelBlockingAnchorId, StringComparison.OrdinalIgnoreCase)) return;
-            vrStudyPanelBlockingAnchorId = blocker;
-            vrStudyPanel.SetDrawOnTop(blocker != null);
-            LogInteraction(blocker != null ? "vr_study_panel_draw_on_top" : "vr_study_panel_draw_normal",
+            // Within 0.5 m nearby geometry can cut into the card while it fades, so it also draws on top
+            // then. The fade (hidden by 0.35 m) is unchanged.
+            var viewerClose = vrStudyPanel.ViewerDistance < VrStudyPanelView.FadeStartMeters;
+            var state = blocker ?? (viewerClose ? VrStudyPanelViewerCloseKey : null);
+            if (string.Equals(state, vrStudyPanelBlockingAnchorId, StringComparison.OrdinalIgnoreCase)) return;
+            vrStudyPanelBlockingAnchorId = state;
+            vrStudyPanel.SetDrawOnTop(state != null);
+            LogInteraction(state != null ? "vr_study_panel_draw_on_top" : "vr_study_panel_draw_normal",
                 item.word, item.anchorId,
                 blocker != null ? "Card " + reason + " by furniture " + blocker + "; drawn over the room."
-                    : "No other furniture overlaps or hides the card; depth-tested drawing restored.");
+                : viewerClose ? "Viewer within 0.5 m of the card; drawn over the room."
+                : "No other furniture overlaps or hides the card and the viewer is not within 0.5 m; depth-tested drawing restored.");
         }
 
         private void ResetVrStudyPanelDrawOnTop()
