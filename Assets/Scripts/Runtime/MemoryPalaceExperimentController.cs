@@ -26031,7 +26031,10 @@ namespace MemPalaceLLM
                 hitPoint = rectHitPoint;
             }
 
-            if (closestButton != null && closestButton.GetComponentInParent<VrStudyPanelView>() != null)
+            var studyPanel = closestButton != null ? closestButton.GetComponentInParent<VrStudyPanelView>() : null;
+            // A learning card drawn on top (other furniture overlaps or hides it) stays clickable through
+            // that furniture. Hand-coded ray only: remove this exception if the rays move to Meta XR's interactors.
+            if (studyPanel != null && !studyPanel.DrawsOnTop)
             {
                 foreach (var hit in hits)
                 {

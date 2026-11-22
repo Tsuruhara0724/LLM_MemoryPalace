@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Reflection;
 using UnityEditor;
 using UnityEngine;
@@ -7,6 +8,7 @@ using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
 using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.InputSystem.XR;
+using UnityEngine.Rendering;
 using UnityEngine.UI;
 
 namespace MemPalaceLLM.Editor
@@ -204,6 +206,8 @@ namespace MemPalaceLLM.Editor
                 Expect(Call(controller, "FindVrPanelButton", new object[] { nextRay, 8f, Vector3.zero }) == null,
                     "Opaque room geometry blocks the ray to the learning card.");
                 UnityEngine.Object.DestroyImmediate(blocker);
+                CheckDrawOnTopWhenFurnitureObscuresCard(controller, view, furnitureRoots, root.transform,
+                    first.anchorId, furniture.transform, nextRay);
                 if (exportPreview) SavePreview(controller, camera, hud, view.WordImage);
                 Set(controller, "isCapturingSnapshot", true);
                 Expect(!Bool(controller, "CanLeaveVrStudyFocus"), "Snapshot saving cannot race a change to another word.");
@@ -263,6 +267,72 @@ namespace MemPalaceLLM.Editor
                 UnityEngine.Object.DestroyImmediate(image);
                 RoomSpecCatalog.SetCurrentRoom(originalRoom);
             }
+        }
+
+        // Pilot case: an AC behind a bookshelf. The card draws over the room only while other furniture
+        // overlaps or hides it; walls and the clicked furniture keep normal depth testing.
+        private static void CheckDrawOnTopWhenFurnitureObscuresCard(MemoryPalaceExperimentController controller,
+            VrStudyPanelView view, Dictionary<string, Transform> furnitureRoots, Transform fixtureRoot,
+            string clickedAnchorId, Transform clickedFurniture, Ray nextRay)
+        {
+            const string shelfId = "focus_bookshelf";
+            var next = view.Next;
+            var cardPosition = view.transform.position;
+            bool AllDefault() => view.GetComponentsInChildren<Graphic>(true).All(g => g.material == g.defaultMaterial);
+            bool AllOnTop() => view.GetComponentsInChildren<Graphic>(true).All(g =>
+                g.material != g.defaultMaterial && g.material.GetInt("unity_GUIZTestMode") == (int)CompareFunction.Always);
+            void Refresh()
+            {
+                Physics.SyncTransforms();
+                Call(controller, "UpdateVrStudyFocusHud");
+            }
+
+            Refresh();
+            Expect(!view.DrawsOnTop && AllDefault() && Get(controller, "vrStudyPanelBlockingAnchorId") == null,
+                "With no other furniture in the way, the card keeps depth-tested drawing.");
+
+            var shelf = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            shelf.name = "Bookshelf";
+            shelf.transform.SetParent(fixtureRoot);
+            shelf.transform.position = cardPosition + Vector3.forward * 0.05f;
+            shelf.transform.localScale = new Vector3(1.4f, 0.5f, 0.3f);
+            furnitureRoots[shelfId] = shelf.transform;
+            try
+            {
+                Refresh();
+                Expect(view.DrawsOnTop && AllOnTop() && (string)Get(controller, "vrStudyPanelBlockingAnchorId") == shelfId,
+                    "Other furniture overlapping the card switches it to drawing on top.");
+                Expect(ReferenceEquals(Call(controller, "FindVrPanelButton", new object[] { nextRay, 8f, Vector3.zero }), next),
+                    "Card buttons drawn on top stay clickable through the overlapping furniture.");
+
+                furnitureRoots[clickedAnchorId] = shelf.transform;
+                furnitureRoots.Remove(shelfId);
+                Refresh();
+                Expect(!view.DrawsOnTop && AllDefault(), "The clicked furniture itself does not switch the card on top.");
+                furnitureRoots[clickedAnchorId] = clickedFurniture;
+                furnitureRoots[shelfId] = shelf.transform;
+
+                var head = nextRay.origin;
+                shelf.transform.position = Vector3.Lerp(head, cardPosition, 0.5f);
+                shelf.transform.localScale = new Vector3(1.4f, 1f, 0.1f);
+                Refresh();
+                Expect(view.DrawsOnTop && AllOnTop(), "Other furniture between the head and the card switches it on top.");
+
+                furnitureRoots.Remove(shelfId);
+                Refresh();
+                Expect(!view.DrawsOnTop && AllDefault() && Get(controller, "vrStudyPanelBlockingAnchorId") == null,
+                    "A wall or other non-furniture object does not switch the card on top.");
+                Expect(Call(controller, "FindVrPanelButton", new object[] { nextRay, 8f, Vector3.zero }) == null,
+                    "A non-furniture object in front still blocks clicks on a normally drawn card.");
+            }
+            finally
+            {
+                furnitureRoots[clickedAnchorId] = clickedFurniture;
+                furnitureRoots.Remove(shelfId);
+                UnityEngine.Object.DestroyImmediate(shelf);
+            }
+            Refresh();
+            Expect(!view.DrawsOnTop && AllDefault(), "Removing the furniture restores normal drawing.");
         }
 
         private static void CheckPointerPressMapping()

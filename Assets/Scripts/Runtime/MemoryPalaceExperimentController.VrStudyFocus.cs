@@ -7,6 +7,9 @@ namespace MemPalaceLLM
     {
         private MnemonicItemData vrFocusedStudyItem;
         private Vector3 vrFocusedStudyPanelPosition;
+        // Anchor of the other furniture overlapping or hiding the open card; null while it draws normally.
+        private string vrStudyPanelBlockingAnchorId;
+        private readonly Vector3[] vrStudyPanelCorners = new Vector3[4];
         private bool vrStudyTriggerWasHeld;
         private bool vrStudyPrimaryWasHeld;
         private bool vrStudyGripWasHeld;
@@ -62,6 +65,7 @@ namespace MemPalaceLLM
 
             vrFocusedStudyItem = item;
             vrFocusedStudyPanelPosition = GetVrStudyPanelPosition(item);
+            ResetVrStudyPanelDrawOnTop();
             LogInteraction("vr_study_focus_enter", item.word, item.anchorId,
                 "Participant clicked furniture; movement and native head tracking remain available. " + details);
             return true;
@@ -264,6 +268,7 @@ namespace MemPalaceLLM
             if (vrStudyHudRoot != null) vrStudyHudRoot.SetActive(false);
             vrFocusedStudyHud.SetActive(true);
             var item = vrFocusedStudyItem;
+            UpdateVrStudyPanelDrawOnTop(item);
             var canLeave = CanLeaveVrStudyFocus();
             var advanceRoute = voiceRoutePhase == VoiceRoutePhase.WaitingForStoryAdvance;
             var hasSnapshot = HasSavedSnapshot(item);
@@ -279,9 +284,82 @@ namespace MemPalaceLLM
                 CanPlayStudyWordPronunciation(item), isCapturingSnapshot, canLeave, hasSnapshot, advanceRoute);
         }
 
+        private void UpdateVrStudyPanelDrawOnTop(MnemonicItemData item)
+        {
+            var blocker = FindFurnitureObscuringVrStudyPanel(item, out var reason);
+            if (string.Equals(blocker, vrStudyPanelBlockingAnchorId, StringComparison.OrdinalIgnoreCase)) return;
+            vrStudyPanelBlockingAnchorId = blocker;
+            vrStudyPanel.SetDrawOnTop(blocker != null);
+            LogInteraction(blocker != null ? "vr_study_panel_draw_on_top" : "vr_study_panel_draw_normal",
+                item.word, item.anchorId,
+                blocker != null ? "Card " + reason + " by furniture " + blocker + "; drawn over the room."
+                    : "No other furniture overlaps or hides the card; depth-tested drawing restored.");
+        }
+
+        private void ResetVrStudyPanelDrawOnTop()
+        {
+            vrStudyPanelBlockingAnchorId = null;
+            if (vrStudyPanel != null) vrStudyPanel.SetDrawOnTop(false);
+        }
+
+        /// <summary>
+        /// Anchor ID of another furniture piece that overlaps the open card or sits between the head and
+        /// it, or null. Walls, the clicked furniture and UI colliders do not count.
+        /// </summary>
+        private string FindFurnitureObscuringVrStudyPanel(MnemonicItemData item, out string reason)
+        {
+            reason = null;
+            if (vrStudyPanel == null || runtimeCamera == null || item == null ||
+                !vrStudyPanel.TryGetWorldCorners(vrStudyPanelCorners)) return null;
+
+            var c = vrStudyPanelCorners; // bottom-left, top-left, top-right, bottom-right
+            var center = (c[0] + c[2]) * 0.5f;
+            var halfExtents = new Vector3((c[3] - c[0]).magnitude * 0.5f, (c[1] - c[0]).magnitude * 0.5f, 0.005f);
+            foreach (var collider in Physics.OverlapBox(center, halfExtents, vrStudyPanel.transform.rotation,
+                         ~0, QueryTriggerInteraction.Ignore))
+            {
+                var anchorId = FindOtherStudyFurnitureAnchor(collider, item);
+                if (anchorId == null) continue;
+                reason = "overlapped";
+                return anchorId;
+            }
+
+            var head = runtimeCamera.transform.position;
+            var targets = new[] { center, c[0], c[1], c[2], c[3] };
+            foreach (var target in targets)
+            {
+                var toTarget = target - head;
+                var distance = toTarget.magnitude;
+                if (distance < 0.0001f) continue;
+                foreach (var hit in Physics.RaycastAll(head, toTarget / distance, distance, ~0,
+                             QueryTriggerInteraction.Ignore))
+                {
+                    var anchorId = FindOtherStudyFurnitureAnchor(hit.collider, item);
+                    if (anchorId == null) continue;
+                    reason = "hidden";
+                    return anchorId;
+                }
+            }
+            return null;
+        }
+
+        private string FindOtherStudyFurnitureAnchor(Collider collider, MnemonicItemData item)
+        {
+            if (collider == null || collider.GetComponentInParent<VrPanelButtonInteractable>() != null ||
+                collider.GetComponentInParent<VrAudioProgressInteractable>() != null) return null;
+            var hitTransform = collider.transform;
+            foreach (var pair in studyFurnitureRoots)
+            {
+                if (pair.Value == null || (hitTransform != pair.Value && !hitTransform.IsChildOf(pair.Value))) continue;
+                return string.Equals(pair.Key, item.anchorId, StringComparison.OrdinalIgnoreCase) ? null : pair.Key;
+            }
+            return null; // Walls and other non-furniture colliders keep normal depth.
+        }
+
         private void ClearVrStudyFocusRuntime()
         {
             EndVrStudyFocus("VR study runtime cleared.");
+            vrStudyPanelBlockingAnchorId = null;
             vrStudyTriggerWasHeld = vrStudyPrimaryWasHeld = vrStudyGripWasHeld = false;
             if (vrFocusedStudyHud != null) Destroy(vrFocusedStudyHud);
             vrFocusedStudyHud = null;

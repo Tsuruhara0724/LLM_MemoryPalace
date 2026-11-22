@@ -1,5 +1,10 @@
 # Progress
 
+### 2026-11-22 — learning card draws on top when other furniture hides it (BUG-003)
+
+- From the pilot: an AC behind a bookshelf put the learning card inside the shelf. The card now draws over the room only while a piece of furniture other than the clicked one overlaps it (`Physics.OverlapBox` on the card) or blocks the line from the head to its centre or corners (five raycasts). Each frame is checked while the card is open, so it follows head movement. Its buttons stay clickable through that furniture. Walls, the clicked furniture and the other study cards keep depth testing. Changes are in `VrStudyPanelView.cs`, the controller's `.VrStudyFocus.cs` partial and `FindVrPanelButton`.
+- Verification: Unity compilation passed with no console errors. **Check VR Click-to-Learn** passed 100 (8 new: clear room, overlap, click through, clicked furniture ignored, hidden behind, non-furniture ignored and still blocks clicks, restore). **Run Project Checks** stops at the existing "bed has geometry" furniture failure, so related groups were run one by one and passed: General VR Study UI (30), VR Learning Rounds (35), Furniture Gaze (72), BirdView (80), Comfort Vignette (no errors), Experiment Regression (95). Not checked in Play Mode or on the Quest; on-top rendering on the device and reading comfort are unverified.
+
 ### 2026-11-22 — restored lighting fix and Builder HUD hint from MemoryPalace
 
 - JeanLuc's `7d0dbd2` (lighting) and `b612fe0` (Builder HUD hint) are in this repository's history, but the 2026-11-18 integration merges kept the older copies of the files, so both changes were lost. Re-applied them:

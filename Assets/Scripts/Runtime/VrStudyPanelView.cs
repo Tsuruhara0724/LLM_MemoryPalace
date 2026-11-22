@@ -1,5 +1,6 @@
 using System;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.UI;
 
 namespace MemPalaceLLM
@@ -34,8 +35,15 @@ namespace MemPalaceLLM
         /// <summary>False while the card is faded out because the viewer is too close; its buttons are then disabled.</summary>
         public bool IsReadable { get; private set; } = true;
 
+        /// <summary>
+        /// True while the card ignores depth because other furniture overlaps or hides it. Only this
+        /// card does this, and only then: other study cards keep depth testing (see ConfigureStudyUiRenderer).
+        /// </summary>
+        public bool DrawsOnTop { get; private set; }
+
         private Action<VrPanelButtonInteractable> onAction;
         private CanvasGroup fadeGroup;
+        private Material onTopMaterial;
         private bool initialized;
 
         public void Initialize(Camera camera, Action<VrPanelButtonInteractable> actionHandler)
@@ -71,6 +79,30 @@ namespace MemPalaceLLM
             }
             transform.position = position;
             transform.rotation = Quaternion.LookRotation(awayFromViewer, Vector3.up);
+        }
+
+        /// <summary>Switch between normal depth-tested drawing and drawing over the room.</summary>
+        public void SetDrawOnTop(bool onTop)
+        {
+            if (DrawsOnTop == onTop) return;
+            if (onTop && onTopMaterial == null)
+            {
+                // The built-in UI shader reads its depth test from unity_GUIZTestMode.
+                onTopMaterial = new Material(Canvas.GetDefaultCanvasMaterial()) { name = "VrStudyPanel (on top)" };
+                onTopMaterial.SetInt("unity_GUIZTestMode", (int)CompareFunction.Always);
+            }
+            // null restores each graphic's default, depth-tested material.
+            foreach (var graphic in GetComponentsInChildren<Graphic>(true))
+                graphic.material = onTop ? onTopMaterial : null;
+            DrawsOnTop = onTop;
+        }
+
+        /// <summary>World-space corners of the card (bottom-left, top-left, top-right, bottom-right).</summary>
+        public bool TryGetWorldCorners(Vector3[] corners)
+        {
+            if (corners == null || corners.Length < 4 || !(transform is RectTransform rect)) return false;
+            rect.GetWorldCorners(corners);
+            return true;
         }
 
         private void ApplyViewerFade(float viewerDistance)
@@ -133,6 +165,12 @@ namespace MemPalaceLLM
                 : new Color(0.11f, 0.14f, 0.18f, 0.85f);
         }
 
-        private void OnDestroy() => onAction = null;
+        private void OnDestroy()
+        {
+            onAction = null;
+            if (onTopMaterial == null) return;
+            if (Application.isPlaying) Destroy(onTopMaterial);
+            else DestroyImmediate(onTopMaterial);
+        }
     }
 }
