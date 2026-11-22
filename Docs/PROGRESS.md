@@ -1,5 +1,10 @@
 # Progress
 
+### 2026-11-23 — Builder instructions visible again
+
+- Builder instructions: `Room_HudHint` showed the room timer instead of the controls whenever `roomExposureTiming` was set. Since the 10-minute building limit (`e9e53c0`) that timer runs for the whole Builder stage, so the instructions never appeared. The hint now always shows the controls. The timer moved to the title line in compact form (`CompactExposureTimerText`: "Remaining 08:22" / "Overtime +01:23"), because the full timer plus instructions need 61.7 px in the 60 px hint. Checked live in Play Mode: the title fits on one line and the hint uses 3 lines (46 of 60 px). The full timer text elsewhere is unchanged.
+- Verification: Unity compilation passed; Preparation Exposure (35), Builder Delete Shortcut (19), Experiment Regression (95) and Validate Editable Scene UI passed.
+
 ### 2026-11-23 — Meta stick locomotion off in standing mode; hand UI and lighting accepted on the Quest
 
 - Quest check by the researcher: the hand-locked general UI (offset 0, -0.06, 0.25; tilt 70°) and the restored headset room lighting look good.

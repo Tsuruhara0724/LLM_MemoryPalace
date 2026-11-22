@@ -417,8 +417,13 @@ namespace MemPalaceLLM
             editableSceneUi.SetText("Room_ToggleOptionsLabel", showRoomBuilderOptions ? "Hide room options" : "Room options");
             editableSceneUi.SetVisible("Room_OptionsGroup", showRoomBuilderOptions);
             editableSceneUi.SetVisible("Room_FurnitureSection", gridEditorMode == GridEditorMode.Furniture);
-            editableSceneUi.SetText("Room_HudTitle", GetGridBuilderStepTitle());
-            editableSceneUi.SetText("Room_HudHint", roomExposureTiming == null ? GetGridBuilderViewportHint() : ExposureTimerText(roomExposureTiming, roomPhaseStartTime));
+            // The building timer used to replace the control instructions whenever it ran, which since the
+            // 10-minute building limit is always. The instructions fill the 60 px hint (3 lines), so the timer
+            // goes in compact form on the title line instead.
+            editableSceneUi.SetText("Room_HudTitle", roomExposureTiming == null
+                ? GetGridBuilderStepTitle()
+                : GetGridBuilderStepTitle() + "   |   " + CompactExposureTimerText(roomExposureTiming, roomPhaseStartTime));
+            editableSceneUi.SetText("Room_HudHint", GetGridBuilderViewportHint());
 
             for (var i = 0; i < 4; i++)
             {

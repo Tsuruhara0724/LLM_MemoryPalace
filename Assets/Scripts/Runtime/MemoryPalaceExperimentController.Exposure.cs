@@ -231,6 +231,16 @@ namespace MemPalaceLLM
                 : $"{targetLabel} {FormatPhaseTime(timing.targetSeconds)} | Elapsed {FormatPhaseTime(elapsed)} | Overtime +{FormatPhaseTime(elapsed - timing.targetSeconds)}";
         }
 
+        /// <summary>"Remaining 08:22" or "Overtime +01:23", for places too small for ExposureTimerText.</summary>
+        private string CompactExposureTimerText(ExposureTimingData timing, float startedAt)
+        {
+            if (timing == null) return string.Empty;
+            var elapsed = timing.completed ? timing.actualSeconds : ExposureElapsed(startedAt);
+            return elapsed < timing.targetSeconds
+                ? $"Remaining {FormatPhaseTime(timing.targetSeconds - elapsed)}"
+                : $"Overtime +{FormatPhaseTime(elapsed - timing.targetSeconds)}";
+        }
+
         private void BeginLlmStoryReview()
         {
             llmGenerationDurationSeconds = ExposureElapsed(llmGenerationStartTime);
