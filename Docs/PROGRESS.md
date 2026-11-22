@@ -96,6 +96,12 @@ VR-05 (headset build and PC-to-headset session handoff) was removed from scope o
 
 Newest first. Record what changed, what was verified, and what was not.
 
+### 2026-11-19 — learning card distance and fade
+
+- The click-to-learn card no longer opens 0.5 m in front of the furniture (which could put it 0.25 m from the eyes). It opens 0.5–1 m from the participant's head, on the line toward the furniture and never past its near face, at the eye height sampled on opening. It stays world-anchored and still turns to face the participant.
+- Closer than 0.5 m the card fades; by 0.35 m it is hidden and its buttons are disabled. It fades back in when the participant steps away.
+- Verification: Unity compiled; with the Editor ticking, all offline check groups passed except the existing preparation-exposure failure. The Study focus check was updated for the new placement and now covers the fade. Not tested on Quest: comfort, readability at 1 m, and whether the card clips into tall furniture still need a headset check.
+
 ### 2026-11-19 — VR-08: standing movement by default
 
 - The VR movement choice on the furniture-assignment screen now starts on **Physical Walking (Standing)**; the researcher can still switch to seated. Enum values and the session-package field are unchanged.

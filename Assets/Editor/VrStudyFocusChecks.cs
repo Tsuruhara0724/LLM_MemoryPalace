@@ -135,10 +135,15 @@ namespace MemPalaceLLM.Editor
                 var rect = (RectTransform)hud.transform;
                 var bounds = furniture.GetComponent<Renderer>().bounds;
                 var cardPosition = rect.position;
-                Expect(Mathf.Approximately(cardPosition.x, bounds.center.x) &&
-                       Mathf.Approximately(cardPosition.z, bounds.min.z - 0.5f) &&
+                var headToCard = Vector3.ProjectOnPlane(cardPosition - originalPosition, Vector3.up);
+                var headToFurniture = Vector3.ProjectOnPlane(bounds.center - originalPosition, Vector3.up);
+                Expect(headToCard.magnitude >= 0.4999f && headToCard.magnitude <= 1.0001f &&
+                       Vector3.Angle(headToCard, headToFurniture) < 0.5f &&
+                       cardPosition.z <= bounds.min.z &&
                        Mathf.Approximately(cardPosition.y, originalPosition.y),
-                    "The card sits 0.5 m in front of the furniture at the eye height sampled on entry.");
+                    "The card opens 0.5-1 m from the head, toward and in front of the furniture, at the eye height sampled on entry.");
+                var panelView = (VrStudyPanelView)Get(controller, "vrStudyPanel");
+                Expect(panelView != null && panelView.IsReadable, "The card is readable at its opening distance.");
                 var airConditionerItem = new MnemonicItemData { word = "burbuja", anchorId = "focus_wall_unit" };
                 points[airConditionerItem.word] = points[first.word];
                 furnitureRoots[airConditionerItem.anchorId] = furniture.transform;
@@ -161,10 +166,15 @@ namespace MemPalaceLLM.Editor
                         "The panel plane stays at least 0.25 m from the headset, including overlap and crossing its anchor.");
                     Expect((Vector3)Get(controller, "vrFocusedStudyPanelPosition") == cardPosition,
                         "Clearance adjustments do not overwrite the furniture anchor.");
+                    Expect(!panelView.IsReadable && !panelView.Next.Enabled && !panelView.Replay.Enabled &&
+                           panelView.GetComponent<CanvasGroup>().alpha < 0.01f,
+                        "A card closer than 0.35 m is faded out and its buttons are disabled.");
                 }
                 camera.transform.SetPositionAndRotation(originalPosition, originalRotation);
                 Call(controller, "UpdateVrStudyFocusHud");
                 Expect(rect.position == cardPosition, "Stepping away restores the original furniture-anchored position.");
+                Expect(panelView.IsReadable && panelView.GetComponent<CanvasGroup>().alpha > 0.99f,
+                    "Stepping back to the opening distance fades the card back in.");
                 var view = (VrStudyPanelView)Get(controller, "vrStudyPanel");
                 Expect(view != null && view.WordText.text == first.word && view.StoryText.text.Contains("estrella"), "Prefab view displays the clicked word and story.");
                 Expect(Resources.Load<VrStudyPanelView>("UI/VrStudyPanel") != null, "The bundled prefab supports scenes without a custom Inspector override.");

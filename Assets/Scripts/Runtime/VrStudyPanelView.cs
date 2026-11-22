@@ -9,6 +9,10 @@ namespace MemPalaceLLM
     public sealed class VrStudyPanelView : MonoBehaviour
     {
         private const float MinimumViewerClearanceMeters = 0.25f;
+        // Closer than FadeStart the card fades; by FadeEnd it is hidden and its buttons are off.
+        private const float FadeStartMeters = 0.5f;
+        private const float FadeEndMeters = 0.35f;
+        private const float MinimumReadableAlpha = 0.5f;
         [SerializeField] private Text wordText;
         [SerializeField] private Text meaningText;
         [SerializeField] private Text storyText;
@@ -27,7 +31,11 @@ namespace MemPalaceLLM
         public VrPanelButtonInteractable Capture { get; private set; }
         public VrPanelButtonInteractable Next { get; private set; }
 
+        /// <summary>False while the card is faded out because the viewer is too close; its buttons are then disabled.</summary>
+        public bool IsReadable { get; private set; } = true;
+
         private Action<VrPanelButtonInteractable> onAction;
+        private CanvasGroup fadeGroup;
         private bool initialized;
 
         public void Initialize(Camera camera, Action<VrPanelButtonInteractable> actionHandler)
@@ -48,6 +56,7 @@ namespace MemPalaceLLM
         {
             // UGUI's visible side is local -Z. Turn only around the room's vertical axis.
             var awayFromViewer = Vector3.ProjectOnPlane(position - viewerPosition, Vector3.up);
+            ApplyViewerFade(awayFromViewer.magnitude);
             if (awayFromViewer.sqrMagnitude < MinimumViewerClearanceMeters * MinimumViewerClearanceMeters)
             {
                 // Keep the vertical panel plane clear of the headset, including when the
@@ -62,6 +71,16 @@ namespace MemPalaceLLM
             }
             transform.position = position;
             transform.rotation = Quaternion.LookRotation(awayFromViewer, Vector3.up);
+        }
+
+        private void ApplyViewerFade(float viewerDistance)
+        {
+            if (fadeGroup == null && !TryGetComponent(out fadeGroup)) fadeGroup = gameObject.AddComponent<CanvasGroup>();
+            var alpha = Mathf.InverseLerp(FadeEndMeters, FadeStartMeters, viewerDistance);
+            fadeGroup.alpha = alpha;
+            IsReadable = alpha >= MinimumReadableAlpha;
+            fadeGroup.interactable = IsReadable;
+            fadeGroup.blocksRaycasts = IsReadable;
         }
 
         private VrPanelButtonInteractable Bind(Button button, VrPanelButtonAction action)
@@ -101,8 +120,9 @@ namespace MemPalaceLLM
             SetButton(nextButton, Next, canLeave, advanceRoute ? "Next furniture" : "Back to room");
         }
 
-        private static void SetButton(Button button, VrPanelButtonInteractable adapter, bool enabled, string label)
+        private void SetButton(Button button, VrPanelButtonInteractable adapter, bool enabled, string label)
         {
+            enabled &= IsReadable; // No clicking a faded-out card.
             button.gameObject.SetActive(true);
             button.interactable = enabled;
             adapter.Enabled = enabled;

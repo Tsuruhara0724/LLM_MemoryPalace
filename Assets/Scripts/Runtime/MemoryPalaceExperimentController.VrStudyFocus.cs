@@ -69,7 +69,11 @@ namespace MemPalaceLLM
 
         private Vector3 GetVrStudyPanelPosition(MnemonicItemData item)
         {
-            const float clearanceMeters = 0.5f;
+            // Open the card 0.5-1 m from the participant's head, on the line toward the furniture and
+            // never past its near face, so it is readable without sitting in front of the eyes.
+            const float nearestMeters = 0.5f;
+            const float farthestMeters = 1f;
+            const float furnitureGapMeters = 0.1f;
             var bounds = new Bounds(studyItemRevealPoints[item.word], Vector3.zero);
             if (studyFurnitureRoots.TryGetValue(item.anchorId, out var furniture) && furniture != null)
             {
@@ -86,18 +90,22 @@ namespace MemPalaceLLM
                 }
             }
 
-            var towardViewer = Vector3.ProjectOnPlane(runtimeCamera.transform.position - bounds.center, Vector3.up);
-            if (towardViewer.sqrMagnitude < 0.0001f)
-                towardViewer = Vector3.ProjectOnPlane(-runtimeCamera.transform.forward, Vector3.up);
-            if (towardViewer.sqrMagnitude < 0.0001f) towardViewer = Vector3.back;
-            towardViewer.Normalize();
+            var head = runtimeCamera.transform.position;
+            var towardFurniture = Vector3.ProjectOnPlane(bounds.center - head, Vector3.up);
+            if (towardFurniture.sqrMagnitude < 0.0001f)
+                towardFurniture = Vector3.ProjectOnPlane(runtimeCamera.transform.forward, Vector3.up);
+            if (towardFurniture.sqrMagnitude < 0.0001f) towardFurniture = Vector3.forward;
+            towardFurniture.Normalize();
 
-            var outside = bounds.center + towardViewer * (bounds.extents.magnitude + clearanceMeters);
-            var ray = new Ray(outside, -towardViewer);
-            var surface = bounds.IntersectRay(ray, out var distance) ? ray.GetPoint(distance) : bounds.center;
-            var position = surface + towardViewer * clearanceMeters;
+            // Horizontal distance from the head to the furniture's near face (0 when standing inside it).
+            var headAtFurnitureHeight = new Vector3(head.x, bounds.center.y, head.z);
+            var toNearFace = bounds.Contains(headAtFurnitureHeight) ? 0f
+                : bounds.IntersectRay(new Ray(headAtFurnitureHeight, towardFurniture), out var faceDistance) ? faceDistance
+                : Vector3.ProjectOnPlane(bounds.center - head, Vector3.up).magnitude;
+            var panelDistance = Mathf.Clamp(toNearFace - furnitureGapMeters, nearestMeters, farthestMeters);
+            var position = head + towardFurniture * panelDistance;
             // Sample eye height when opening; keep that world height while the card is open.
-            position.y = runtimeCamera.transform.position.y;
+            position.y = head.y;
             return position;
         }
 
