@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Reflection;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.UI;
 using Utility;
 
@@ -173,6 +174,7 @@ namespace MemPalaceLLM.Editor
                 gate.Initialize(camera, "Ready check", "test", button => { actions++; lastAction = button.Action; });
                 gate.StartButton.GetComponent<Button>().onClick.Invoke();
                 Expect(actions == 2 && lastAction == VrPanelButtonAction.StartLearning, "Ready UI event dispatches the start action once.");
+                CheckRoomLightingProfiles(controller, root.transform);
                 Debug.Log("GENERAL VR STUDY UI CHECK PASSED: " + checks + "; prefab binding, readiness, learning/review, instructions, ray progress, and UI actions; no XR/network/scene writes.");
             }
             finally
@@ -183,6 +185,57 @@ namespace MemPalaceLLM.Editor
                     if (wordHud != null) UnityEngine.Object.DestroyImmediate(wordHud);
                 }
                 UnityEngine.Object.DestroyImmediate(root);
+            }
+        }
+
+        // PC views (Setup, Builder) keep the darker 2026-11-17 lighting; the headset view gets the
+        // earlier bright lighting back (sun 2, 1.1 fill light, the scene's own ambient).
+        private static void CheckRoomLightingProfiles(MemoryPalaceExperimentController controller, Transform fixtureRoot)
+        {
+            var savedMode = RenderSettings.ambientMode;
+            var savedLight = RenderSettings.ambientLight;
+            var savedProbe = RenderSettings.ambientProbe;
+            var sun = new GameObject("Lighting check sun").AddComponent<Light>();
+            sun.transform.SetParent(fixtureRoot);
+            sun.type = LightType.Directional;
+            sun.intensity = 1f;
+            try
+            {
+                RenderSettings.ambientMode = AmbientMode.Skybox;
+                Set(controller, "runtimeLight", sun);
+                Set(controller, "enableVrStudyMode", false);
+                Set(controller, "stage", ExperimentStage.Setup);
+                Call(controller, "ApplyRoomLighting");
+                var pcAmbient = (Color)Get(controller, "roomAmbientColor");
+                Expect(Mathf.Approximately(sun.intensity, 1f) && RenderSettings.ambientMode == AmbientMode.Flat &&
+                       RenderSettings.ambientLight == pcAmbient && Get(controller, "headsetFillLight") == null,
+                    "Setup on the PC keeps the darker lighting: scene sun, flat grey ambient, no fill light.");
+
+                Set(controller, "enableVrStudyMode", true);
+                Set(controller, "stage", ExperimentStage.Study);
+                Call(controller, "ApplyRoomLighting");
+                var fill = (Light)Get(controller, "headsetFillLight");
+                Expect(Mathf.Approximately(sun.intensity, 2f) && RenderSettings.ambientMode == AmbientMode.Skybox &&
+                       fill != null && fill.enabled && Mathf.Approximately(fill.intensity, 1.1f),
+                    "The headset study room gets the earlier bright lighting: sun 2, 1.1 fill light, scene skybox ambient.");
+
+                Set(controller, "headsetRoomSunIntensity", 1.6f);
+                Call(controller, "ApplyRoomLighting");
+                Expect(Mathf.Approximately(sun.intensity, 1.6f), "Headset sun intensity can be tuned live.");
+
+                Set(controller, "enableVrStudyMode", false);
+                Set(controller, "stage", ExperimentStage.RoomBuilder);
+                Call(controller, "ApplyRoomLighting");
+                Expect(Mathf.Approximately(sun.intensity, 1f) && RenderSettings.ambientMode == AmbientMode.Flat && !fill.enabled,
+                    "Leaving the headset restores the PC lighting and turns the fill light off.");
+                UnityEngine.Object.DestroyImmediate(fill.gameObject);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(sun.gameObject);
+                RenderSettings.ambientMode = savedMode;
+                RenderSettings.ambientLight = savedLight;
+                RenderSettings.ambientProbe = savedProbe;
             }
         }
 

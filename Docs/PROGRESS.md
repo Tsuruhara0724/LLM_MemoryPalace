@@ -1,5 +1,11 @@
 # Progress
 
+### 2026-11-23 — headset room lighting restored; darker lighting kept for the PC views
+
+- Correction to the pilot notes: "Room too bright" (2:08) was the 3D room seen on the PC before room building, not the headset study room. The 2026-11-17 lighting fix (re-applied in `876ab83`) darkened both. Now `ApplyRoomLighting()` picks the lighting by view. The PC views (Setup, Builder, exploration, desktop study) keep the darker values: scene sun 1 and flat `roomAmbientColor`. While the participant is in the headset (`IsVrParticipantViewActive()`: Study, Recall and Result with `enableVrStudyMode`), it restores the earlier lighting: scene sun at 2, the old 1.1 directional fill light (now a separate "Headset Fill Light", only on in the headset) and the scene's own skybox ambient.
+- New Inspector fields under **Headset Room Lighting**: `useBrightHeadsetRoomLighting` (on), `headsetRoomSunIntensity` (2), `headsetRoomFillLightIntensity` (1.1). Intensities apply every frame, so they can be tuned live in Play Mode. The Desktop Camera's post-processing (tonemapping) is unchanged and doesn't affect the headset camera.
+- Verification: Unity compilation passed. **Check General VR Study UI** passed 36 (4 new lighting checks: PC Setup dark, headset bright, live tuning, return to PC). VR Click-to-Learn (100), VR Learning Rounds (35) and Experiment Regression (95) passed. Not checked visually in Play Mode or on the Quest.
+
 ### 2026-11-23 — hand panel offset and tilt tuned on the Quest (VR-03)
 
 - `AnchorAtHand` now shows its offset and rotation in the Inspector and applies them every frame, so they can be tuned live in Play Mode. The researcher tuned them on the Quest: offset (0, -0.06, 0.25) m and tilt (70, 0, 0), in the left controller's space. These are now the script defaults and the saved `SampleScene` values (set through the live Editor and saved). The panels that add extra height above the HUD (word picture +0.19 m, two other hand panels +0.20 m) keep it on top of the new offset.

@@ -169,9 +169,20 @@ namespace MemPalaceLLM
             : "Stay seated. Use the left stick to move and the right stick to turn.";
 
         [Header("Room Lighting")]
-        [Tooltip("Flat ambient light for the Builder and study rooms. The scene's Directional Light sets the direct light.")]
+        [Tooltip("Flat ambient light for the PC views (Setup, Builder, exploration). The scene's Directional Light sets the direct light.")]
         [SerializeField]
         private Color roomAmbientColor = new Color(0.42f, 0.43f, 0.46f);
+
+        [Header("Headset Room Lighting")]
+        [Tooltip("Use the brighter pre-2026-11-17 lighting while the participant is in the headset (Study, Recall, Result in VR). The darker values above stay for the PC views.")]
+        [SerializeField]
+        private bool useBrightHeadsetRoomLighting = true;
+        [Tooltip("Scene sun intensity in the headset (it was 2 before the PC lighting fix).")]
+        [SerializeField]
+        private float headsetRoomSunIntensity = 2f;
+        [Tooltip("Second directional fill light in the headset (the old runtime light, 1.1). 0 turns it off.")]
+        [SerializeField]
+        private float headsetRoomFillLightIntensity = 1.1f;
 
         [Header("Editable Scene UI")]
         [Tooltip("Use the UGUI hierarchy stored in the Scene. Disable this to restore the legacy code-drawn operator UI immediately.")]
@@ -338,6 +349,13 @@ namespace MemPalaceLLM
         [SerializeField] private OVRCameraRig metaCameraRig;
         private Camera xrStudyCamera;
         private Light runtimeLight;
+        private Light headsetFillLight;
+        private bool roomLightingCaptured;
+        private float pcSunIntensity;
+        private AmbientMode sceneAmbientMode;
+        private Color sceneAmbientLight;
+        private SphericalHarmonicsL2 sceneAmbientProbe;
+        private bool? roomLightingIsHeadset;
         private Transform roomRoot;
         private Transform vrRigRoot;
         // Move the outer Meta Camera object; tracked poses remain relative to TrackingSpace.
@@ -1178,10 +1196,62 @@ namespace MemPalaceLLM
                 lightObject.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
             }
 
-            // A flat ambient color only takes effect in Flat mode; in Skybox mode Unity lights
-            // the room from the bright default sky instead.
-            RenderSettings.ambientMode = AmbientMode.Flat;
-            RenderSettings.ambientLight = roomAmbientColor;
+            ApplyRoomLighting();
+        }
+
+        // The darker PC lighting (2026-11-17) fixed the bright pre-Builder/Builder views on the PC. The
+        // headset room was never too bright, so while the participant is in the headset it gets the
+        // earlier lighting back: scene sun at 2, the old 1.1 fill light and the scene's own skybox ambient.
+        private void ApplyRoomLighting()
+        {
+            if (!roomLightingCaptured)
+            {
+                pcSunIntensity = runtimeLight.intensity;
+                sceneAmbientMode = RenderSettings.ambientMode;
+                sceneAmbientLight = RenderSettings.ambientLight;
+                sceneAmbientProbe = RenderSettings.ambientProbe;
+                roomLightingCaptured = true;
+            }
+
+            var headset = useBrightHeadsetRoomLighting && IsVrParticipantViewActive();
+            // Intensities apply every frame so the Inspector values can be tuned live in Play Mode.
+            runtimeLight.intensity = headset ? headsetRoomSunIntensity : pcSunIntensity;
+            if (roomLightingIsHeadset != headset)
+            {
+                roomLightingIsHeadset = headset;
+                if (headset)
+                {
+                    RenderSettings.ambientMode = sceneAmbientMode;
+                    RenderSettings.ambientLight = sceneAmbientLight;
+                    RenderSettings.ambientProbe = sceneAmbientProbe;
+                }
+                else
+                {
+                    // A flat ambient color only takes effect in Flat mode; in Skybox mode Unity lights
+                    // the room from the bright default sky instead.
+                    RenderSettings.ambientMode = AmbientMode.Flat;
+                    RenderSettings.ambientLight = roomAmbientColor;
+                }
+            }
+            else if (!headset)
+            {
+                RenderSettings.ambientLight = roomAmbientColor;
+            }
+
+            var useFill = headset && headsetRoomFillLightIntensity > 0f;
+            if (useFill && headsetFillLight == null)
+            {
+                var lightObject = new GameObject("Headset Fill Light");
+                headsetFillLight = lightObject.AddComponent<Light>();
+                headsetFillLight.type = LightType.Directional;
+                headsetFillLight.color = new Color(1f, 0.96f, 0.88f);
+                lightObject.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
+            }
+            if (headsetFillLight != null)
+            {
+                headsetFillLight.intensity = headsetRoomFillLightIntensity;
+                headsetFillLight.enabled = useFill;
+            }
         }
 
         private static Light FindSceneDirectionalLight()
