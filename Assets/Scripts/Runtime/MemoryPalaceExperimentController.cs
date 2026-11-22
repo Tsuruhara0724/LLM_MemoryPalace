@@ -168,6 +168,11 @@ namespace MemPalaceLLM
             ? "Walk and turn physically (1:1)."
             : "Stay seated. Use the left stick to move and the right stick to turn.";
 
+        [Header("Room Lighting")]
+        [Tooltip("Flat ambient light for the Builder and study rooms. The scene's Directional Light sets the direct light.")]
+        [SerializeField]
+        private Color roomAmbientColor = new Color(0.42f, 0.43f, 0.46f);
+
         [Header("Editable Scene UI")]
         [Tooltip("Use the UGUI hierarchy stored in the Scene. Disable this to restore the legacy code-drawn operator UI immediately.")]
         [SerializeField]
@@ -1158,15 +1163,45 @@ namespace MemPalaceLLM
 
             if (runtimeLight == null)
             {
+                // Reuse the scene's sun so it is tuned in the scene, not stacked with a second
+                // light (two suns made the Builder and study room wash out to white).
+                runtimeLight = FindSceneDirectionalLight();
+            }
+
+            if (runtimeLight == null)
+            {
                 var lightObject = new GameObject("Runtime Directional Light");
                 runtimeLight = lightObject.AddComponent<Light>();
                 runtimeLight.type = LightType.Directional;
-                runtimeLight.intensity = 1.1f;
+                runtimeLight.intensity = 1.0f;
                 runtimeLight.color = new Color(1f, 0.96f, 0.88f);
                 lightObject.transform.rotation = Quaternion.Euler(50f, -30f, 0f);
             }
 
-            RenderSettings.ambientLight = new Color(0.6f, 0.62f, 0.68f);
+            // A flat ambient color only takes effect in Flat mode; in Skybox mode Unity lights
+            // the room from the bright default sky instead.
+            RenderSettings.ambientMode = AmbientMode.Flat;
+            RenderSettings.ambientLight = roomAmbientColor;
+        }
+
+        private static Light FindSceneDirectionalLight()
+        {
+            var sun = RenderSettings.sun;
+            if (sun != null && sun.type == LightType.Directional && sun.isActiveAndEnabled)
+            {
+                return sun;
+            }
+
+            var lights = FindObjectsByType<Light>(FindObjectsSortMode.None);
+            for (var i = 0; i < lights.Length; i++)
+            {
+                if (lights[i] != null && lights[i].type == LightType.Directional && lights[i].isActiveAndEnabled)
+                {
+                    return lights[i];
+                }
+            }
+
+            return null;
         }
 
         private void EnsureStyles()

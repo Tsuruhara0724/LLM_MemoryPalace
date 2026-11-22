@@ -3286,7 +3286,7 @@ MonoBehaviour:
     m_Bits: 1
   m_VolumeTrigger: {fileID: 0}
   m_VolumeFrameworkUpdateModeOption: 2
-  m_RenderPostProcessing: 0
+  m_RenderPostProcessing: 1
   m_Antialiasing: 0
   m_AntialiasingQuality: 2
   m_StopNaN: 0
@@ -4458,7 +4458,7 @@ Light:
   serializedVersion: 12
   m_Type: 1
   m_Color: {r: 1, g: 1, b: 1, a: 1}
-  m_Intensity: 2
+  m_Intensity: 1
   m_Range: 10
   m_SpotAngle: 30
   m_InnerSpotAngle: 21.80208
@@ -10126,6 +10126,7 @@ MonoBehaviour:
   birdViewSampleRateHz: 10
   birdViewMaxSampleGap: 0.25
   birdViewDiscontinuityDistance: 1.5
+  skipRoomExploration: 1
   physicalMarkerInset: 0
   physicalCalibrationTolerance: 0.15
   physicalBoundaryMargin: 0.5
@@ -10172,6 +10173,7 @@ MonoBehaviour:
   vrStudyEntryEyeHeight: 1.6
   vrViewHeightOffset: 0
   vrWalkingShoeSize: {x: 0.1, y: 0.07, z: 0.26}
+  roomAmbientColor: {r: 0.42, g: 0.43, b: 0.46, a: 1}
   useEditableSceneUi: 1
   editableSceneUi: {fileID: 556889036}
   runtimeCamera: {fileID: 746806956}
