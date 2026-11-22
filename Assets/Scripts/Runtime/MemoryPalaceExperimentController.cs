@@ -932,6 +932,7 @@ namespace MemPalaceLLM
         private void Update()
         {
             EnsureSceneScaffold();
+            UpdateMetaStickLocomotionGate();
             if (UpdateVignetteTest()) return;
             if (vrFocusedStudyItem != null && !IsVrStudyFocusActive())
                 EndVrStudyFocus("Left the interactive VR story-learning stage.");

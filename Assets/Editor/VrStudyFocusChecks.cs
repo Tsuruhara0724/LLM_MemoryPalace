@@ -126,6 +126,7 @@ namespace MemPalaceLLM.Editor
                 Expect((Vector3)Get(controller, "vrPreviousPhysicalHeadLocalPosition") == camera.transform.localPosition + new Vector3(0.1f, 0f, 0.1f), "Walking continues updating its physical tracking samples.");
                 rig.transform.position = rigPosition;
                 CheckStandingWalkIgnoresWalls(controller, rig.transform, camera.transform, root.transform);
+                CheckStandingBlocksMetaStickLocomotion(controller, root.transform);
 
                 Phase(controller, "PlayingStorySegment");
                 Expect(!Bool(controller, "CanLeaveVrStudyFocus"), "Next remains disabled during narration.");
@@ -443,6 +444,46 @@ namespace MemPalaceLLM.Editor
         {
             var field = typeof(MemoryPalaceExperimentController).GetField("vrStudyMovement", Private);
             field.SetValue(controller, Enum.Parse(field.FieldType, "ControllerSeated"));
+        }
+
+        // Standing mode is calibrated to the physical floor: Meta's own stick turn/slide groups must be off
+        // there and restored afterwards, while seated mode keeps them.
+        private static void CheckStandingBlocksMetaStickLocomotion(MemoryPalaceExperimentController controller, Transform fixtureRoot)
+        {
+            var movementField = typeof(MemoryPalaceExperimentController).GetField("vrStudyMovement", Private);
+            var originalMovement = movementField.GetValue(controller);
+            var rigRoot = new GameObject("Meta rig check").transform;
+            rigRoot.SetParent(fixtureRoot);
+            GameObject Child(string name, bool active)
+            {
+                var child = new GameObject(name);
+                child.transform.SetParent(rigRoot);
+                child.SetActive(active);
+                return child;
+            }
+            var rightSticks = Child("LocomotionControllerInteractorGroup", true);
+            var leftSticks = Child("LocomotionControllerInteractorGroup", true);
+            var gestures = Child("MicroGesturesLocomotionHandInteractorGroup", false);
+            var rays = Child("ControllerRayInteractor", true);
+            try
+            {
+                movementField.SetValue(controller, Enum.Parse(movementField.FieldType, "PhysicalStanding"));
+                Expect(Bool(controller, "get_UsesFixedPhysicalRoom"), "Standing VR mode uses the calibrated physical room.");
+                Call(controller, "SetMetaStickLocomotionBlocked", rigRoot, true);
+                Expect(!rightSticks.activeSelf && !leftSticks.activeSelf && !gestures.activeSelf && rays.activeSelf,
+                    "Standing mode switches off Meta's stick and gesture locomotion groups, not other interactors.");
+                Call(controller, "SetMetaStickLocomotionBlocked", rigRoot, false);
+                Expect(rightSticks.activeSelf && leftSticks.activeSelf && !gestures.activeSelf,
+                    "Leaving standing mode restores each group's original active state.");
+                movementField.SetValue(controller, Enum.Parse(movementField.FieldType, "ControllerSeated"));
+                Expect(!Bool(controller, "get_UsesFixedPhysicalRoom"), "Seated mode keeps Meta's stick locomotion.");
+            }
+            finally
+            {
+                Call(controller, "SetMetaStickLocomotionBlocked", rigRoot, false);
+                movementField.SetValue(controller, originalMovement);
+                UnityEngine.Object.DestroyImmediate(rigRoot.gameObject);
+            }
         }
 
         private static void CheckStandingWalkIgnoresWalls(MemoryPalaceExperimentController controller, Transform rig, Transform head, Transform fixtureRoot)

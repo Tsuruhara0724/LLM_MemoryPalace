@@ -1,5 +1,12 @@
 # Progress
 
+### 2026-11-23 — Meta stick locomotion off in standing mode; hand UI and lighting accepted on the Quest
+
+- Quest check by the researcher: the hand-locked general UI (offset 0, -0.06, 0.25; tilt 70°) and the restored headset room lighting look good.
+- Bug found on the Quest: in standing mode the right stick still snap-turned the view and broke the room calibration. The game's own stick code was already off there (`HandleVrLocomotion` returns under `UsesFixedPhysicalFrame`), but the scene's `[BuildingBlock] OVRComprehensiveInteractionRig` runs Meta's own locomotion through its `FirstPersonLocomotor`. That covers right-stick snap turn (`ControllerTurnerInteractor`), left-stick slide (`ControllerSlideInteractor`) and hand micro-gesture turning.
+- Fix: `UpdateMetaStickLocomotionGate()` (controller's `.VrComfort.cs` partial, called every frame from `Update`) switches off the rig's `LocomotionControllerInteractorGroup` and `MicroGesturesLocomotionHandInteractorGroup` objects while `UsesFixedPhysicalRoom` is true (standing VR, not the vignette test). Leaving standing mode restores each object's original active state. Seated mode is unchanged. The left-stick slide is blocked too, since it would break the calibration the same way.
+- Verification: Unity compilation passed. **Check VR Click-to-Learn** passed 104 (4 new: standing uses the fixed room, the groups are switched off without touching other interactors, original states are restored, seated keeps them). Comfort Vignette (no errors), Vignette Test (156), Fixed Room and Ghost Entry (100, known edit-mode `Destroy` errors), General VR Study UI (36) and Experiment Regression (95) passed. The stick block itself is not yet re-tested on the Quest.
+
 ### 2026-11-23 — headset room lighting restored; darker lighting kept for the PC views
 
 - Correction to the pilot notes: "Room too bright" (2:08) was the 3D room seen on the PC before room building, not the headset study room. The 2026-11-17 lighting fix (re-applied in `876ab83`) darkened both. Now `ApplyRoomLighting()` picks the lighting by view. The PC views (Setup, Builder, exploration, desktop study) keep the darker values: scene sun 1 and flat `roomAmbientColor`. While the participant is in the headset (`IsVrParticipantViewActive()`: Study, Recall and Result with `enableVrStudyMode`), it restores the earlier lighting: scene sun at 2, the old 1.1 directional fill light (now a separate "Headset Fill Light", only on in the headset) and the scene's own skybox ambient.

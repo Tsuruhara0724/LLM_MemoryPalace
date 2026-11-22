@@ -122,6 +122,43 @@ namespace MemPalaceLLM
             return true;
         }
 
+        // Meta's interaction rig runs its own stick locomotion (right-stick snap turn, left-stick slide, hand
+        // micro-gesture turning) through its FirstPersonLocomotor. In standing mode the room is calibrated to
+        // the physical floor, so any artificial turn or slide breaks that alignment. Our own stick code is
+        // already off there (HandleVrLocomotion); these SDK interactor groups are switched off too and
+        // restored when standing mode ends. Names are the Meta XR SDK 207 prefab names.
+        private static readonly string[] MetaStickLocomotionGroupNames =
+            { "LocomotionControllerInteractorGroup", "MicroGesturesLocomotionHandInteractorGroup" };
+        private readonly List<(GameObject group, bool wasActive)> blockedMetaStickLocomotion = new();
+        private bool metaStickLocomotionBlocked;
+
+        private void UpdateMetaStickLocomotionGate()
+        {
+            SetMetaStickLocomotionBlocked(metaCameraRig != null ? metaCameraRig.transform : null, UsesFixedPhysicalRoom);
+        }
+
+        private void SetMetaStickLocomotionBlocked(Transform rigRoot, bool blocked)
+        {
+            if (blocked == metaStickLocomotionBlocked) return;
+            if (!blocked)
+            {
+                foreach (var (group, wasActive) in blockedMetaStickLocomotion)
+                    if (group != null) group.SetActive(wasActive);
+                blockedMetaStickLocomotion.Clear();
+                metaStickLocomotionBlocked = false;
+                return;
+            }
+
+            if (rigRoot == null) return; // Retry once the rig is known.
+            metaStickLocomotionBlocked = true;
+            foreach (var child in rigRoot.GetComponentsInChildren<Transform>(true))
+            {
+                if (System.Array.IndexOf(MetaStickLocomotionGroupNames, child.name) < 0) continue;
+                blockedMetaStickLocomotion.Add((child.gameObject, child.gameObject.activeSelf));
+                child.gameObject.SetActive(false);
+            }
+        }
+
         private void ReleaseVrPeripheralBlur()
         {
             if (vrPeripheralBlur == null) return;
