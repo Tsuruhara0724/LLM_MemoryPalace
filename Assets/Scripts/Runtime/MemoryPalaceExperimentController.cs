@@ -25226,7 +25226,7 @@ namespace MemPalaceLLM
 
             var rect = panel.GetComponent<RectTransform>();
             rect.sizeDelta = new Vector2(1200f, 680f);
-            vrRecallPanelFacing = MountVrGeneralPanel(rect, 0.55f);
+            vrRecallPanelHandAnchor = MountVrGeneralPanel(rect, 0.55f);
 
             var background = panel.AddComponent<Image>();
             background.color = new Color(0.035f, 0.05f, 0.075f, 0.96f);

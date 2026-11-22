@@ -1,5 +1,17 @@
 # Progress
 
+### 2026-11-23 — hand panel offset and tilt tuned on the Quest (VR-03)
+
+- `AnchorAtHand` now shows its offset and rotation in the Inspector and applies them every frame, so they can be tuned live in Play Mode. The researcher tuned them on the Quest: offset (0, -0.06, 0.25) m and tilt (70, 0, 0), in the left controller's space. These are now the script defaults and the saved `SampleScene` values (set through the live Editor and saved). The panels that add extra height above the HUD (word picture +0.19 m, two other hand panels +0.20 m) keep it on top of the new offset.
+- Verification: Unity compilation passed; **Check General VR Study UI** passed 32 (it now asserts the new defaults); **Validate Editable Scene UI** passed. The angle is the researcher's own Quest judgement; other participants' hand postures were not checked.
+
+### 2026-11-22 — general VR panels locked to the left controller (VR-03)
+
+- New `Assets/Scripts/Runtime/AnchorAtHand.cs` replaces `FloatNearHand` and `FaceCamera` (both deleted; no scene or prefab referenced them). `MountVrGeneralPanel()` now parents each general panel (Ready gate, study HUD, recall/result panel, legacy word image and the other hand panels) to `vrLeftControllerAnchor` with a fixed local position (`vrGeneralUiHandOffset`) and a new fixed local rotation (`vrGeneralUiHandRotation`, default 35° X tilt). Turning the head no longer moves or turns the panels; moving or turning the hand carries them. The world-anchored learning card is unchanged.
+- The offset keeps its field name and saved scene value (0, 0.18, 0.16), but it is now read in the controller's space (x right, y up, z forward) instead of head yaw, so the panels will sit somewhat differently on the Quest. Offset and tilt need tuning there.
+- The compact hand HUD noted below as uncommitted was committed in `9d575ce`.
+- Verification: Unity compilation passed with no errors. **Check General VR Study UI** passed 32 (the head-facing assertions were replaced: no camera-facing components, head motion and rotation do not move or turn the panel, the offset and tilt follow controller rotation). **Validate Editable Scene UI** passed. **Run Project Checks** still stops at "bed has geometry": `Resources/FurniturePrefabs/bed.prefab` references 5 assets that are not in the project, and there is no `Assets/Furniture Mega Pack` folder yet. The other groups passed one by one: VR Click-to-Learn (100), VR Learning Rounds (35), Fixed Room and Ghost Entry (100, with the known edit-mode `Destroy` errors), Saved Room Profile (34), Comfort Vignette (no errors), Vignette Test (156), Furniture Gaze (72), BirdView (80), Experiment Regression (95). Not checked in Play Mode or on the Quest.
+
 ### 2026-11-22 — learning card draws on top when other furniture hides it (BUG-003)
 
 - From the pilot: an AC behind a bookshelf put the learning card inside the shelf. The card now draws over the room only while a piece of furniture other than the clicked one overlaps it (`Physics.OverlapBox` on the card) or blocks the line from the head to its centre or corners (five raycasts). Each frame is checked while the card is open, so it follows head movement. Its buttons stay clickable through that furniture. Walls, the clicked furniture and the other study cards keep depth testing. Changes are in `VrStudyPanelView.cs`, the controller's `.VrStudyFocus.cs` partial and `FindVrPanelButton`.
@@ -90,7 +102,7 @@ Last updated: 2026-11-17. "Done" and "Open" count implementation items in the tw
 | --- | --- | --- | --- | --- | --- |
 | VR-01 | Physical walking | 3 | 3 | Fit the virtual room and furniture into the measured walking area | Offline checks; Quest pending |
 | VR-02 | World-anchored learning panel | 6 | 1 | Quest acceptance, including revisits and room rebuilds | Offline checks; Quest pending |
-| VR-03 | Controller-attached general UI | 1 | 7 | Finish and verify the compact hand HUD (in progress, uncommitted), then lock panels to the hand | Existing attachment: offline checks. Compact HUD: not yet compiled or checked |
+| VR-03 | Controller-attached general UI | 3 | 6 | Tune hand offset and tilt on the Quest; redesign the layout for hand-locked use | Hand lock: offline checks (2026-11-22). Compact HUD committed in `9d575ce`. Quest pending |
 | VR-04 | Physical room bounds in Self room Builder | 3 | 5 | Stop the virtual scale from enlarging the area; add a PC setup for room size | Source review only; Quest pending |
 | VR-06 | No wall collisions for the participant | 4 | 1 | Decide through-wall feedback; Quest acceptance | Compiled; Run Project Checks passed (new wall check included); Quest pending |
 | VR-07 | Room alignment (calibration) | 0 | 8 | Spike Stage tracking over Air Link | Not started |

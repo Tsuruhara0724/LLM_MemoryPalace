@@ -13,7 +13,7 @@ The **Self room / Example room × Self story / LLM story** design and eight scre
 | ID | Feature | What is left |
 | --- | --- | --- |
 | VR-01 | Physical walking | Fit the room into the measured walking area; Quest review of turning, recentering and tracking recovery |
-| VR-03 | Controller-attached general UI | Hand-locked UI redesign and its Quest checks |
+| VR-03 | Controller-attached general UI | Panels are hand-locked in source (2026-11-22); layout redesign, offset/tilt tuning and Quest checks remain |
 | VR-04 | Physical room bounds in Self room Builder | PC setup for dimensions (or read from the play area), scale limit, recheck at Study start |
 | VR-07 | Room alignment (calibration) | Not started; planned approach is Stage tracking on the Quest boundary, with a manual fallback |
 | — | Quest acceptance of finished features | VR-02 and VR-06 (and the finished parts of VR-01, VR-03, VR-04) |
@@ -37,12 +37,13 @@ Acceptance checks:
 
 **Requirement:** general participant VR UI follows a tracked controller. The furniture learning panel stays world-anchored (VR-02).
 
-**Redesign requested 2026-11-10:** lay out general UI for use while locked to the hand/controller. Its position and orientation should stay relative to that hand, not be repositioned by head yaw or turned toward the camera. Today `MountVrGeneralPanel()` parents panels to `vrLeftControllerAnchor` through `FloatNearHand`, but the offset uses head yaw and `FaceCamera` turns them toward the viewer. The HUD and Ready gate come from `Resources/UI/VrStudyHud.prefab` and `VrStudyStartGate.prefab`.
+**Redesign requested 2026-11-10:** lay out general UI for use while locked to the hand/controller. Its position and orientation should stay relative to that hand, not be repositioned by head yaw or turned toward the camera. Since 2026-11-22, `MountVrGeneralPanel()` parents panels to `vrLeftControllerAnchor` through `AnchorAtHand`, at `vrGeneralUiHandOffset` and `vrGeneralUiHandRotation` in the controller's space. The old `FloatNearHand` (head-yaw offset) and `FaceCamera` (turn toward the viewer) were removed. The HUD and Ready gate come from `Resources/UI/VrStudyHud.prefab` and `VrStudyStartGate.prefab`.
 
 - [ ] Inventory participant VR panels and HUDs across Ready, Study, Recall, and Result, including runtime-created UI and scene-authored templates.
 - [ ] Redesign general UI layout, sizing, spacing, and controls for hand-locked use.
-- [ ] Lock general UI position and orientation to the hand/controller; replace head-yaw-relative offsets and automatic camera-facing rotation for these panels.
-- [ ] Remove conflicting headset parenting and camera-relative pose updates for those panels.
+- [x] Lock general UI position and orientation to the hand/controller; replace head-yaw-relative offsets and automatic camera-facing rotation for these panels (`AnchorAtHand`, 2026-11-22).
+- [x] Remove conflicting headset parenting and camera-relative pose updates for those panels.
+- [x] Tune the hand offset and tilt on the Quest: `vrGeneralUiHandOffset` (0, -0.06, 0.25) and `vrGeneralUiHandRotation` (70, 0, 0), in the controller's space, chosen by the researcher on 2026-11-23 and saved as script defaults and in `SampleScene`. Each `AnchorAtHand` shows and applies its own values live in Play Mode for further tuning.
 - [ ] Keep the other controller's pointing ray and button interaction usable; check self-intersection, occlusion, and accidental selections.
 - [ ] Define behavior when the UI controller is unavailable, tracking is lost, or handedness changes.
 - [ ] Verify all relevant stages, including assessment options, replay, capture, Next/Finish, and readiness controls.

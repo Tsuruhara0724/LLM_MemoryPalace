@@ -9,45 +9,47 @@ namespace MemPalaceLLM
         [Header("VR General Study UI")]
         [SerializeField] private VrStudyHudView vrStudyHudPrefab;
         [SerializeField] private VrStudyStartGateView vrStudyStartGatePrefab;
-        [SerializeField] private Vector3 vrGeneralUiHandOffset = new Vector3(-0.02f, 0.20f, 0.30f);
+        [Tooltip("Hand-locked general panel position in the left controller's space (x right, y up, z forward), in meters.")]
+        [SerializeField] private Vector3 vrGeneralUiHandOffset = new Vector3(0f, -0.06f, 0.25f);
+        [Tooltip("Hand-locked general panel rotation relative to the left controller. Positive X tilts the panel's face up toward the eyes when the controller points forward. Tune on the Quest.")]
+        [SerializeField] private Vector3 vrGeneralUiHandRotation = new Vector3(70f, 0f, 0f);
         [Tooltip("World width of the hand-mounted study HUD. The prefab canvas is 600 px wide, so 0.26 m keeps the original text size.")]
         [SerializeField] private float vrStudyHudWidthMeters = 0.26f;
         private VrStudyHudView vrStudyHud;
         private VrStudyStartGateView vrStudyStartGate;
-        private FaceCamera vrStudyHudFacing;
-        private FaceCamera vrStudyStartGateFacing;
-        private FaceCamera vrRecallPanelFacing;
-        private FaceCamera vrWordImageFacing;
+        private AnchorAtHand vrStudyHudHandAnchor;
+        private AnchorAtHand vrStudyStartGateHandAnchor;
+        private AnchorAtHand vrRecallPanelHandAnchor;
+        private AnchorAtHand vrWordImageHandAnchor;
 
-        private FaceCamera MountVrGeneralPanel(RectTransform panel, float widthMeters, float extraHeight = 0f)
+        // VR-03: general panels are locked to the left controller. Their pose is fixed in the controller's
+        // space; head yaw and camera-facing no longer move or turn them.
+        private AnchorAtHand MountVrGeneralPanel(RectTransform panel, float widthMeters, float extraHeight = 0f)
         {
             var canvas = panel.GetComponent<Canvas>();
             canvas.renderMode = RenderMode.WorldSpace;
             canvas.worldCamera = runtimeCamera;
-            var anchor = panel.gameObject.AddComponent<FloatNearHand>();
-            anchor.Attach(vrLeftControllerAnchor, runtimeCamera, vrGeneralUiHandOffset + Vector3.up * extraHeight);
+            if (!panel.TryGetComponent(out AnchorAtHand anchor)) anchor = panel.gameObject.AddComponent<AnchorAtHand>();
+            anchor.Attach(vrLeftControllerAnchor, vrGeneralUiHandOffset + Vector3.up * extraHeight, vrGeneralUiHandRotation);
             panel.localScale = Vector3.one * (widthMeters / panel.rect.width);
-            var facing = panel.gameObject.AddComponent<FaceCamera>();
-            facing.SetCamera(runtimeCamera);
-            return facing;
+            return anchor;
         }
 
         private void UpdateVrGeneralPanelRayTargets()
         {
-            var facing = PhysicalRoomHolding ? vrStudyStartGateFacing : stage == ExperimentStage.Recall || stage == ExperimentStage.Result
-                ? vrRecallPanelFacing
-                : studyAwaitingParticipantStart ? vrStudyStartGateFacing : vrStudyHudFacing;
-            var generalPanelMoved = UpdateVrHandPanelPose(facing);
-            var wordImageMoved = UpdateVrHandPanelPose(vrWordImageFacing);
+            var anchor = PhysicalRoomHolding ? vrStudyStartGateHandAnchor : stage == ExperimentStage.Recall || stage == ExperimentStage.Result
+                ? vrRecallPanelHandAnchor
+                : studyAwaitingParticipantStart ? vrStudyStartGateHandAnchor : vrStudyHudHandAnchor;
+            var generalPanelMoved = UpdateVrHandPanelPose(anchor);
+            var wordImageMoved = UpdateVrHandPanelPose(vrWordImageHandAnchor);
             if (generalPanelMoved || wordImageMoved)
                 Physics.SyncTransforms();
         }
 
-        private static bool UpdateVrHandPanelPose(FaceCamera facing)
+        private static bool UpdateVrHandPanelPose(AnchorAtHand anchor)
         {
-            if (facing == null || !facing.isActiveAndEnabled) return false;
-            facing.GetComponent<FloatNearHand>().UpdatePosition();
-            facing.UpdateFacing();
+            if (anchor == null || !anchor.isActiveAndEnabled) return false;
+            anchor.Apply();
             return true;
         }
 
@@ -58,7 +60,7 @@ namespace MemPalaceLLM
             root.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
             rect.sizeDelta = vrStudyWordImagePanel.rect.size;
             vrStudyWordImagePanel.anchoredPosition = Vector2.zero;
-            vrWordImageFacing = MountVrGeneralPanel(rect, 0.22f, 0.19f);
+            vrWordImageHandAnchor = MountVrGeneralPanel(rect, 0.22f, 0.19f);
         }
 
         private bool TryBuildVrStudyPanelFromSceneTemplate()
@@ -118,7 +120,7 @@ namespace MemPalaceLLM
             vrStudyStartGate = Instantiate(prefab, vrWorldUiRoot, false);
             vrStudyStartGate.name = "VRStudyStartGate";
             vrStudyStartPanelRoot = vrStudyStartGate.transform;
-            vrStudyStartGateFacing = MountVrGeneralPanel((RectTransform)vrStudyStartPanelRoot, 0.42f);
+            vrStudyStartGateHandAnchor = MountVrGeneralPanel((RectTransform)vrStudyStartPanelRoot, 0.42f);
             vrStudyStartGate.Initialize(runtimeCamera,
                 "Point at Start and press A, or aim at Start for one second.\n" + VrStudyMovementInstructions,
                 VrRuntimeRevision, HandleVrPanelButtonPress);
@@ -141,7 +143,7 @@ namespace MemPalaceLLM
             vrStudyHud = Instantiate(prefab, vrWorldUiRoot, false);
             vrStudyHud.name = "VRStudyPersistentHUD";
             vrStudyHudRoot = vrStudyHud.gameObject;
-            vrStudyHudFacing = MountVrGeneralPanel((RectTransform)vrStudyHud.transform, vrStudyHudWidthMeters);
+            vrStudyHudHandAnchor = MountVrGeneralPanel((RectTransform)vrStudyHud.transform, vrStudyHudWidthMeters);
             vrStudyHud.Initialize(runtimeCamera, currentItems?.Count ?? 0, HandleVrPanelButtonPress);
             vrStudyHudTimerText = vrStudyHud.TimerText;
             vrStudyHudLearningControlsRoot = vrStudyHud.LearningControls;
@@ -202,7 +204,7 @@ namespace MemPalaceLLM
             panel.name = "VRImmediatePostTestPanel";
             vrStudyPanelRoot = panel.transform;
             SetTemplateCanvasCamera(panel, runtimeCamera);
-            vrRecallPanelFacing = MountVrGeneralPanel((RectTransform)panel.transform, 0.55f);
+            vrRecallPanelHandAnchor = MountVrGeneralPanel((RectTransform)panel.transform, 0.55f);
             vrProgressText = FindTemplateComponent<Text>(panel, "RecallProgress");
             vrTitleText = FindTemplateComponent<Text>(panel, "RecallTarget");
             vrMeaningText = FindTemplateComponent<Text>(panel, "RecallInstruction");

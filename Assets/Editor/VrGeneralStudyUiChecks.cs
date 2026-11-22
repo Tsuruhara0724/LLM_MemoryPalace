@@ -59,22 +59,29 @@ namespace MemPalaceLLM.Editor
                 hand.position += handMotion;
                 Expect(Vector3.Distance(gate.transform.position, oldGatePosition + handMotion) < 0.0001f,
                     "Ready position follows the hand.");
+                var gateAnchor = gate.GetComponent<AnchorAtHand>();
+                Expect(gateAnchor != null && hud.GetComponent<AnchorAtHand>() != null &&
+                    gate.GetComponent("FaceCamera") == null && hud.GetComponent("FloatNearHand") == null,
+                    "General panels use AnchorAtHand, with no camera-facing or head-yaw components.");
                 var anchoredPosition = gate.transform.position;
+                var anchoredRotation = gate.transform.rotation;
                 camera.transform.position += Vector3.right * 0.2f;
-                gate.GetComponent<FaceCamera>().UpdateFacing();
+                camera.transform.rotation = Quaternion.Euler(10f, 90f, 0f);
+                Call(controller, "UpdateVrGeneralPanelRayTargets");
+                gateAnchor.Apply();
                 Expect(Vector3.Distance(gate.transform.position, anchoredPosition) < 0.0001f &&
-                    Vector3.Dot(gate.transform.forward, (anchoredPosition - camera.transform.position).normalized) > 0.999f,
-                    "Head motion changes facing without translating the panel.");
-                var floatNearHand = gate.GetComponent<FloatNearHand>();
-                camera.transform.rotation = Quaternion.Euler(0f, 90f, 0f);
+                    Quaternion.Angle(gate.transform.rotation, anchoredRotation) < 0.01f,
+                    "Moving or turning the head neither moves nor turns the hand-locked panel.");
                 hand.rotation = Quaternion.Euler(40f, 65f, 30f);
-                floatNearHand.UpdatePosition();
+                gateAnchor.Apply();
                 var handOffset = (Vector3)Get(controller, "vrGeneralUiHandOffset");
-                Expect(Mathf.Approximately(handOffset.z, 0.30f), "New controller instances place HandUI 10 cm farther forward.");
-                var expectedPosition = hand.position + Vector3.back * handOffset.x +
-                    Vector3.up * handOffset.y + Vector3.right * handOffset.z;
-                Expect(Vector3.Distance(gate.transform.position, expectedPosition) < 0.0001f,
-                    "The offset follows head yaw and ignores grip rotation.");
+                var handRotation = (Vector3)Get(controller, "vrGeneralUiHandRotation");
+                Expect(handOffset == new Vector3(0f, -0.06f, 0.25f) && handRotation == new Vector3(70f, 0f, 0f),
+                    "New controller instances use the Quest-tuned hand offset (0, -0.06, 0.25) and tilt (70, 0, 0).");
+                Expect(Vector3.Distance(gate.transform.position, hand.TransformPoint(handOffset)) < 0.0001f,
+                    "The offset is in the controller's space, so turning the hand carries the panel around it.");
+                Expect(Quaternion.Angle(gate.transform.rotation, hand.rotation * Quaternion.Euler(handRotation)) < 0.01f,
+                    "The panel keeps its fixed tilt relative to the controller when the hand turns.");
                 var wordImageHud = (GameObject)Get(controller, "vrStudyWordImageHudRoot");
                 Expect(wordImageHud.transform.parent == hand &&
                     wordImageHud.GetComponent<Canvas>().renderMode == RenderMode.WorldSpace,
@@ -128,8 +135,8 @@ namespace MemPalaceLLM.Editor
                 Expect(hud.Finish.Action == VrPanelButtonAction.CaptureSnapshot && !hud.Finish.Enabled,
                     "Missing snapshots still prevent finishing without a selected target.");
                 Expect(hud.Progress.transform.childCount == 2, "A two-word test route has one fill and one dynamic separator, not baked eight-word gaps.");
-                hud.GetComponent<FloatNearHand>().UpdatePosition();
-                hud.GetComponent<FaceCamera>().UpdateFacing();
+                hand.rotation = Quaternion.identity;
+                hud.GetComponent<AnchorAtHand>().Apply();
                 Canvas.ForceUpdateCanvases();
                 Physics.SyncTransforms();
                 var track = (RectTransform)hud.Progress.transform;
