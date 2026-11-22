@@ -1,5 +1,14 @@
 # Progress
 
+### 2026-11-22 — restored lighting fix and Builder HUD hint from MemoryPalace
+
+- JeanLuc's `7d0dbd2` (lighting) and `b612fe0` (Builder HUD hint) are in this repository's history, but the 2026-11-18 integration merges kept the older copies of the files, so both changes were lost. Re-applied them:
+  - `EnsureSceneScaffold()` reuses the scene's directional light (`FindSceneDirectionalLight()`) instead of adding a second sun, and sets Flat ambient from the new `roomAmbientColor` Inspector field (0.42 gray). The scene `Directional Light` intensity is 1 (was 2), and the `Desktop Camera` renders post-processing, so the existing Neutral tonemapping applies.
+  - `Room_HudHint` in `Stage_RoomBuilder.prefab` stretches left of Done, is 60 px tall and top-aligned, so the second line (1-4 step, WASD, Q/E zoom, rotate, wheel, Esc) shows.
+  - Saving the scene also serialized `skipRoomExploration` at its script default (`true`); no behavior change.
+- BUG-002 and the dropped 2026-11-17 and 2026-11-18 log entries were restored at the same time (see below).
+- Verification: Unity compilation passed with no console errors; **Validate Editable Scene UI** passed. **Run Project Checks** stops at the existing furniture meter-scale failure ("bed has geometry", `Assets/Furniture Mega Pack` absent), so the other groups were run one by one and all passed: Fixed Room and Ghost Entry (100; the known edit-mode `Destroy` errors appear), Saved Room Profile (34), General VR Study UI (30), VR Click-to-Learn (86), Comfort Vignette (25), Learning Rounds (35), BirdView (80), Furniture Gaze (72), Builder Delete Shortcut (19), Participant Story English (113), Story Prompt Compatibility (38), Vignette Test (156), Experiment Regression (95), Preparation Exposure (35, story/VR minimums skipped by the testing bypass). Room brightness was not checked visually in Play Mode or on the Quest.
+
 ### 2026-11-20 — shorter story targets and focused repair
 
 - Writer and repair prompts now target one sentence of 12–14 English words, leaving margin below the unchanged 20-word acceptance maximum. Participant instructions and shared 10–20-word / 1–2-sentence validation remain unchanged.
@@ -49,6 +58,15 @@
 - Merged JeanLuc's `8db44ec` controller calibration and session retention, preserving the local zero-inset corner markers, measured room dimensions, default room and BirdView comparison work. Pre-update checkpoint: `595ba86`.
 - Unity compiled; 15 offline check groups passed outside Play Mode. The existing preparation exposure check still fails with the testing bypass enabled. Headset/Air Link acceptance remains pending. See [integration details](VR_COLLABORATION_INTEGRATION.md).
 
+### 2026-11-18 — controller calibration kept for the session (JeanLuc, `4e3b2eb` and `8db44ec`)
+
+Restored on 2026-11-22 from the MemoryPalace repository; the integration merge above kept this repository's docs and dropped it. The room measurements from that entry are left out: the zero-inset usable area below replaces them.
+
+- Example room shrunk from 10 × 6 to 10 × 5 m: the bathtub alcove (three floor tiles, ceilings, side walls and trims) was removed, its back wall now closes the bathroom, and the bathtub moved against that wall (z −2.5 → −1.58). Furniture IDs and model keys are unchanged.
+- Calibration is now two points with the right controller: rest it on floor marker A, pull the trigger, then B (C is an optional check that invalidates the calibration if it is off). A point is only accepted with the controller below 0.3 m. Errors report measured and expected distances.
+- The calibration is kept for the whole app session, across studies and room rebuilds. Lost headset tracking and long frames pause learning instead of discarding it; a tracking-origin change, a headset recenter, a sudden pose jump between frames or **Recalibrate room** still discard it.
+- Verification (in MemoryPalace): Unity compilation passed; **Check Fixed Room and Ghost Entry** passed (65, including new two-point, C-check, session-keep and recenter checks); the other offline check groups passed, except `PreparationExposureChecks`, which already failed because `SkipExposureForTesting` is on. Not tested on Quest: controller tracking over Air Link, the trigger capture, relocalization after the headset is removed, and the recenter event all still need a headset check.
+
 ### 2026-11-18 — measured usable walking area
 
 - Updated Controller defaults and saved `SampleScene` to 10.5 × 5 m at scale 1. Calibration marker inset is zero: A=(0,0), B=(10.5,0), C=(0,5), measured from the usable-area corner rather than the real classroom walls. Existing 0.5 m runtime centre clearance remains separate from calibration spans.
@@ -70,6 +88,7 @@ Last updated: 2026-11-17. "Done" and "Open" count implementation items in the tw
 | VR-03 | Controller-attached general UI | 1 | 7 | Finish and verify the compact hand HUD (in progress, uncommitted), then lock panels to the hand | Existing attachment: offline checks. Compact HUD: not yet compiled or checked |
 | VR-04 | Physical room bounds in Self room Builder | 3 | 5 | Stop the virtual scale from enlarging the area; add a PC setup for room size | Source review only; Quest pending |
 | VR-06 | No wall collisions for the participant | 4 | 1 | Decide through-wall feedback; Quest acceptance | Compiled; Run Project Checks passed (new wall check included); Quest pending |
+| VR-07 | Room alignment (calibration) | 0 | 8 | Spike Stage tracking over Air Link | Not started |
 
 VR-05 (headset build and PC-to-headset session handoff) was removed from scope on 2026-11-17.
 
@@ -97,6 +116,12 @@ Newest first. Record what changed, what was verified, and what was not.
 
 ### 2026-11-17
 
+- Builder and study-room lighting: the code no longer adds a second directional light on top of the scene's (it reuses the scene sun), ambient is now Flat with the new `roomAmbientColor` Inspector field (0.42 gray) instead of the bright default skybox, the scene `Directional Light` went from intensity 2 to 1, and the desktop camera now renders post-processing so the existing Neutral tonemapping applies. Verified in Play Mode (Builder screenshot before/after); not checked in the headset, where the room is also darker now. **Not in this repository (checked 2026-11-22):** `roomAmbientColor` and the Flat-ambient code exist only in MemoryPalace; the integration kept this repository's lighting.
+- Builder HUD hint: the second line (1-4 step, WASD move, Q/E zoom, middle-mouse rotate, wheel, Esc) was cut off because `Room_HudHint` was 28 px tall with truncation. It now stretches left of Done, wraps, and fits three lines. Validate Editable Scene UI and Run Project Checks pass.
+- Recorded BUG-002: controller ray starts at the headset camera center in Study; source review points to the camera fallback in `BuildVrPointerRay()`. Not reproduced on the headset.
+- Runtime clarified: the study runs from the PC over Meta Horizon Air Link, with no standalone Quest build. VR-07 rewritten around Stage tracking on the Quest boundary (no per-participant calibration), with manual calibration as a fallback and an Air Link spike first. VR-04 trimmed: no export to or revalidation on a separate headset build; the limits are rechecked at Study start instead.
+- Consolidated the backlog: removed the finished VR-02 and VR-06 sections and descriptions of finished work; their Quest checks are now one "Quest acceptance of finished features" section, and the VR-06 through-wall feedback question moved to the open design decisions.
+- Added VR-07 (room calibration): a "calibrate room" step to align the virtual room with the physical study floor. Today Study entry anchors the room to the participant's pose at that moment; only eye height is calibrated.
 - VR-06 implemented: tracked head movement and walking gain no longer collide with walls or the room footprint; joystick collision is the new off-by-default `vrJoystickWallCollision` Inspector toggle. Added the standing/seated through-wall check to **Check VR Click-to-Learn** (now 86 checks).
 - Room Builder desktop UI (`EditableSceneUI/StageRoot/Stage_RoomBuilder`, 109 objects) saved as the connected prefab `Assets/Prefabs/UI/Stage_RoomBuilder.prefab`. Control names are unchanged, so name binding still works. Edit the prefab to change the Builder UI. **Bake Legacy UI Into SampleScene** would still replace the instance with plain objects.
 - Verification: Unity compilation passed; **Validate Editable Scene UI** passed; **Run Project Checks** passed twice, including **General VR Study UI** (28), which now also covers the uncommitted compact HUD. The first run failed one assertion in Click-to-Learn ("Configured walking gain remains active…"); it passed when run alone and in both later full runs. That assertion classes the sample as head rotation when the previous Editor frame was long (just after the recompile), so it is timing-sensitive. Not tested on Quest.
