@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1280" height="360" viewBox="0 0 1280 360" role="img" aria-labelledby="title desc">
+<title id="title">LLM Memory Palace</title><desc id="desc">A conceptual diagram connecting a room, mnemonic stories and VR learning; not an application screenshot.</desc>
+<defs><linearGradient id="bg" x2="1" y2="1"><stop stop-color="#10263b"/><stop offset="1" stop-color="#173e4c"/></linearGradient></defs>
+<rect width="1280" height="360" rx="20" fill="url(#bg)"/>
+<g font-family="Segoe UI,Arial,sans-serif"><text x="54" y="64" fill="#83e8ce" font-size="15" letter-spacing="3">SPATIAL MEMORY × LANGUAGE LEARNING</text>
+<text x="54" y="123" fill="#ffffff" font-size="46" font-weight="700">LLM Memory Palace</text>
+<text x="54" y="164" fill="#c5d9e2" font-size="20">Build a room. Connect a story. Revisit a memory.</text>
+<g fill="#203f51" stroke="#527989" stroke-width="1"><rect x="54" y="214" width="238" height="88" rx="12"/><rect x="326" y="214" width="238" height="88" rx="12"/><rect x="598" y="214" width="238" height="88" rx="12"/></g>
+<g fill="#83e8ce" font-size="13"><text x="74" y="240">01 / SPATIAL CUES</text><text x="346" y="240">02 / MNEMONIC STORIES</text><text x="618" y="240">03 / VR LEARNING</text></g>
+<g fill="#ffffff" font-size="18"><text x="74" y="274">Room + furniture</text><text x="346" y="274">Participant + LLM</text><text x="618" y="274">Explore + retrieve</text></g>
+<g stroke="#83e8ce" fill="none" stroke-width="3" stroke-linejoin="round"><path d="M940 242 1072 304 1208 236 1076 173Z"/><path d="M940 242V114L1076 55 1208 114V236M940 114 1072 178 1208 114M1072 178V304"/><path d="M992 244V208L1030 190 1070 208V244M992 208 1030 228 1070 208M1030 228V263"/></g>
+<circle cx="1144" cy="165" r="21" fill="#83e8ce"/><text x="1138" y="172" fill="#10263b" font-size="21" font-weight="700">a</text>
+<text x="941" y="337" fill="#a8c7d4" font-size="12">CONCEPT DIAGRAM · UNITY / META QUEST</text></g></svg>

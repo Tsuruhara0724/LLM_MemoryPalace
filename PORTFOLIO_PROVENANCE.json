@@ -1,0 +1,72 @@
+{
+  "purpose": "Filtered portfolio source snapshot; not a complete research deployment",
+  "preparedDate": "2026-11-23",
+  "sourceRepository": "Tsuruhara0724/LLM_MemoryPalace",
+  "sourceBranch": "chen/room_change-Claude_cost",
+  "sourceRevision": "17a08d4503a6ae80cce9bdd1384c496382ae5f8d",
+  "targetBranch": "portfolio",
+  "importsDevelopmentHistory": false,
+  "developmentBranchesRewritten": false,
+  "initialExporterSourceCount": 316,
+  "documentationPolicy": "New portfolio entry points; historical notes retained with omission references and setup banners",
+  "omittedRelativeReferences": [
+    {
+      "document": "README.md",
+      "target": "PORTFOLIO_PROVENANCE.json"
+    },
+    {
+      "document": "Docs/FURNITURE_DOWNLOAD_SOURCES.en.md",
+      "target": "FURNITURE_SOURCE_EVIDENCE.json"
+    },
+    {
+      "document": "Docs/FURNITURE_DOWNLOAD_SOURCES.md",
+      "target": "FURNITURE_SOURCE_EVIDENCE.json"
+    },
+    {
+      "document": "Docs/FINISHED_FEATURES.md",
+      "target": "PHYSICAL_ROOM_CALIBRATION.md"
+    },
+    {
+      "document": "Docs/FINISHED_FEATURES.md",
+      "target": "PHYSICAL_ROOM_CALIBRATION.md"
+    },
+    {
+      "document": "Docs/Portfolio/ARCHITECTURE.md",
+      "target": "../../README.md"
+    },
+    {
+      "document": "Docs/Portfolio/SETUP.md",
+      "target": "../../README.md"
+    },
+    {
+      "document": "Docs/Portfolio/SOURCE_TOUR.md",
+      "target": "../../README.md"
+    },
+    {
+      "document": "Docs/TO_BE_IMPLEMENTED.md",
+      "target": "PHYSICAL_ROOM_CALIBRATION.md"
+    },
+    {
+      "document": "README.ja.md",
+      "target": "README.md"
+    }
+  ],
+  "publicDocumentationLanguages": [
+    "English",
+    "Japanese"
+  ],
+  "languageFilteredDocuments": [
+    "Docs/BIRDVIEW_RECORDING.md",
+    "Docs/FURNITURE_GAZE_RECORDING.md",
+    "Docs/MANUAL_REBUILD_GUIDE.md",
+    "Docs/MnemonicStoryPromptV2/README.md",
+    "Docs/MnemonicStoryPromptV2/VERIFICATION_2026-10-22.md",
+    "Docs/PHYSICAL_ROOM_CALIBRATION.md",
+    "Docs/QUALITY_PASS_2026-10-16.md",
+    "Docs/STORY_GENERATOR_FRAMEWORK_SHARE.md",
+    "Docs/VR_COMFORT_VIGNETTE.md",
+    "README.en.md",
+    "README.md",
+    "README.zh-CN.md"
+  ]
+}

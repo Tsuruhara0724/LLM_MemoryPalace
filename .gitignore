@@ -1,0 +1,84 @@
+# Unity generated folders
+[Ll]ibrary/
+[Tt]emp/
+[Oo]bj/
+[Bb]uild/
+[Bb]uilds/
+[Ll]ogs/
+[Uu]ser[Ss]ettings/
+
+# Unity generated files
+*.csproj
+*.sln
+*.slnx
+*.user
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.mdb
+*.opendb
+*.VC.db
+
+# IDE folders
+.vs/
+.idea/
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Local experiment outputs
+ExperimentExports/
+GeneratedRooms/
+VignetteTestResults/
+
+# Local build/debug artifacts
+.*_tmp/
+.utmp/
+.local-tts/
+__pycache__/
+*.pyc
+Assets/_Recovery/
+Assets/_Recovery.meta
+*_BackUpThisFolder_ButDontShipItWithYourGame/
+*_BurstDebugInformation_DoNotShip/
+*.apk
+
+# Local compile output and participant-specific VR transfer packages
+ExperimentModels.dll
+VRSessionPackages/session_package_*.json
+
+# Local asset import installers (not runtime dependencies)
+/*.unitypackage
+
+# Local Claude credentials (included in local Quest builds; never commit)
+Assets/Resources/AnthropicLocalConfig.json
+Assets/Resources/AnthropicLocalConfig.json.meta
+Assets/Resources/OpenAiLocalConfig.json
+Assets/Resources/OpenAiLocalConfig.json.meta
+
+# Machine-local Meta Dev Agent connection credentials
+Assets/Resources/DevAgentSettings.asset
+Assets/Resources/DevAgentSettings.asset.meta
+
+# Local recovery/cache directories created while repairing or replacing assets
+.replaced-word-backup-*/
+Library.*/
+Temp.*/
+
+# Third-party Unity Asset Store content (large and not redistributable in source form)
+Assets/Furniture Mega Pack/
+Assets/Furniture Mega Pack.meta
+
+# Portfolio: keep local study records and provider configuration private
+ExperimentExports/
+VRSessionPackages/
+GeneratedRooms/
+ApiCosts/
+SpeechCache/
+.env
+.env.*
+*.pem
+*.key
