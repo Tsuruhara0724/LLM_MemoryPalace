@@ -1096,15 +1096,15 @@
     },
     {
       "path": "Docs/Portfolio/ARCHITECTURE.md",
-      "sha256": "d2833811a26a19795e4aefe59cbcde285a09d566ff7a576ccac552068a0050f1"
+      "sha256": "a59cba348e4aa1e46c65086aae6f2d47b6061d4014b7c35d270c6a521bde9012"
     },
     {
       "path": "Docs/Portfolio/SETUP.md",
-      "sha256": "0a68ec4d967e824bc30f52212083fb0db42a261c0296c97db8f9cd4316e16187"
+      "sha256": "7129fce87399224c1e2c0a3c381cf8bcc65c9b8c656b716b3807f1b2f4fdea4c"
     },
     {
       "path": "Docs/Portfolio/SOURCE_TOUR.md",
-      "sha256": "1fc73a67b52f8bf17b4be69318d4c3c18a8c09de0afef7efc295668b9bb47259"
+      "sha256": "ac0adce6382506ddb55397d5ca56986b5f84cd0f9a4675cc8a5bca2dbd450651"
     },
     {
       "path": "Docs/Portfolio/VALIDATION.md",
@@ -1164,7 +1164,7 @@
     },
     {
       "path": "PORTFOLIO_PROVENANCE.json",
-      "sha256": "d894e3339216f24df271210c027048e36163a2188275e8bbb66ad9d19feea6d2"
+      "sha256": "f3d2b14e60d3e4b29493cf26a9edd9c1bb3cc810f303f1934cbcd4ccbffc8a26"
     },
     {
       "path": "Packages/manifest.json",
@@ -1275,8 +1275,16 @@
       "sha256": "edd2beb4a2e388312b4b7da241aa51070434005d82c59363f1237dd2e567585f"
     },
     {
+      "path": "README.en.md",
+      "sha256": "d4b2da0e0cb541a039d352c79b4812ff581b744bafd070a3a77c7d08a5ac32dc"
+    },
+    {
       "path": "README.ja.md",
-      "sha256": "54315e6e8b195fe656f1941b0df729acea1dead686ed994906bcf3f3d9808139"
+      "sha256": "c7d51dc6496057150d478e8056897d2c35b21a02933da1678fd58eb21feb5d68"
+    },
+    {
+      "path": "README.md",
+      "sha256": "e689387c82529b4134e126e249a5dd9bfd581429fa22ba071430665af1b59cc9"
     },
     {
       "path": "SHARING_NOTES.md",

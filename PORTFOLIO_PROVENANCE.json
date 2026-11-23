@@ -31,24 +31,8 @@
       "target": "PHYSICAL_ROOM_CALIBRATION.md"
     },
     {
-      "document": "Docs/Portfolio/ARCHITECTURE.md",
-      "target": "../../README.md"
-    },
-    {
-      "document": "Docs/Portfolio/SETUP.md",
-      "target": "../../README.md"
-    },
-    {
-      "document": "Docs/Portfolio/SOURCE_TOUR.md",
-      "target": "../../README.md"
-    },
-    {
       "document": "Docs/TO_BE_IMPLEMENTED.md",
       "target": "PHYSICAL_ROOM_CALIBRATION.md"
-    },
-    {
-      "document": "README.ja.md",
-      "target": "README.md"
     }
   ],
   "publicDocumentationLanguages": [
@@ -65,8 +49,6 @@
     "Docs/QUALITY_PASS_2026-10-16.md",
     "Docs/STORY_GENERATOR_FRAMEWORK_SHARE.md",
     "Docs/VR_COMFORT_VIGNETTE.md",
-    "README.en.md",
-    "README.md",
     "README.zh-CN.md"
   ]
 }

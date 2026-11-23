@@ -1,6 +1,6 @@
 # Public snapshot setup
 
-Project overview (`../../README.md`; omitted from this snapshot) · [Architecture](ARCHITECTURE.md) · [Credits](../../CREDITS.md)
+[Project overview](../../README.md) · [Architecture](ARCHITECTURE.md) · [Credits](../../CREDITS.md)
 
 ## Requirements
 

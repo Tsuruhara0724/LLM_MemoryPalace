@@ -1,6 +1,6 @@
 # Guided source tour
 
-Project overview (`../../README.md`; omitted from this snapshot) · [Architecture](ARCHITECTURE.md)
+[Project overview](../../README.md) · [Architecture](ARCHITECTURE.md)
 
 | Start here | What to inspect |
 | --- | --- |

@@ -4,7 +4,7 @@
 
 **空間記憶・LLM による記憶補助ストーリー・VR 体験を組み合わせた、スペイン語語彙学習の研究プロトタイプ。**
 
-English (`README.md`; omitted from this snapshot) · [アーキテクチャ](Docs/Portfolio/ARCHITECTURE.md) · [コード案内](Docs/Portfolio/SOURCE_TOUR.md) · [セットアップ](Docs/Portfolio/SETUP.md) · [共同開発者](CREDITS.md)
+[English](README.md) · [アーキテクチャ](Docs/Portfolio/ARCHITECTURE.md) · [コード案内](Docs/Portfolio/SOURCE_TOUR.md) · [セットアップ](Docs/Portfolio/SETUP.md) · [共同開発者](CREDITS.md)
 
 参加者は仮想空間の部屋を作成、または用意された部屋を探索し、未習得のスペイン語単語 8 語を家具の位置と関連付けます。英語の記憶補助ストーリーを自分で作成するか、LLM の生成候補から選択し、Meta Quest 上で学習とテストを行います。
 

@@ -1,6 +1,6 @@
 # Architecture overview
 
-Project overview (`../../README.md`; omitted from this snapshot) · [Source tour](SOURCE_TOUR.md) · [Setup](SETUP.md)
+[Project overview](../../README.md) · [Source tour](SOURCE_TOUR.md) · [Setup](SETUP.md)
 
 The application uses one main `MemoryPalaceExperimentController` MonoBehaviour, split into partial files that share state. The split organizes concerns; it is not a set of independently deployed services. Data contracts and provider/media adapters live in separate source directories.
 
