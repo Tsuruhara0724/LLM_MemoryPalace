@@ -1024,6 +1024,7 @@ namespace MemPalaceLLM
 
         private void OnDestroy()
         {
+            SetMetaStickLocomotionBlocked(null, false);
             ReleasePhysicalRoomAnchors();
             UnhookPhysicalRecenterEvent();
             ClearPhysicalGhost();

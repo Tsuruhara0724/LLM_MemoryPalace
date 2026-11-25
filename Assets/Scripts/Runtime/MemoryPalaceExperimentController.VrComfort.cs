@@ -130,7 +130,9 @@ namespace MemPalaceLLM
         private static readonly string[] MetaStickLocomotionGroupNames =
             { "LocomotionControllerInteractorGroup", "MicroGesturesLocomotionHandInteractorGroup" };
         private readonly List<(GameObject group, bool wasActive)> blockedMetaStickLocomotion = new();
+        private readonly List<(Behaviour component, bool wasEnabled)> blockedMetaStickLocomotionComponents = new();
         private bool metaStickLocomotionBlocked;
+        private Transform metaStickLocomotionRigRoot;
 
         private void UpdateMetaStickLocomotionGate()
         {
@@ -139,24 +141,45 @@ namespace MemPalaceLLM
 
         private void SetMetaStickLocomotionBlocked(Transform rigRoot, bool blocked)
         {
-            if (blocked == metaStickLocomotionBlocked) return;
-            if (!blocked)
+            if (!blocked || metaStickLocomotionRigRoot != rigRoot)
             {
                 foreach (var (group, wasActive) in blockedMetaStickLocomotion)
                     if (group != null) group.SetActive(wasActive);
+                foreach (var (component, wasEnabled) in blockedMetaStickLocomotionComponents)
+                    if (component != null) component.enabled = wasEnabled;
                 blockedMetaStickLocomotion.Clear();
+                blockedMetaStickLocomotionComponents.Clear();
                 metaStickLocomotionBlocked = false;
-                return;
+                metaStickLocomotionRigRoot = null;
             }
 
-            if (rigRoot == null) return; // Retry once the rig is known.
-            metaStickLocomotionBlocked = true;
-            foreach (var child in rigRoot.GetComponentsInChildren<Transform>(true))
+            if (!blocked || rigRoot == null) return;
+            if (!metaStickLocomotionBlocked)
             {
-                if (System.Array.IndexOf(MetaStickLocomotionGroupNames, child.name) < 0) continue;
-                blockedMetaStickLocomotion.Add((child.gameObject, child.gameObject.activeSelf));
-                child.gameObject.SetActive(false);
+                foreach (var child in rigRoot.GetComponentsInChildren<Transform>(true))
+                {
+                    if (System.Array.IndexOf(MetaStickLocomotionGroupNames, child.name) < 0) continue;
+                    blockedMetaStickLocomotion.Add((child.gameObject, child.gameObject.activeSelf));
+                    foreach (var component in child.GetComponents<Behaviour>())
+                    {
+                        // ScrollLocomotionGate's ActiveStateTrackers run after this controller and can
+                        // reactivate the GameObject. Keep the interactor and its event connection off
+                        // even in that interval: the latter rejects locomotion while disabled. Leave
+                        // ray/scroll gates, input references, tracking and FirstPersonLocomotor alone.
+                        if (component is InteractorGroup || component is LocomotionEventsConnection)
+                            blockedMetaStickLocomotionComponents.Add((component, component.enabled));
+                    }
+                }
+                if (blockedMetaStickLocomotion.Count == 0) return; // Rig may still be initializing.
+                metaStickLocomotionRigRoot = rigRoot;
+                metaStickLocomotionBlocked = true;
             }
+
+            // Reassert without overwriting the original states; restoration must work after many frames.
+            foreach (var (component, _) in blockedMetaStickLocomotionComponents)
+                if (component != null && component.enabled) component.enabled = false;
+            foreach (var (group, _) in blockedMetaStickLocomotion)
+                if (group != null && group.activeSelf) group.SetActive(false);
         }
 
         private void ReleaseVrPeripheralBlur()

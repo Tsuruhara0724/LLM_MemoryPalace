@@ -163,6 +163,7 @@ namespace MemPalaceLLM
 
         private void OnDisable()
         {
+            SetMetaStickLocomotionBlocked(null, false);
             SuspendVrStudyRecording("controller_disabled");
         }
     }

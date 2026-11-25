@@ -1,5 +1,13 @@
 # Progress
 
+### 2026-11-24 — standing locomotion stays blocked after SDK reactivation
+
+- Diagnosed the Play Mode / Air Link report against development revision `17a08d4`: Meta's `ScrollLocomotionGate` uses `ActiveStateTracker` (execution order +1) to reactivate the controller locomotion GameObjects after the experiment's Update. The old cached `metaStickLocomotionBlocked` flag then returned early forever. An isolated reproduction with the real SDK tracker confirmed this mechanism; no APK workflow is involved.
+- Standing mode now disables each named controller/microgesture locomotion group's `InteractorGroup` and `LocomotionEventsConnection`, as well as hiding the group. Even during SDK GameObject reactivation, the disabled connection rejects both translation and rotation events. Subsequent Updates reassert suppression without replacing the saved original states. Ray/scroll gates, buttons, input references, native tracking and `FirstPersonLocomotor` are not disabled.
+- Leaving standing mode, disabling/destroying the experiment, or replacing its rig restores the captured GameObject/component states. No SDK package source, scene, prefab, serialized field, calibration threshold, or seated input binding was changed.
+- Unity compilation passed. VR Click-to-Learn: **119** assertions, including real SDK reactivation, blocked movement/turn forwarding during that interval, preserved ray/button fixture behavior, restored seated forwarding, originally disabled components, controller disable and rig replacement. Physical Room (100), Saved Room Profile (34), General VR Study UI (36), VR Learning Rounds (35), Comfort Vignette (25), Vignette Test (156), and Experiment Regression (95) also passed.
+- The existing PhysicalRoomChecks built-room fixture still emits Edit Mode `Destroy` cleanup errors from the unchanged `FitFurnitureCollidersToRenderedGeometry`; its assertions pass. The final focused locomotion/UI run emitted no new errors. Editor remains stopped with a clean scene. Actual Air Link stick input, controller rays/buttons and head/hand tracking still require headset acceptance; no device test is claimed.
+
 ### 2026-11-23 — learning card on top when close; pointer drawn over the on-top card
 
 - Learning card: it also draws on top while the viewer is within 0.5 m (`VrStudyPanelView.ViewerDistance` < `FadeStartMeters`). The existing fade (hidden by 0.35 m) is unchanged, and the switch is logged with the reason "viewer within 0.5 m".

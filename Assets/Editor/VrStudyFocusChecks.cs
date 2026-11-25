@@ -10,6 +10,8 @@ using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.InputSystem.XR;
 using UnityEngine.Rendering;
 using UnityEngine.UI;
+using Oculus.Interaction;
+using Oculus.Interaction.Locomotion;
 
 namespace MemPalaceLLM.Editor
 {
@@ -517,6 +519,38 @@ namespace MemPalaceLLM.Editor
             var leftSticks = Child("LocomotionControllerInteractorGroup", true);
             var gestures = Child("MicroGesturesLocomotionHandInteractorGroup", false);
             var rays = Child("ControllerRayInteractor", true);
+            var rightInteractor = rightSticks.AddComponent<BestSelectInteractorGroup>();
+            var leftInteractor = leftSticks.AddComponent<BestSelectInteractorGroup>();
+            LocomotionEventsConnection Connection(GameObject target)
+            {
+                var connection = target.AddComponent<LocomotionEventsConnection>();
+                connection.InjectHandlers(new List<ILocomotionEventHandler>());
+                connection.InjectOptionalBroadcasters(new List<ILocomotionEventBroadcaster>());
+                typeof(LocomotionEventsConnection).GetMethod("Start", Private).Invoke(connection, null);
+                return connection;
+            }
+            var rightConnection = Connection(rightSticks);
+            var leftConnection = Connection(leftSticks);
+            var gestureConnection = Connection(gestures);
+            gestureConnection.enabled = false;
+            var forwarded = 0;
+            rightConnection.WhenLocomotionPerformed += _ => forwarded++;
+            leftConnection.WhenLocomotionPerformed += _ => forwarded++;
+            var rayButton = rays.AddComponent<Button>();
+            var buttonClicks = 0;
+            rayButton.onClick.AddListener(() => buttonClicks++);
+            // Reproduce the real SDK writer, which runs after the experiment's Update.
+            var sdkGate = Child("ScrollLocomotionGate", true);
+            var activeState = sdkGate.AddComponent<GameObjectActiveState>();
+            activeState.InjectSourceGameObject(rigRoot.gameObject);
+            var tracker = sdkGate.AddComponent<ActiveStateTracker>();
+            tracker.InjectActiveState(activeState);
+            tracker.InjectOptionalGameObjects(new List<GameObject> { rightSticks, leftSticks });
+            tracker.InjectOptionalMonoBehaviours(new List<MonoBehaviour>());
+            typeof(ActiveStateTracker).GetMethod("Start", Private).Invoke(tracker, null);
+            // Start initially hides the dependents. Capture their intended original active state.
+            rightSticks.SetActive(true);
+            leftSticks.SetActive(true);
             try
             {
                 movementField.SetValue(controller, Enum.Parse(movementField.FieldType, "PhysicalStanding"));
@@ -524,11 +558,46 @@ namespace MemPalaceLLM.Editor
                 Call(controller, "SetMetaStickLocomotionBlocked", rigRoot, true);
                 Expect(!rightSticks.activeSelf && !leftSticks.activeSelf && !gestures.activeSelf && rays.activeSelf,
                     "Standing mode switches off Meta's stick and gesture locomotion groups, not other interactors.");
+                Expect(!rightInteractor.enabled && !leftInteractor.enabled && !rightConnection.enabled && !leftConnection.enabled,
+                    "Standing mode also disables locomotion processing and event forwarding.");
+                typeof(ActiveStateTracker).GetMethod("Update", Private).Invoke(tracker, null);
+                Expect(rightSticks.activeSelf && leftSticks.activeSelf,
+                    "The real SDK tracker can reactivate both locomotion GameObjects after the experiment Update.");
+                rightConnection.HandleLocomotionEvent(new LocomotionEvent(1, Vector3.forward, LocomotionEvent.TranslationType.Velocity));
+                leftConnection.HandleLocomotionEvent(new LocomotionEvent(2, Quaternion.Euler(0, 30, 0), LocomotionEvent.RotationType.Relative));
+                Expect(forwarded == 0 && !rightInteractor.enabled && !leftInteractor.enabled,
+                    "Neither movement nor turning is forwarded even in the SDK reactivation interval.");
+                Call(controller, "SetMetaStickLocomotionBlocked", rigRoot, true);
+                Expect(!rightSticks.activeSelf && !leftSticks.activeSelf,
+                    "Subsequent standing frames reassert the block rather than returning on a cached flag.");
+                rayButton.onClick.Invoke();
+                Expect(rays.activeSelf && rayButton.enabled && rayButton.interactable && buttonClicks == 1 && tracker.enabled,
+                    "Ray/button interaction and the SDK scroll gate remain enabled during the locomotion block.");
                 Call(controller, "SetMetaStickLocomotionBlocked", rigRoot, false);
                 Expect(rightSticks.activeSelf && leftSticks.activeSelf && !gestures.activeSelf,
                     "Leaving standing mode restores each group's original active state.");
+                Expect(rightInteractor.enabled && leftInteractor.enabled && rightConnection.enabled && leftConnection.enabled && !gestureConnection.enabled,
+                    "Leaving standing mode restores original enabled states, including originally disabled components.");
+                rightConnection.HandleLocomotionEvent(new LocomotionEvent(1, Vector3.forward, LocomotionEvent.TranslationType.Velocity));
+                leftConnection.HandleLocomotionEvent(new LocomotionEvent(2, Quaternion.Euler(0, 30, 0), LocomotionEvent.RotationType.Relative));
+                Expect(forwarded == 2, "Restored seated locomotion forwards movement and turning again.");
                 movementField.SetValue(controller, Enum.Parse(movementField.FieldType, "ControllerSeated"));
                 Expect(!Bool(controller, "get_UsesFixedPhysicalRoom"), "Seated mode keeps Meta's stick locomotion.");
+                Call(controller, "SetMetaStickLocomotionBlocked", rigRoot, true);
+                Call(controller, "OnDisable");
+                Expect(rightSticks.activeSelf && leftSticks.activeSelf && rightConnection.enabled && leftConnection.enabled,
+                    "Disabling the experiment releases its SDK locomotion overrides.");
+                Call(controller, "SetMetaStickLocomotionBlocked", rigRoot, true);
+                var replacementRig = Child("ReplacementRig", true);
+                var replacementGroup = new GameObject("LocomotionControllerInteractorGroup");
+                replacementGroup.transform.SetParent(replacementRig.transform, false);
+                var replacementConnection = Connection(replacementGroup);
+                Call(controller, "SetMetaStickLocomotionBlocked", replacementRig.transform, true);
+                Expect(rightSticks.activeSelf && rightConnection.enabled && !replacementGroup.activeSelf && !replacementConnection.enabled,
+                    "Replacing the rig restores the old rig and blocks the new rig even when the mode is unchanged.");
+                Call(controller, "SetMetaStickLocomotionBlocked", null, false);
+                Expect(replacementGroup.activeSelf && replacementConnection.enabled,
+                    "The replacement rig also regains its original locomotion state on release.");
             }
             finally
             {

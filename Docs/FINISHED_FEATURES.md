@@ -1,5 +1,7 @@
 # Finished features
 
+2026-11-24 standing locomotion: controller/microgesture interactor processing and event forwarding remain disabled even if Meta's ScrollLocomotionGate reactivates their GameObjects. Original states are restored for seated mode, controller teardown and rig replacement; ray/button input and native tracking are left enabled. Eight focused offline check groups passed; Air Link headset acceptance remains pending. See [verification details](PROGRESS.md).
+
 2026-11-19 height-only fix: keep calibrated tracking-space floor Y when Meta capsule synchronization changes the rig height. Native crouching and tracking-origin loss detection remain; artificial-turn behavior is unchanged. Five focused offline check groups and 31 synthetic Play Mode assertions passed; headset confirmation pending.
 
 2026-11-18 Ghost behavior update: virtual furniture, walls and floor coverage gate entry/recovery; they do not interrupt active physical learning or recall. Real-boundary and tracking/reference-loss interruptions remain. See [operating and acceptance steps](PHYSICAL_ROOM_CALIBRATION.md).
