@@ -46,6 +46,8 @@ namespace MemPalaceLLM
 
         private Action<VrPanelButtonInteractable> onAction;
         private CanvasGroup fadeGroup;
+        private GameObject imageArea;
+        private GameObject furnitureHeading;
         private Material onTopMaterial;
         private bool initialized;
 
@@ -55,6 +57,8 @@ namespace MemPalaceLLM
             canvas.worldCamera = camera;
             onAction = actionHandler;
             if (initialized) return;
+            imageArea = wordImage.transform.parent.gameObject;
+            furnitureHeading = transform.Find("LearningCard/Furniture")?.gameObject;
             Replay = Bind(replayButton, VrPanelButtonAction.ReplayVoice);
             Pronounce = Bind(pronounceButton, VrPanelButtonAction.PronounceWord);
             Capture = Bind(captureButton, VrPanelButtonAction.CaptureSnapshot);
@@ -154,6 +158,32 @@ namespace MemPalaceLLM
             SetButton(captureButton, Capture, false, isCapturing ? "Saving view..."
                 : hasSnapshot ? "Grip: replace view" : "Grip: capture view");
             SetButton(nextButton, Next, canLeave, advanceRoute ? "Next furniture" : "Back to room");
+        }
+
+        public void SetFormalPresentation(bool full, string backLabel, bool canClose, bool canPronounce)
+        {
+            imageArea.SetActive(full);
+            storyText.gameObject.SetActive(full);
+            if (furnitureHeading != null) furnitureHeading.SetActive(false);
+            HideButton(replayButton, Replay);
+            HideButton(captureButton, Capture);
+            if (full) HideButton(pronounceButton, Pronounce);
+            else SetButton(pronounceButton, Pronounce, canPronounce, "Play word");
+            SetButton(nextButton, Next, canClose, backLabel);
+        }
+
+        public void HideControls()
+        {
+            HideButton(replayButton, Replay);
+            HideButton(pronounceButton, Pronounce);
+            HideButton(captureButton, Capture);
+            HideButton(nextButton, Next);
+        }
+
+        private static void HideButton(Button button, VrPanelButtonInteractable adapter)
+        {
+            adapter.Enabled = false;
+            button.gameObject.SetActive(false);
         }
 
         private void SetButton(Button button, VrPanelButtonInteractable adapter, bool enabled, string label)

@@ -40,6 +40,7 @@ namespace MemPalaceLLM.Editor
             try
             {
                 controller = root.AddComponent<MemoryPalaceExperimentController>();
+                Set(controller, "condition", ExperimentCondition.SelfRoomSelfStory);
                 UseSeatedMovement(controller); // These checks cover seated controller movement; standing is the default (VR-08).
                 Set(controller, "stage", ExperimentStage.Study);
                 Set(controller, "enableVrStudyMode", true);

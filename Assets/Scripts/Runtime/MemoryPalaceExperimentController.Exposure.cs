@@ -107,7 +107,8 @@ namespace MemPalaceLLM
                     if (ready) CompleteStoryExposure();
                 }
             }
-            if (stage == ExperimentStage.Study && !studyAwaitingParticipantStart && studyExposureTiming != null && !studyExposureTiming.completed)
+            if (!IsPreparedStudy && stage == ExperimentStage.Study && !studyAwaitingParticipantStart &&
+                studyExposureTiming != null && !studyExposureTiming.completed)
             {
                 UpdateExposureRecord(studyExposureTiming, studyStartTime);
                 if (!studyExposureTiming.deadlineReached && StudyExposureTimeComplete())

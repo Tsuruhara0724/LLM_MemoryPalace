@@ -33,6 +33,8 @@ namespace MemPalaceLLM
                 foreach (var label in GetComponentsInChildren<Text>(true))
                     if (label.name == "ReadyTitle") physicalTitle = label;
             }
+            startButton.gameObject.SetActive(true);
+            StartButton.Action = VrPanelButtonAction.StartLearning;
             if (physicalTitle != null)
                 physicalTitle.text = restoringSavedRoom ? "Restore classroom" : needsCalibration ? "Calibrate room" : ready ? "Ready to begin?" : "Find a clear position";
             instructionText.text = instruction;
@@ -44,6 +46,24 @@ namespace MemPalaceLLM
             calibrateButton.Enabled = canCapture;
             calibrateButton.GetComponent<Button>().interactable = canCapture;
             calibrateButton.Label.text = captureLabel;
+        }
+
+        public void ShowStudyTransition(string title, string instruction, string continueLabel = null)
+        {
+            var titleText = physicalTitle != null ? physicalTitle : transform.Find("ReadyTitle")?.GetComponent<Text>();
+            if (titleText != null) titleText.text = title;
+            instructionText.text = instruction;
+            var canContinue = !string.IsNullOrEmpty(continueLabel);
+            StartButton.Enabled = canContinue;
+            if (canContinue)
+            {
+                StartButton.Action = VrPanelButtonAction.StartFormalStudy;
+                StartButton.Label.text = continueLabel;
+                startButton.interactable = true;
+            }
+            startButton.gameObject.SetActive(canContinue);
+            if (calibrateButton != null) calibrateButton.gameObject.SetActive(false);
+            if (resetCalibrationButton != null) resetCalibrationButton.gameObject.SetActive(false);
         }
 
         private VrPanelButtonInteractable CloneEntryButton(string name, VrPanelButtonAction action, float x)

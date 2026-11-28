@@ -252,6 +252,16 @@ namespace MemPalaceLLM
             return true;
         }
 
+        public bool PlayLocalClip(AudioClip clip, string utteranceId)
+        {
+            Stop();
+            if (audioSource == null || clip == null || clip.length <= 0f) return false;
+            activeUtteranceId = utteranceId;
+            PlayBorrowedClip(clip, "Bundled story audio");
+            Status = "Playing bundled story audio.";
+            return true;
+        }
+
         public bool IsSpeechCached(string text, string languageCode = null, bool localOnly = false)
         {
             if (string.IsNullOrWhiteSpace(text))
@@ -909,14 +919,7 @@ namespace MemPalaceLLM
                 return false;
             }
 
-            ReleaseActiveClip();
-            activeClip = cachedClip;
-            activeClipIsCached = true;
-            audioSource.clip = activeClip;
-            audioSource.time = 0f;
-            audioSource.Play();
-            playbackStarted = true;
-            playbackProvider = "Prepared speech";
+            PlayBorrowedClip(cachedClip, "Prepared speech");
             pendingText = string.Empty;
             pendingLanguageCode = "en";
             activeRequestCacheKey = string.Empty;
@@ -932,19 +935,24 @@ namespace MemPalaceLLM
                 return false;
             }
 
-            ReleaseActiveClip();
-            activeClip = preparedClip;
-            activeClipIsCached = true;
-            audioSource.clip = activeClip;
-            audioSource.time = 0f;
-            audioSource.Play();
-            playbackStarted = true;
-            playbackProvider = "Prepared Spanish word audio";
+            PlayBorrowedClip(preparedClip, "Prepared Spanish word audio");
             pendingText = string.Empty;
             pendingLanguageCode = "en";
             activeRequestCacheKey = string.Empty;
             activeRequestIsPreload = false;
             return true;
+        }
+
+        private void PlayBorrowedClip(AudioClip clip, string provider)
+        {
+            ReleaseActiveClip();
+            activeClip = clip;
+            activeClipIsCached = true;
+            audioSource.clip = clip;
+            audioSource.time = 0f;
+            audioSource.Play();
+            playbackStarted = true;
+            playbackProvider = provider;
         }
 
         private static bool TryLoadPreparedSpanishWordClip(

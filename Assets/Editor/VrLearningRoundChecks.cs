@@ -35,6 +35,7 @@ namespace MemPalaceLLM.Editor
                 void Set(string name, object value) => type.GetField(name, Private).SetValue(controller, value);
                 object Call(string name, params object[] args) => type.GetMethod(name, Private).Invoke(controller, args);
                 void Phase(string name) => Set("voiceRoutePhase", Enum.Parse(type.GetField("voiceRoutePhase", Private).FieldType, name));
+                Set("condition", ExperimentCondition.SelfRoomSelfStory);
                 bool Is(string name) => (bool)Call(name);
                 var first = new MnemonicItemData { word = "hola", meaning = "hello", anchorId = "round_desk", anchorLabel = "Desk", mnemonic = "A friend at the desk says hola, hello." };
                 var second = new MnemonicItemData { word = "adiós", meaning = "goodbye", anchorId = "round_chair", anchorLabel = "Chair", mnemonic = "Someone by the chair waves adiós, goodbye." };

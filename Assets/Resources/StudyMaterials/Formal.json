@@ -1,0 +1,166 @@
+{
+  "version": "formal-haiku-5-5-2026-11-27-v1",
+  "developmentOnly": false,
+  "items": [
+    {
+      "word": "pájaro",
+      "story": "You see a bird (pájaro) on the wire outside. It sings loudly and then flies away into the blue sky.",
+      "storyAudioResourcePath": "StudyMaterials/FormalStoryAudio/pájaro"
+    },
+    {
+      "word": "techo",
+      "story": "Last summer you climbed up a tall ladder and carefully walked across the roof (techo) of your old house.",
+      "storyAudioResourcePath": "StudyMaterials/FormalStoryAudio/techo"
+    },
+    {
+      "word": "estrella",
+      "story": "On a dark night, you lie on the grass and see a tiny bright star (estrella) above the trees.",
+      "storyAudioResourcePath": "StudyMaterials/FormalStoryAudio/estrella"
+    },
+    {
+      "word": "espejo",
+      "story": "After you brush your teeth, you look in the mirror (espejo) and see a bit of toothpaste on your chin.",
+      "storyAudioResourcePath": "StudyMaterials/FormalStoryAudio/espejo"
+    },
+    {
+      "word": "vela",
+      "story": "You light a candle (vela) at dinner, and the small light makes the dark room feel warm and calm.",
+      "storyAudioResourcePath": "StudyMaterials/FormalStoryAudio/vela"
+    },
+    {
+      "word": "nube",
+      "story": "On a hot day you look up and see a white cloud (nube) blocking the sun for a moment.",
+      "storyAudioResourcePath": "StudyMaterials/FormalStoryAudio/nube"
+    },
+    {
+      "word": "columpio",
+      "story": "At the playground you sit on a swing (columpio), push with your feet, and move forward and back, higher each time.",
+      "storyAudioResourcePath": "StudyMaterials/FormalStoryAudio/columpio"
+    },
+    {
+      "word": "valla",
+      "story": "You climb over the fence (valla) to get into the field, and your shoes get wet from the grass.",
+      "storyAudioResourcePath": "StudyMaterials/FormalStoryAudio/valla"
+    },
+    {
+      "word": "cerrojo",
+      "story": "You turn the tiny brass key in the small lock (cerrojo) on your bag, and it clicks shut tight.",
+      "storyAudioResourcePath": "StudyMaterials/FormalStoryAudio/cerrojo"
+    },
+    {
+      "word": "paraguas",
+      "story": "When the rain starts falling on the street, you quickly open your big umbrella (paraguas) and stay dry underneath.",
+      "storyAudioResourcePath": "StudyMaterials/FormalStoryAudio/paraguas"
+    },
+    {
+      "word": "enchufe",
+      "story": "You push the metal plug (enchufe) into the hole in the wall, and your phone starts charging with a small click.",
+      "storyAudioResourcePath": "StudyMaterials/FormalStoryAudio/enchufe"
+    },
+    {
+      "word": "huevo",
+      "story": "You break an egg (huevo) into a hot pan and watch the clear part turn white while you make breakfast.",
+      "storyAudioResourcePath": "StudyMaterials/FormalStoryAudio/huevo"
+    },
+    {
+      "word": "cremallera",
+      "story": "On a cold morning you pull the zipper (cremallera) up on your warm coat, and the front closes tight against the wind.",
+      "storyAudioResourcePath": "StudyMaterials/FormalStoryAudio/cremallera"
+    },
+    {
+      "word": "rodilla",
+      "story": "You slip on the wet stairs and hit your knee (rodilla) on a hard step, and it bleeds a little.",
+      "storyAudioResourcePath": "StudyMaterials/FormalStoryAudio/rodilla"
+    },
+    {
+      "word": "relámpago",
+      "story": "A bright flash of lightning (relámpago) fills the dark sky over the field while you watch from the road.",
+      "storyAudioResourcePath": "StudyMaterials/FormalStoryAudio/relámpago"
+    },
+    {
+      "word": "rueda",
+      "story": "You ride your bike down a hill, and the front wheel (rueda) turns faster as you pass the trees.",
+      "storyAudioResourcePath": "StudyMaterials/FormalStoryAudio/rueda"
+    },
+    {
+      "word": "pegamento",
+      "story": "You put a little glue (pegamento) on the torn paper and press the two sides together with your fingers.",
+      "storyAudioResourcePath": "StudyMaterials/FormalStoryAudio/pegamento"
+    },
+    {
+      "word": "risa",
+      "story": "You tell a funny joke at lunch, and loud laughter (risa) fills the room, so everyone turns to look at you.",
+      "storyAudioResourcePath": "StudyMaterials/FormalStoryAudio/risa"
+    },
+    {
+      "word": "hambre",
+      "story": "You miss lunch today, so by three o'clock you feel strong hunger (hambre), and your stomach feels very empty.",
+      "storyAudioResourcePath": "StudyMaterials/FormalStoryAudio/hambre"
+    },
+    {
+      "word": "logro",
+      "story": "After months of practice, you finally win first prize at the school race, and you feel proud of your achievement (logro).",
+      "storyAudioResourcePath": "StudyMaterials/FormalStoryAudio/logro"
+    },
+    {
+      "word": "abrazo",
+      "story": "When you see your grandmother at the train station, you run to her and give her a warm, long hug (abrazo).",
+      "storyAudioResourcePath": "StudyMaterials/FormalStoryAudio/abrazo"
+    },
+    {
+      "word": "ayuda",
+      "story": "When your heavy shopping bags fall, a kind stranger gives you help (ayuda) and picks them up for you.",
+      "storyAudioResourcePath": "StudyMaterials/FormalStoryAudio/ayuda"
+    },
+    {
+      "word": "ruido",
+      "story": "In the quiet library, you accidentally drop your heavy keys on the floor, and the loud noise (ruido) makes everyone look up.",
+      "storyAudioResourcePath": "StudyMaterials/FormalStoryAudio/ruido"
+    },
+    {
+      "word": "lodo",
+      "story": "After the rain, you step into deep mud (lodo) and your shoes sink, leaving brown marks on the path.",
+      "storyAudioResourcePath": "StudyMaterials/FormalStoryAudio/lodo"
+    },
+    {
+      "word": "espera",
+      "story": "After a long wait (espera) at the bus stop, you finally see the bus come around the corner slowly.",
+      "storyAudioResourcePath": "StudyMaterials/FormalStoryAudio/espera"
+    },
+    {
+      "word": "búsqueda",
+      "story": "You start a search (búsqueda) for your lost keys, checking your bag, your coat, and your pockets one by one.",
+      "storyAudioResourcePath": "StudyMaterials/FormalStoryAudio/búsqueda"
+    },
+    {
+      "word": "sombra",
+      "story": "Late in the afternoon, the sun is low, and your shadow (sombra) stretches long across the grass behind you.",
+      "storyAudioResourcePath": "StudyMaterials/FormalStoryAudio/sombra"
+    },
+    {
+      "word": "huella",
+      "story": "After you walk across the wet sand at the beach, each step leaves a clear footprint (huella) that stays behind you.",
+      "storyAudioResourcePath": "StudyMaterials/FormalStoryAudio/huella"
+    },
+    {
+      "word": "grieta",
+      "story": "You drop a cup on the kitchen floor. Now you see a thin crack (grieta) running across its side.",
+      "storyAudioResourcePath": "StudyMaterials/FormalStoryAudio/grieta"
+    },
+    {
+      "word": "burbuja",
+      "story": "You blow into your straw and watch a big bubble (burbuja) float up from the cup of cold juice.",
+      "storyAudioResourcePath": "StudyMaterials/FormalStoryAudio/burbuja"
+    },
+    {
+      "word": "juego",
+      "story": "You and your friend play a card game (juego) at the kitchen table after school, and you win the last round.",
+      "storyAudioResourcePath": "StudyMaterials/FormalStoryAudio/juego"
+    },
+    {
+      "word": "olvidar",
+      "story": "You write a long shopping list at home, but when you reach the store, you forget (olvidar) the milk and the bread.",
+      "storyAudioResourcePath": "StudyMaterials/FormalStoryAudio/olvidar"
+    }
+  ]
+}

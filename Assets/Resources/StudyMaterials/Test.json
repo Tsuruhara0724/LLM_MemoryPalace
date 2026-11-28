@@ -1,0 +1,166 @@
+{
+  "version": "test-v1",
+  "developmentOnly": true,
+  "items": [
+    {
+      "word": "pájaro",
+      "story": "[TEST MATERIAL] Picture a card marked pájaro beside a drawing labeled bird.",
+      "storyAudioResourcePath": "StudyMaterials/TestStoryAudio"
+    },
+    {
+      "word": "techo",
+      "story": "[TEST MATERIAL] Picture a card marked techo beside a drawing labeled roof.",
+      "storyAudioResourcePath": "StudyMaterials/TestStoryAudio"
+    },
+    {
+      "word": "estrella",
+      "story": "[TEST MATERIAL] Picture a card marked estrella beside a drawing labeled star.",
+      "storyAudioResourcePath": "StudyMaterials/TestStoryAudio"
+    },
+    {
+      "word": "espejo",
+      "story": "[TEST MATERIAL] Picture a card marked espejo beside a drawing labeled mirror.",
+      "storyAudioResourcePath": "StudyMaterials/TestStoryAudio"
+    },
+    {
+      "word": "vela",
+      "story": "[TEST MATERIAL] Picture a card marked vela beside a drawing labeled candle.",
+      "storyAudioResourcePath": "StudyMaterials/TestStoryAudio"
+    },
+    {
+      "word": "nube",
+      "story": "[TEST MATERIAL] Picture a card marked nube beside a drawing labeled cloud.",
+      "storyAudioResourcePath": "StudyMaterials/TestStoryAudio"
+    },
+    {
+      "word": "columpio",
+      "story": "[TEST MATERIAL] Picture a card marked columpio beside a drawing labeled swing.",
+      "storyAudioResourcePath": "StudyMaterials/TestStoryAudio"
+    },
+    {
+      "word": "valla",
+      "story": "[TEST MATERIAL] Picture a card marked valla beside a drawing labeled fence.",
+      "storyAudioResourcePath": "StudyMaterials/TestStoryAudio"
+    },
+    {
+      "word": "cerrojo",
+      "story": "[TEST MATERIAL] Picture a card marked cerrojo beside a drawing labeled lock.",
+      "storyAudioResourcePath": "StudyMaterials/TestStoryAudio"
+    },
+    {
+      "word": "paraguas",
+      "story": "[TEST MATERIAL] Picture a card marked paraguas beside a drawing labeled umbrella.",
+      "storyAudioResourcePath": "StudyMaterials/TestStoryAudio"
+    },
+    {
+      "word": "enchufe",
+      "story": "[TEST MATERIAL] Picture a card marked enchufe beside a drawing labeled plug.",
+      "storyAudioResourcePath": "StudyMaterials/TestStoryAudio"
+    },
+    {
+      "word": "huevo",
+      "story": "[TEST MATERIAL] Picture a card marked huevo beside a drawing labeled egg.",
+      "storyAudioResourcePath": "StudyMaterials/TestStoryAudio"
+    },
+    {
+      "word": "cremallera",
+      "story": "[TEST MATERIAL] Picture a card marked cremallera beside a drawing labeled zipper.",
+      "storyAudioResourcePath": "StudyMaterials/TestStoryAudio"
+    },
+    {
+      "word": "rodilla",
+      "story": "[TEST MATERIAL] Picture a card marked rodilla beside a drawing labeled knee.",
+      "storyAudioResourcePath": "StudyMaterials/TestStoryAudio"
+    },
+    {
+      "word": "relámpago",
+      "story": "[TEST MATERIAL] Picture a card marked relámpago beside a drawing labeled lightning.",
+      "storyAudioResourcePath": "StudyMaterials/TestStoryAudio"
+    },
+    {
+      "word": "rueda",
+      "story": "[TEST MATERIAL] Picture a card marked rueda beside a drawing labeled wheel.",
+      "storyAudioResourcePath": "StudyMaterials/TestStoryAudio"
+    },
+    {
+      "word": "pegamento",
+      "story": "[TEST MATERIAL] Picture a card marked pegamento beside a drawing labeled glue.",
+      "storyAudioResourcePath": "StudyMaterials/TestStoryAudio"
+    },
+    {
+      "word": "risa",
+      "story": "[TEST MATERIAL] Picture a card marked risa beside a drawing labeled laughter.",
+      "storyAudioResourcePath": "StudyMaterials/TestStoryAudio"
+    },
+    {
+      "word": "hambre",
+      "story": "[TEST MATERIAL] Picture a card marked hambre beside a drawing labeled hunger.",
+      "storyAudioResourcePath": "StudyMaterials/TestStoryAudio"
+    },
+    {
+      "word": "logro",
+      "story": "[TEST MATERIAL] Picture a card marked logro beside a drawing labeled achievement.",
+      "storyAudioResourcePath": "StudyMaterials/TestStoryAudio"
+    },
+    {
+      "word": "abrazo",
+      "story": "[TEST MATERIAL] Picture a card marked abrazo beside a drawing labeled hug.",
+      "storyAudioResourcePath": "StudyMaterials/TestStoryAudio"
+    },
+    {
+      "word": "ayuda",
+      "story": "[TEST MATERIAL] Picture a card marked ayuda beside a drawing labeled help.",
+      "storyAudioResourcePath": "StudyMaterials/TestStoryAudio"
+    },
+    {
+      "word": "ruido",
+      "story": "[TEST MATERIAL] Picture a card marked ruido beside a drawing labeled noise.",
+      "storyAudioResourcePath": "StudyMaterials/TestStoryAudio"
+    },
+    {
+      "word": "lodo",
+      "story": "[TEST MATERIAL] Picture a card marked lodo beside a drawing labeled mud.",
+      "storyAudioResourcePath": "StudyMaterials/TestStoryAudio"
+    },
+    {
+      "word": "espera",
+      "story": "[TEST MATERIAL] Picture a card marked espera beside a drawing labeled wait.",
+      "storyAudioResourcePath": "StudyMaterials/TestStoryAudio"
+    },
+    {
+      "word": "búsqueda",
+      "story": "[TEST MATERIAL] Picture a card marked búsqueda beside a drawing labeled search.",
+      "storyAudioResourcePath": "StudyMaterials/TestStoryAudio"
+    },
+    {
+      "word": "sombra",
+      "story": "[TEST MATERIAL] Picture a card marked sombra beside a drawing labeled shadow.",
+      "storyAudioResourcePath": "StudyMaterials/TestStoryAudio"
+    },
+    {
+      "word": "huella",
+      "story": "[TEST MATERIAL] Picture a card marked huella beside a drawing labeled footprint.",
+      "storyAudioResourcePath": "StudyMaterials/TestStoryAudio"
+    },
+    {
+      "word": "grieta",
+      "story": "[TEST MATERIAL] Picture a card marked grieta beside a drawing labeled crack.",
+      "storyAudioResourcePath": "StudyMaterials/TestStoryAudio"
+    },
+    {
+      "word": "burbuja",
+      "story": "[TEST MATERIAL] Picture a card marked burbuja beside a drawing labeled bubble.",
+      "storyAudioResourcePath": "StudyMaterials/TestStoryAudio"
+    },
+    {
+      "word": "juego",
+      "story": "[TEST MATERIAL] Picture a card marked juego beside a drawing labeled game.",
+      "storyAudioResourcePath": "StudyMaterials/TestStoryAudio"
+    },
+    {
+      "word": "olvidar",
+      "story": "[TEST MATERIAL] Picture a card marked olvidar beside a drawing labeled forget.",
+      "storyAudioResourcePath": "StudyMaterials/TestStoryAudio"
+    }
+  ]
+}

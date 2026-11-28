@@ -136,7 +136,8 @@ namespace MemPalaceLLM
 
         private void UpdateMetaStickLocomotionGate()
         {
-            SetMetaStickLocomotionBlocked(metaCameraRig != null ? metaCameraRig.transform : null, UsesFixedPhysicalRoom);
+            SetMetaStickLocomotionBlocked(metaCameraRig != null ? metaCameraRig.transform : null,
+                UsesFixedPhysicalRoom || UsesFormalPaperCards || FormalStudyEndPending);
         }
 
         private void SetMetaStickLocomotionBlocked(Transform rigRoot, bool blocked)

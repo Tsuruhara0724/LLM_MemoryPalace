@@ -24,7 +24,8 @@ namespace MemPalaceLLM
 
         private bool IsEditableSceneUiActive()
         {
-            return useEditableSceneUi && editableSceneUi != null && editableSceneUi.IsReady;
+            return useEditableSceneUi && editableSceneUi != null && editableSceneUi.IsReady &&
+                   (stage != ExperimentStage.Setup || !showLegacySetupUi);
         }
 
         private void InitializeEditableSceneUiRuntime()
@@ -55,16 +56,18 @@ namespace MemPalaceLLM
 
             BindInput("Setup_ParticipantInput", value => participantId = value);
             BindInput("Setup_RoomLoadInput", value => roomArchiveLoadFileName = value);
-            BindButton("Setup_Condition1", () => condition = ExperimentCondition.SelfRoomSelfStory);
-            BindButton("Setup_Condition2", () => condition = ExperimentCondition.SelfRoomLlmStory);
-            BindButton("Setup_Condition3", () => condition = ExperimentCondition.DefaultRoomSelfStory);
-            BindButton("Setup_Condition4", () => condition = ExperimentCondition.DefaultRoomLlmStory);
+            for (var i = 0; i < PreparedStudyConditions.Length; i++)
+            {
+                var group = PreparedStudyConditions[i];
+                BindButton($"Setup_Condition{i + 1}", () => condition = group);
+            }
             BindButton("Setup_Start", BeginSimpleSetupFlow);
             BindButton("Setup_StartSaved", BeginSimpleSetupFlowWithSavedRoom);
             BindButton("Setup_ReloadExample", ReloadDefaultRoomForSetup);
-            BindButton("Setup_Researcher", SwitchToLegacyUi);
+            BindButton("Setup_Researcher", OpenResearchSettings);
             BindButton("Common_LegacyUi", SwitchToLegacyUi);
             AddVignetteTestEntryButton();
+            AddSceneUiDelayedTestEntry();
 
             BindButton("Room_ModeFloor", () => SetGridEditorMode(GridEditorMode.Floor));
             BindButton("Room_ModeWall", () => SetGridEditorMode(GridEditorMode.Wall));
@@ -95,8 +98,12 @@ namespace MemPalaceLLM
 
             BindButton("Familiarization_Done", CompleteSceneUiRoomFamiliarization);
 
-            BindInput("PreTest_Answer", value => preTestAnswer = value);
-            BindButton("PreTest_Submit", SubmitPreTestAnswer);
+            BindInput("PreTest_Answer", value =>
+            {
+                if (InPreparedVocabulary) preparedAnswer = value;
+                else preTestAnswer = value;
+            });
+            BindButton("PreTest_Submit", SubmitVocabularyInput);
 
             BindButton("Generation_Cancel", CancelMnemonicGeneration);
             BindButton("Generation_Retry", RetryLlmStoryGeneration);
@@ -108,7 +115,7 @@ namespace MemPalaceLLM
             BindButton("Assignment_Clear", ClearSelectedFurnitureAssignment);
             AddSceneUiStudyMovementChoice();
             BindButton("Assignment_EnterStudy", () => FinalizeSelfChoiceAndEnterStudy());
-            BindButton("Assignment_Leave", LeaveFurnitureAssignmentFromSceneUi);
+            BindButton("Assignment_Leave", HandleMatchingSecondaryAction);
             for (var i = 0; i < RandomAdvancedWordCount; i++)
             {
                 var captured = i;
@@ -233,7 +240,8 @@ namespace MemPalaceLLM
                 BindEditableSceneUiEvents();
             }
 
-            var hideDesktopInterface = IsVrParticipantViewActive();
+            var hideDesktopInterface = IsVrParticipantViewActive() || (InPreparedDesktop && !UsesPreparedDesktopCanvas) ||
+                                       (stage == ExperimentStage.Setup && showLegacySetupUi);
             editableSceneUi.SetInterfaceVisible(!hideDesktopInterface);
             if (hideDesktopInterface)
             {
@@ -241,12 +249,36 @@ namespace MemPalaceLLM
             }
 
             HandleSceneUiKeyboardShortcuts();
-            editableSceneUi.ShowOnlyStage("Stage_" + (stage == ExperimentStage.StoryReview ? ExperimentStage.StoryAuthoring : stage));
-            editableSceneUi.ApplyLegacyStageTheme(stage);
+            if (InPreparedDesktop && !UsesPreparedDesktopCanvas)
+            {
+                editableSceneUi.SetInterfaceVisible(false);
+                return;
+            }
+            var sceneUiStage = InPreparedVocabulary ? ExperimentStage.PreTest : InPreparedSpatial ? ExperimentStage.Recall :
+                stage == ExperimentStage.StoryReview ? ExperimentStage.StoryAuthoring : stage;
+            editableSceneUi.ShowOnlyStage("Stage_" + sceneUiStage);
+            editableSceneUi.ApplyLegacyStageTheme(sceneUiStage);
             editableSceneUi.SetText("Common_Title", GetSceneUiHeaderTitle());
             editableSceneUi.SetText("Common_Status", GetSceneUiHeaderSubtitle());
             editableSceneUi.SetText("Common_Stage", GetSceneUiHeaderBadge());
             editableSceneUi.SetStageProgress(GetStageStepNumber() / 7f);
+
+            if (InPreparedVocabulary)
+            {
+                editableSceneUi.SetText("Common_Title", GetPreparedDesktopTitle());
+                editableSceneUi.SetText("Common_Status", "Enter the English meaning of each Spanish word.");
+                editableSceneUi.SetText("Common_Stage", string.Empty);
+                RefreshPreparedVocabulary();
+                return;
+            }
+            if (InPreparedSpatial)
+            {
+                editableSceneUi.SetText("Common_Title", GetPreparedDesktopTitle());
+                editableSceneUi.SetText("Common_Status", "Choose which furniture view matches each Spanish word.");
+                editableSceneUi.SetText("Common_Stage", string.Empty);
+                RefreshSceneUiRecall();
+                return;
+            }
 
             switch (stage)
             {
@@ -344,10 +376,10 @@ namespace MemPalaceLLM
                 return;
             }
 
-            if (stage == ExperimentStage.PreTest &&
+            if ((stage == ExperimentStage.PreTest || InPreparedVocabulary) &&
                 selected == editableSceneUi.Get<InputField>("PreTest_Answer")?.gameObject)
             {
-                SubmitPreTestAnswer();
+                SubmitVocabularyInput();
             }
             else if (stage == ExperimentStage.Recall &&
                      selected == editableSceneUi.Get<InputField>("Recall_TypedAnswer")?.gameObject &&
@@ -362,29 +394,35 @@ namespace MemPalaceLLM
             EnsureFormalWordSetForSimpleSetup();
             editableSceneUi.SetInputText("Setup_ParticipantInput", participantId);
             editableSceneUi.SetInputText("Setup_RoomLoadInput", roomArchiveLoadFileName);
-            for (var i = 0; i < 4; i++)
+            editableSceneUi.SetText("Setup_Intro", "Choose study group A, B, or C.");
+            editableSceneUi.SetText("Setup_VocabularyDescription", StudyMaterialNotice);
+            editableSceneUi.SetVisible("Setup_Condition4", false);
+            for (var i = 0; i < PreparedStudyConditions.Length; i++)
             {
-                editableSceneUi.SetSelected($"Setup_Condition{i + 1}", (int)condition == i);
-                editableSceneUi.SetInteractable($"Setup_Condition{i + 1}", !playSessionActive);
-                var button = editableSceneUi.Get<Button>($"Setup_Condition{i + 1}");
-                var label = button == null ? null : button.GetComponentInChildren<Text>();
-                if (label != null) label.text = label.text.Replace("CHOOSE AI STORY", "AI STORIES")
-                    .Replace("WRITE STORY", "WRITE STORIES");
+                var group = PreparedStudyConditions[i];
+                var buttonName = $"Setup_Condition{i + 1}";
+                editableSceneUi.SetSelected(buttonName, condition == group);
+                editableSceneUi.SetInteractable(buttonName, !playSessionActive);
+                var label = editableSceneUi.Get<Button>(buttonName)?.GetComponentInChildren<Text>();
+                if (label != null) label.text = "GROUP " + GetPreparedStudyGroup(group);
             }
 
             editableSceneUi.SetText("Setup_ConditionDescription", GetSimpleSetupConditionDescription());
-            editableSceneUi.SetText("Setup_NextHint", GetSimpleSetupNextStepHint());
+            editableSceneUi.SetText("Setup_NextHint",
+                string.IsNullOrWhiteSpace(studySetupError) ? GetSimpleSetupNextStepHint() : studySetupError);
             editableSceneUi.SetText("Setup_StartLabel", GetSimpleSetupNextStepLabel());
-            editableSceneUi.SetVisible("Setup_SavedRoomGroup", ConditionUsesSelfRoom());
+            editableSceneUi.SetVisible("Setup_SavedRoomGroup", !IsPreparedStudy && ConditionUsesSelfRoom());
             editableSceneUi.SetVisible("Setup_ReloadExample", !ConditionUsesSelfRoom());
             editableSceneUi.SetText(
                 "Setup_RoomDescription",
-                ConditionUsesSelfRoom()
+                IsPreparedStudy ? "Build your familiar room after the pre-test."
+                : ConditionUsesSelfRoom()
                     ? "Participant-created familiar room. A saved room JSON may be reused."
                     : skipRoomExploration ? "Prepared example_room.json. Continue directly to the pre-test."
                     : "Prepared example_room.json. The participant explores it before the pre-test.");
             editableSceneUi.SetInteractable("Setup_Start", !isGeneratingRoom && !isGenerating);
             editableSceneUi.SetInteractable("Setup_StartSaved", !playSessionActive);
+            editableSceneUi.SetInteractable("Setup_DelayedTest", !playSessionActive);
         }
 
         private void RefreshSceneUiRoomBuilder()
@@ -475,6 +513,9 @@ namespace MemPalaceLLM
 
         private void RefreshSceneUiPreTest()
         {
+            editableSceneUi.SetText("PreTest_Title", "Spanish Word Pre-test");
+            editableSceneUi.SetText("PreTest_Instructions",
+                "Type the English meaning. Leave it blank if you do not know. Screening stops after eight unknown words; no correctness feedback is shown.");
             var enoughCandidates = preTestCandidateWords.Count >= RandomAdvancedWordCount;
             var hasQuestion = enoughCandidates && preTestIndex >= 0 && preTestIndex < preTestCandidateWords.Count;
             editableSceneUi.SetVisible("PreTest_QuestionGroup", hasQuestion);
@@ -613,6 +654,13 @@ namespace MemPalaceLLM
 
         private void RefreshSceneUiFurnitureAssignment()
         {
+            SetTextMatchingLayout(IsPreparedStudy);
+            if (IsPreparedStudy)
+            {
+                RefreshTextMatching();
+                return;
+            }
+
             editableSceneUi.SetText("Assignment_Count", $"Assigned {CountSelfChoiceAssignments()} / {currentItems.Count}");
             editableSceneUi.SetText(
                 "Assignment_Timer",
@@ -669,17 +717,22 @@ namespace MemPalaceLLM
             editableSceneUi.SetInteractable("Assignment_EnterStudy", canEnter && !isPreparingVoiceAudioBeforeStudy);
             editableSceneUi.SetText("Assignment_EnterLabel", isPreparingVoiceAudioBeforeStudy
                 ? "Preparing Voice Audio..."
-                : "Finish Assignment and Enter VR Study");
+                : IsPreparedStudy ? "Finish Matching and Enter VR" : "Finish Assignment and Enter VR Study");
             editableSceneUi.SetText(
                 "Assignment_Status",
                 isPreparingVoiceAudioBeforeStudy ? preStudyVoiceStatus
                     : !canEnter ? GetAssignmentCompletionHint()
+                    : IsPreparedStudy ? matchingSaveError
                     : preStudyVoiceStatus ?? string.Empty);
         }
 
         private void RefreshSceneUiStudy()
         {
-            var timer = studyAwaitingParticipantStart
+            var timer = IsPreparedStudy
+                ? InFormalStudy ? $"Formal Study · {FormatPhaseTime(FormalStudyRemaining)} left"
+                    : FormalStudyEndPending ? FormalStudyEndMessage
+                    : TryDescribeInitialStudy(out var title, out var body) ? $"{title} · {body}" : "VR Ready · Waiting for Start learning"
+                : studyAwaitingParticipantStart
                 ? "Target 10:00 | Waiting for participant to press Start learning"
                 : $"Target 10:00 | Elapsed {FormatPhaseTime(GetStudyElapsedSeconds())} | Remaining {FormatPhaseTime(StudyPhaseTargetSeconds - GetStudyElapsedSeconds())}";
             editableSceneUi.SetText(
@@ -690,9 +743,9 @@ namespace MemPalaceLLM
             editableSceneUi.SetText("Study_VoiceStatus", voiceRouteStatus ?? string.Empty);
             editableSceneUi.SetText("Study_Story", currentStory?.fullStory ?? string.Empty);
             editableSceneUi.SetText("Study_ProgressHint", GetStudyProgressHint());
-            editableSceneUi.SetInteractable("Study_Replay", enableVoiceGuidance);
-            editableSceneUi.SetInteractable("Study_Restart", enableVoiceGuidance);
-            editableSceneUi.SetInteractable("Study_Finish", IsReadyForPostStudyShowcase());
+            editableSceneUi.SetInteractable("Study_Replay", !IsPreparedStudy && enableVoiceGuidance);
+            editableSceneUi.SetInteractable("Study_Restart", !IsPreparedStudy && enableVoiceGuidance);
+            editableSceneUi.SetInteractable("Study_Finish", !IsPreparedStudy && IsReadyForPostStudyShowcase());
 
             var selected = selectedStudyItem != null;
             editableSceneUi.SetVisible("Study_SelectedGroup", selected);
@@ -708,18 +761,20 @@ namespace MemPalaceLLM
             var hasSnapshot = memorySnapshots.ContainsKey(selectedStudyItem.word);
             editableSceneUi.SetRawImage("Study_Snapshot", hasSnapshot ? memorySnapshots[selectedStudyItem.word] : null);
             editableSceneUi.SetText("Study_CaptureLabel", hasSnapshot ? "Replace Scene Snapshot" : "Capture Scene Snapshot");
-            editableSceneUi.SetInteractable("Study_Capture", !isCapturingSnapshot);
-            editableSceneUi.SetInteractable("Study_Pronounce", CanPlayStudyWordPronunciation(selectedStudyItem));
+            editableSceneUi.SetInteractable("Study_Capture", !IsPreparedStudy && !isCapturingSnapshot);
+            editableSceneUi.SetInteractable("Study_Pronounce", !IsPreparedStudy && CanPlayStudyWordPronunciation(selectedStudyItem));
         }
 
         private void RefreshSceneUiRecall()
         {
             var elapsed = Time.unscaledTime - postTestStartTime;
-            editableSceneUi.SetText("Recall_Title", "Immediate Post-test | " + GetRecognitionTestDisplayName());
+            editableSceneUi.SetText("Recall_Title", InPreparedSpatial ? GetPreparedDesktopTitle()
+                : "Immediate Post-test | " + GetRecognitionTestDisplayName());
             editableSceneUi.SetText("Recall_Instructions", GetRecognitionTestInstructionText());
             editableSceneUi.SetText(
                 "Recall_Timer",
-                $"Target 05:00 | Elapsed {FormatPhaseTime(elapsed)} | Remaining {FormatPhaseTime(PreTestTargetSeconds - elapsed)}");
+                InPreparedSpatial ? string.Empty
+                    : $"Target 05:00 | Elapsed {FormatPhaseTime(elapsed)} | Remaining {FormatPhaseTime(PreTestTargetSeconds - elapsed)}");
             var hasQuestion = recognitionQueue.Count > 0 && !string.IsNullOrWhiteSpace(currentRecognitionTargetWord);
             editableSceneUi.SetVisible("Recall_QuestionGroup", hasQuestion);
             editableSceneUi.SetVisible("Recall_EmptyGroup", !hasQuestion);
@@ -758,7 +813,7 @@ namespace MemPalaceLLM
             editableSceneUi.SetText("Recall_Feedback", recognitionFeedback ?? string.Empty);
             editableSceneUi.SetVisible("Recall_Next", awaitingRecognitionAdvance);
             editableSceneUi.SetText("Recall_NextLabel", GetRecognitionAdvanceButtonText());
-            editableSceneUi.SetVisible("Recall_Back", !awaitingRecognitionAdvance);
+            editableSceneUi.SetVisible("Recall_Back", !InPreparedSpatial && !awaitingRecognitionAdvance);
         }
 
         private void RefreshSceneUiQuestionnaire()
@@ -853,6 +908,13 @@ namespace MemPalaceLLM
                 group.alpha = Mathf.Clamp01(alpha);
                 group.blocksRaycasts = visible;
             }
+        }
+
+        private void OpenResearchSettings()
+        {
+            showLegacySetupUi = true;
+            setupScroll = Vector2.zero;
+            editableSceneUi?.SetInterfaceVisible(false);
         }
 
         private void SwitchToLegacyUi()

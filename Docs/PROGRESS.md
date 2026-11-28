@@ -1,5 +1,52 @@
 # Progress
 
+### 2026-11-27 — Group B paper placement and throws
+
+- Releasing Grip leaves a paper at its new location. A quick release sends it in the direction of the controller's movement, then it slows to a stop. The paper stays within a 1.5 m horizontal radius of the starting position and can be grabbed again. Grabbing still starts the story, releasing stops the audio, and **Play word** still plays the bundled Spanish pronunciation.
+- On `chen/redesigned-study`, Unity compiled and passed focused checks for the formal materials, all 14 furniture prefabs, editable scene UI, preparation timing, session/package compatibility, and VR click-to-learn and standing locomotion. All 25 Python regressions passed. The aggregate Unity checks stopped at the existing bathtub-length assertion. Quest hardware verification remains pending.
+
+### 2026-11-27 — word pronunciation in formal VR Study
+
+- A's furniture card and B's paper cards now have a **Play word** button using the bundled Spanish word clips. In B, Grip still grabs the paper and starts its story. Pressing A on **Play word** switches playback to the word clip.
+- Unity compiled. Editor Play Mode checked both groups' clip selection, B's button raycast and grab, and the Initial Study and deadline guards using simulated input. The headset was not used for this check.
+
+### 2026-11-27 — restart from completed Matching
+
+- After all eight assignments, **Save Matching for Later** writes the usual session archive and latest package, then returns to Setup before switching to XR. In a fresh Play session, open **Researcher settings**, click **Load Local Quest Package File**, check the displayed participant and group, and click **Enter Loaded Remote Study**. In the Editor, the package written by Matching takes priority over app-file copies. The restored group follows the standard VR Ready and Initial Study entry.
+- Unity compiled. Editor Play Mode checked the latest A package after a restart, a saved B package, and a synthetic C package. Each reached the prepared Ready gate with eight saved mappings and selected Initial Study as the next phase. Headset calibration was not exercised. The Door prefab now measures 0.95 m wide, 2.10 m tall, and 0.18 m deep.
+
+### 2026-11-27 — formal story catalog and narration
+
+- SampleScene loads [formal materials](../Assets/Resources/StudyMaterials/Formal.json), version `formal-haiku-5-5-2026-11-27-v1`. The catalog contains the 32 Spanish pool words, annotated stories, and one bundled Azure Speech WAV per word.
+- Unity imported all 32 clips and the formal catalog passed its picture and audio checks. Editor Play Mode started Group C with the formal catalog. With simulated selections, each real learning card displayed its matching story and the local audio source advanced through the corresponding clip. Headset playback was not tested.
+
+### 2026-11-26 — text-based PC Matching
+
+Matching for A/B/C now uses eight bilingual rows with a furniture dropdown in each row. The dropdowns list the current Builder room's anchors in Builder order. If names repeat, the form numbers them and saves each match using the original anchor ID. A piece of furniture can be matched to one word at a time. The three-minute reminder, overtime logging and session save still use the existing flow into VR Ready.
+
+### 2026-11-26 — draggable Group B paper cards
+
+Group B's eight cards now show the Spanish word, English meaning, picture and story directly on each paper. Hold Grip while pointing at a card to grab it and pull it closer. The selected paper draws above the other papers and plays its bundled audio. Releasing Grip restores its original position and stops the audio. The 10-minute deadline and tracking-loss handling release a held card. This change applies to formal VR Study in B.
+
+### 2026-11-26 — formal Study, PC assessment, and Unity Delayed Test
+
+- After Initial Study, Start Study opens the formal 10-minute window. A and C follow the furniture cues, then can revisit furniture. A shows the Spanish and English words. C plays the bundled story when the full card opens. A/C can still save a view with Grip. B has eight matching paper faces on a plain background and plays bundled audio when a card opens. At 10:00, the learning controls and sounds stop and the handoff asks the participant to remove the headset and press Enter on the PC.
+- The immediate assessment uses the Pre-test input layout with no timer. A/C then use the existing three-choice view test. A manually captured view takes priority over its Initial Study backup. Missing questions are marked unavailable. Answers appear after the last block. The existing named session archive in VRSessionPackages now holds the day-one assessment, snapshot paths, and both delayed response sets.
+- Delayed Test is available on the saved Setup prefab. Mind Recall is a three-minute oral instruction before the app starts. Enter the Participant ID and choose a session if more than one is eligible. Round 1 gives no feedback. The eight-minute PC review uses the Matching camera and room for A/C and an eight-card overview for B. Story playback is manual for B/C. Review closes automatically into Round 2, which ends with answer feedback. Configure the existing external questionnaire URLs in Post Questionnaire Url and Delayed Questionnaire Url on the experiment controller. With no URL set, the result page names the existing form to complete.
+- Unity compilation and the six focused compatibility checks passed. Play Mode exercised formal conditions A/B/C, the 600-second boundary, local audio, manual and backup snapshots, and the immediate test through the existing PC input and spatial controls. A fresh Play session loaded all three archives and verified the delayed rounds, 480-second review and persisted scores. These checks used simulated VR input, a simulated clock and test audio. Quest Air Link and the live guidance provider were not exercised.
+
+### 2026-11-26 — shared VR Initial Study
+
+- A/B/C start from the existing Calibration and Ready flow. The furniture voice route guides one ordered pass. Participants find each target and press A to open the full word, meaning, picture and story card. The card is silent and its controls are hidden. It closes after 30 seconds of presentation and the next cue starts. Travel time is separate. The existing Ready panel displays the transition prompt after the eighth card.
+- A/C write clean backup PNGs to the session's InitialStudySpatialSnapshots folder without altering manual captures. B skips capture. The existing guidance speech service is reused and the HUD names the current target if guidance audio is unavailable.
+- Unity compiled. Editor Play Mode exercised all eight cards for each group with simulated controller selection, guide clips in the speech cache and a simulated clock. It verified the 30-second boundary, no narration or manual advance, tracking interruption, the transition prompt and PNG counts of 8/0/8. Focus, learning round, HUD, physical room, experiment regression and preparation checks passed. Quest Air Link controls, tracking and live guidance audio still need hardware verification.
+
+### 2026-11-26 — A/B/C preparation and local study materials
+
+- The main setup offers A/B/C, then runs the existing 32-word adaptive Pre-test, Room Builder, Matching, and VR Ready. Builder's 10-minute and Matching's 3-minute reminders and overtime records are preserved. Matching uses the existing session-package archive and records the group, room, assignments and local material version. This batch ends at Ready.
+- Development sessions load the marked 32-word manifest in [StudyMaterials/Test.json](../Assets/Resources/StudyMaterials/Test.json) with the existing word pictures and a shared test tone. For a formal session, add `Assets/Resources/StudyMaterials/Formal.json` with a unique version, `developmentOnly` set to false, and one entry per pool word. Each entry retains the `word`, `story`, and `storyAudioResourcePath` fields. Audio paths are Resources-relative and omit the file extension. Install the approved clips and the word pictures, then turn off **Use Test Study Materials** on the experiment controller. Formal startup validates all 32 entries.
+- Unity compilation, Preparation Exposure (35), and Experiment Regression (95) passed. Editor Play Mode verified A/B/C through the existing UI actions using the packaged room as a Builder fixture. Each group's session package was read back with its eight furniture assignments. The missing-formal-material case was checked. Air Link tracking and in-headset Ready are pending hardware verification. The full project check stopped at the unchanged furniture metric check with `Desk height is 0.75 m.`.
+
 ### 2026-11-24 — standing locomotion stays blocked after SDK reactivation
 
 - Diagnosed the Play Mode / Air Link report against development revision `17a08d4`: Meta's `ScrollLocomotionGate` uses `ActiveStateTracker` (execution order +1) to reactivate the controller locomotion GameObjects after the experiment's Update. The old cached `metaStickLocomotionBlocked` flag then returned early forever. An isolated reproduction with the real SDK tracker confirmed this mechanism; no APK workflow is involved.

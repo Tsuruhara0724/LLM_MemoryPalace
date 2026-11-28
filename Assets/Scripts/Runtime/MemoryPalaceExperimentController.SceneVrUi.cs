@@ -39,7 +39,8 @@ namespace MemPalaceLLM
         {
             var anchor = PhysicalRoomHolding ? vrStudyStartGateHandAnchor : stage == ExperimentStage.Recall || stage == ExperimentStage.Result
                 ? vrRecallPanelHandAnchor
-                : studyAwaitingParticipantStart ? vrStudyStartGateHandAnchor : vrStudyHudHandAnchor;
+                : studyAwaitingParticipantStart || InitialStudyTransitionPending || FormalStudyEndPending
+                    ? vrStudyStartGateHandAnchor : vrStudyHudHandAnchor;
             var generalPanelMoved = UpdateVrHandPanelPose(anchor);
             var wordImageMoved = UpdateVrHandPanelPose(vrWordImageHandAnchor);
             if (generalPanelMoved || wordImageMoved)

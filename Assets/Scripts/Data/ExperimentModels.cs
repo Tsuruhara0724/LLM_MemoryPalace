@@ -17,7 +17,8 @@ namespace MemPalaceLLM
         Recall,
         Questionnaire,
         Result,
-        StoryReview // Append to preserve all existing serialized stage values.
+        StoryReview, // Append to preserve all existing serialized stage values.
+        PreparedDesktop
     }
 
     public enum ExperimentCondition
@@ -25,7 +26,10 @@ namespace MemPalaceLLM
         SelfRoomSelfStory = 0,
         SelfRoomLlmStory = 1,
         DefaultRoomSelfStory = 2,
-        DefaultRoomLlmStory = 3
+        DefaultRoomLlmStory = 3,
+        StudyA = 4,
+        StudyB = 5,
+        StudyC = 6
     }
 
     public enum LlmProviderMode
@@ -122,6 +126,7 @@ namespace MemPalaceLLM
     public class MnemonicItemData
     {
         public string word;
+        public string storyAudioResourcePath;
         public string meaning;
         public string anchorId;
         public string anchorLabel;
@@ -351,6 +356,10 @@ namespace MemPalaceLLM
         public string participantId;
         public string sourcePcHost;
         public int condition;
+        public string studyGroup;
+        public PreparedStudyAssessments preparedAssessments;
+        public string studyMaterialVersion;
+        public bool studyMaterialsDevelopmentOnly;
         public int vrStudyMovement;
         public string wordSetId;
         public string wordSetName;
@@ -380,6 +389,30 @@ namespace MemPalaceLLM
         public RoomSpecDefinition roomSpec;
         public StorySessionData storySession;
         public List<MnemonicItemData> mnemonicItems = new();
+    }
+
+    [Serializable]
+    public class PreparedStudyAssessments
+    {
+        public bool immediateCompleted;
+        public bool delayedCompleted;
+        public string delayedCompletedUtc;
+        public float delayedReviewSeconds;
+        public List<SnapshotTestResponse> immediateVocabulary = new();
+        public List<SnapshotTestResponse> immediateSpatial = new();
+        public List<string> unavailableSpatialWords = new();
+        public List<SnapshotTestResponse> delayedRound1 = new();
+        public List<SnapshotTestResponse> delayedRound2 = new();
+        public List<PreparedStudySnapshot> snapshots = new();
+    }
+
+    [Serializable]
+    public class PreparedStudySnapshot
+    {
+        public string word;
+        public string anchorId;
+        public string manualPath;
+        public string initialPath;
     }
 
     [Serializable]

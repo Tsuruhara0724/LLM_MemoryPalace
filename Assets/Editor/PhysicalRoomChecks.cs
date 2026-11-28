@@ -151,6 +151,7 @@ namespace MemPalaceLLM.Editor
             try
             {
                 controller = root.AddComponent<MemoryPalaceExperimentController>();
+                Set("condition", ExperimentCondition.SelfRoomSelfStory);
                 Set("selfRoomPhysicalLengthMeters", 12f); Set("selfRoomPhysicalWidthMeters", 6f);
                 Set("physicalMarkerInset", .5f); // Legacy configuration remains supported.
                 Set("enableVrStudyMode", true);
@@ -270,11 +271,11 @@ namespace MemPalaceLLM.Editor
                 Call("SetPhysicalGhost", false);
                 Expect(!furniture.GetComponent<Renderer>().forceRenderingOff, "Leaving ghost restores renderer visibility.");
                 Set("studyAwaitingParticipantStart", false); Set("voiceRouteInitialPassCompleted", true);
-                Set("voiceRouteSpanishPassCompleted", true); Set("studyStartTime", Time.unscaledTime - 20);
+                Set("voiceRouteSpanishPassCompleted", true); Set("studyStartTime", 1f);
                 Call("InvalidatePhysicalCalibration", "synthetic origin change");
                 Expect(!calibration.valid && (bool)Get("physicalLearningSuspended"), "A changed origin invalidates calibration and suspends learning.");
                 Expect((bool)Get("voiceRouteInitialPassCompleted") && (bool)Get("voiceRouteSpanishPassCompleted"), "Recovery does not erase either completed round.");
-                Set("physicalPauseStartedAt", Time.unscaledTime - 10);
+                Set("physicalPauseStartedAt", 11f);
                 Expect(Mathf.Abs((float)Call("GetStudyElapsedSeconds") - 10) < .05f, "Learning clock freezes at the start of a physical interruption.");
                 // Session-long calibration: losing headset tracking pauses learning but keeps the calibration.
                 calibration.TryCalibrate(new(.5f, 0, .5f), new(11.5f, 0, .5f), new(12, 6), .5f, .15f, out _);

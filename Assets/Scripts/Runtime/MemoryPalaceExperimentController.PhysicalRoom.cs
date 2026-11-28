@@ -61,7 +61,7 @@ namespace MemPalaceLLM
         private bool UsesFixedPhysicalRoom => enableVrStudyMode && UsesStandingVrStudy && !vignetteTestActive;
         private bool UsesFixedPhysicalFrame => UsesFixedPhysicalRoom && (stage == ExperimentStage.Study ||
             physicalRoomSessionActive && (stage == ExperimentStage.Recall || stage == ExperimentStage.Result));
-        private bool PhysicalRoomHolding => UsesFixedPhysicalFrame &&
+        private bool PhysicalRoomHolding => UsesFixedPhysicalFrame && !FormalStudyEndPending &&
             (stage == ExperimentStage.Study && studyAwaitingParticipantStart || physicalLearningSuspended || !physicalCalibration.valid);
 
         private void ResetVrUiForPhysicalTransition()
@@ -396,7 +396,7 @@ namespace MemPalaceLLM
 
         private void SuspendPhysicalLearning(string reason)
         {
-            if (physicalLearningSuspended) return;
+            if (physicalLearningSuspended || FormalStudyEndPending) return;
             physicalLearningSuspended = true;
             physicalPauseStartedAt = Time.unscaledTime;
             PauseVoiceRoute(reason);
@@ -409,7 +409,7 @@ namespace MemPalaceLLM
             if (!physicalLearningSuspended) return false;
             if (!CanStartPhysicalLearning(out var reason)) { physicalEntryStatus = reason; return true; }
             var pause = Mathf.Max(0, Time.unscaledTime - physicalPauseStartedAt);
-            if (stage == ExperimentStage.Study) studyStartTime += pause;
+            if (stage == ExperimentStage.Study && !InFormalStudy) studyStartTime += pause;
             else if (stage == ExperimentStage.Recall)
             {
                 postTestStartTime += pause;
@@ -421,7 +421,8 @@ namespace MemPalaceLLM
             if (vrStudyStartPanelRoot != null) vrStudyStartPanelRoot.gameObject.SetActive(false);
             if (stage != ExperimentStage.Study && vrStudyPanelRoot != null) vrStudyPanelRoot.gameObject.SetActive(true);
             LogInteraction("physical_room_resumed", "", "", $"Paused {pause:F3}s; original learning round preserved.");
-            if (stage == ExperimentStage.Study && enableVoiceGuidance && !HasCompletedRequiredVoicePasses() && GetCurrentVoiceRouteItem() != null)
+            if (stage == ExperimentStage.Study && !ShowingInitialStudyPanel && !InitialStudyTransitionPending &&
+                enableVoiceGuidance && !HasCompletedRequiredVoicePasses() && GetCurrentVoiceRouteItem() != null)
                 SpeakCurrentVoiceGuide();
             return true;
         }

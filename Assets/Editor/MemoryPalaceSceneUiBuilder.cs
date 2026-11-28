@@ -285,7 +285,7 @@ namespace MemPalaceLLM.Editor
             var content = CreateScrollPanel(root.transform, "Stage_Setup_Page", new Vector2(0.5f, 0f), new Vector2(0.5f, 1f),
                 new Vector2(-540f, 124f), new Vector2(540f, 0f), LightPage);
             AddHeading(content, "Setup_Title", "Set up this session");
-            AddBody(content, "Setup_Intro", "Choose one route in the 2 × 2 room-source × story-source protocol.");
+            AddBody(content, "Setup_Intro", "Choose study group A, B, or C.");
             var top = AddGrid(content, "Setup_TopRow", 2, 492f, 296f, 302f);
             var session = AddVerticalGroup(top, "Setup_SessionCard", 296f, LightCard);
             AddSectionLabel(session, "Session identity");
@@ -295,35 +295,36 @@ namespace MemPalaceLLM.Editor
             var condition = AddVerticalGroup(top, "Setup_ConditionCard", 296f, LightCard);
             AddSectionLabel(condition, "Choose the study route");
             var conditionGrid = AddGrid(condition, "Setup_ConditionGrid", 2, 226f, 72f, 152f);
-            AddButton(conditionGrid, "Setup_Condition1", "01  BUILD ROOM\nWRITE STORIES", 70f);
-            AddButton(conditionGrid, "Setup_Condition2", "02  BUILD ROOM\nAI STORIES", 70f);
-            AddButton(conditionGrid, "Setup_Condition3", "03  EXPLORE ROOM\nWRITE STORIES", 70f);
-            AddButton(conditionGrid, "Setup_Condition4", "04  EXPLORE ROOM\nAI STORIES", 70f);
-            AddBody(condition, "Setup_ConditionDescription", string.Empty, 58f);
+            AddButton(conditionGrid, "Setup_Condition1", "GROUP A", 70f);
+            AddButton(conditionGrid, "Setup_Condition2", "GROUP B", 70f);
+            AddButton(conditionGrid, "Setup_Condition3", "GROUP C", 70f);
+            AddBody(condition, "Setup_ConditionDescription", "All groups build their own familiar room.", 58f);
 
             var middle = AddGrid(content, "Setup_MiddleRow", 2, 492f, 272f, 278f);
             var vocabulary = AddVerticalGroup(middle, "Setup_VocabularyCard", 272f, LightCard);
             AddSectionLabel(vocabulary, "Vocabulary");
             AddText(vocabulary, "Setup_VocabularyName", "Formal 32-Word Pool", 18, FontStyle.Bold, LightInk, 40f);
             AddBody(vocabulary, "Setup_VocabularyDescription",
-                "The fixed formal vocabulary pool is used for every participant session.", 84f);
+                "TEST MATERIALS · development only", 84f);
 
             var room = AddVerticalGroup(middle, "Setup_RoomCard", 272f, LightCard);
             AddSectionLabel(room, "Room");
-            AddBody(room, "Setup_RoomDescription", string.Empty, 58f);
+            AddBody(room, "Setup_RoomDescription", "Build your familiar room after the pre-test.", 58f);
             var saved = AddVerticalGroup(room, "Setup_SavedRoomGroup", 140f);
             AddBody(saved, "Setup_SavedRoomLabel", "Reuse saved room JSON (optional)", 30f);
             AddInput(saved, "Setup_RoomLoadInput", "P001_room.json", false, 48f);
             AddButton(saved, "Setup_StartSaved", "Start with saved room JSON", 50f);
+            saved.gameObject.SetActive(false);
             AddButton(room, "Setup_ReloadExample", "Reload example_room.json", 50f).gameObject.SetActive(false);
 
             var actionBar = CreatePanel(root.transform, "Setup_ActionBar", new Vector2(0.5f, 0f), new Vector2(0.5f, 0f),
                 new Vector2(-540f, 12f), new Vector2(540f, 112f), LightCard, true);
             AddTextAbsolute(actionBar, "Setup_ActionKicker", "NEXT PHASE", 10, FontStyle.Bold,
                 new Vector2(20f, 10f), new Vector2(680f, 16f), TextAnchor.MiddleLeft, Primary);
-            AddTextAbsolute(actionBar, "Setup_NextHint", string.Empty, 13, FontStyle.Normal,
+            AddTextAbsolute(actionBar, "Setup_NextHint", "Pre-test → Room Builder → Matching → VR Ready", 13, FontStyle.Normal,
                 new Vector2(20f, 29f), new Vector2(700f, 48f), TextAnchor.UpperLeft, LightMuted);
-            AddButtonAbsolute(actionBar, "Setup_Start", "Start", new Vector2(-22f, 10f), new Vector2(280f, 48f), true, "Setup_StartLabel");
+            AddButtonAbsolute(actionBar, "Setup_Start", "Begin · Vocabulary pre-test  →", new Vector2(-22f, 10f), new Vector2(280f, 48f), true, "Setup_StartLabel");
+            AddButtonAbsolute(actionBar, "Setup_DelayedTest", "Delayed Test", new Vector2(-322f, 10f), new Vector2(280f, 48f), true, "Setup_DelayedTestLabel");
             AddButtonAbsolute(actionBar, "Setup_Researcher", "Researcher settings", new Vector2(-22f, 66f), new Vector2(280f, 28f), true, null, false);
         }
 

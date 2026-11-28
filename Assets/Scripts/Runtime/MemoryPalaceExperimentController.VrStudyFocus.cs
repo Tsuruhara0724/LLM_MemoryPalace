@@ -51,6 +51,11 @@ namespace MemPalaceLLM
                 !studyItemRevealPoints.TryGetValue(item.word, out var revealPoint) ||
                 !IsWithinStudyMarkerRevealDistance(item, revealPoint)) return false;
 
+            if (InInitialStudy) return !ShowingInitialStudyPanel && item == GetCurrentVoiceRouteItem();
+            if (InitialStudyTransitionPending || FormalStudyEndPending || UsesFormalPaperCards) return false;
+            if (FormalStudyUsesFurniture)
+                return CanInteractInFormalStudy && (voiceRoutePhase == VoiceRoutePhase.Complete || item == GetCurrentVoiceRouteItem());
+
             // Both required rounds follow the route order. Review and no-voice sessions remain free-choice.
             var routeItem = GetCurrentVoiceRouteItem();
             var routeRequiresTarget = enableVoiceGuidance && voiceRoutePhase != VoiceRoutePhase.Disabled &&
@@ -63,12 +68,17 @@ namespace MemPalaceLLM
             if (IsVrStudyFocusActive()) return IsVrStudyFocusItem(item);
             if (!IsVrStudyFurnitureEligible(item)) return false;
 
+            BeginVrStudyFocus(item, GetVrStudyPanelPosition(item), details);
+            return true;
+        }
+
+        private void BeginVrStudyFocus(MnemonicItemData item, Vector3 position, string details)
+        {
             vrFocusedStudyItem = item;
-            vrFocusedStudyPanelPosition = GetVrStudyPanelPosition(item);
+            vrFocusedStudyPanelPosition = position;
             ResetVrStudyPanelDrawOnTop();
             LogInteraction("vr_study_focus_enter", item.word, item.anchorId,
-                "Participant clicked furniture; movement and native head tracking remain available. " + details);
-            return true;
+                details);
         }
 
         private Vector3 GetVrStudyPanelPosition(MnemonicItemData item)
@@ -119,6 +129,7 @@ namespace MemPalaceLLM
             vrFocusedStudyItem = null;
             if (vrFocusedStudyHud != null) vrFocusedStudyHud.SetActive(false);
             if (item == null) return;
+            if (IsPreparedStudy && vrFocusedStudyHud != null) vrFocusedStudyHud.SetActive(false);
 
             selectedStudyItem = null;
             vrFurnitureImageFocusVisible = false;
@@ -154,7 +165,7 @@ namespace MemPalaceLLM
         private MnemonicItemData FindVrStudyFurniture(Ray ray, float maxDistance, out Vector3 hitPoint)
         {
             hitPoint = ray.GetPoint(maxDistance);
-            if (!UsesVrClickToStudy() || IsVrStudyFocusActive()) return null;
+            if (!UsesVrClickToStudy() || IsVrStudyFocusActive() || UsesFormalPaperCards || FormalStudyEndPending) return null;
             var hits = Physics.RaycastAll(ray, maxDistance, ~0, QueryTriggerInteraction.Ignore);
             Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
             foreach (var hit in hits)
@@ -189,8 +200,9 @@ namespace MemPalaceLLM
             UpdateVrStudyWordImageHud(null, false);
 
             var routeItem = GetCurrentVoiceRouteItem();
-            var routeIsActive = enableVoiceGuidance && voiceRoutePhase != VoiceRoutePhase.Disabled &&
-                                voiceRoutePhase != VoiceRoutePhase.Complete && routeItem != null;
+            var routeIsActive = routeItem != null && (InInitialStudy ||
+                (enableVoiceGuidance && voiceRoutePhase != VoiceRoutePhase.Disabled &&
+                 voiceRoutePhase != VoiceRoutePhase.Complete));
             var item = IsVrStudyFocusActive() ? vrFocusedStudyItem :
                 routeIsActive ? routeItem : ResolveVisibleStudyMarkerCandidate();
             if (!IsVrStudyFocusActive()) selectedStudyItem = null;
@@ -204,7 +216,7 @@ namespace MemPalaceLLM
 
         private bool CanLeaveVrStudyFocus()
         {
-            return IsVrStudyFocusActive() && !isCapturingSnapshot &&
+            return !IsPreparedStudy && IsVrStudyFocusActive() && !isCapturingSnapshot &&
                    (!enableVoiceGuidance || voiceRoutePhase == VoiceRoutePhase.Disabled ||
                     voiceRoutePhase == VoiceRoutePhase.Complete || voiceRoutePhase == VoiceRoutePhase.Error ||
                     voiceRoutePhase == VoiceRoutePhase.WaitingForStoryAdvance);
@@ -212,6 +224,11 @@ namespace MemPalaceLLM
 
         private void ContinueFromVrStudyFocus()
         {
+            if (InFormalStudy)
+            {
+                if (CanInteractInFormalStudy && !isCapturingSnapshot) CloseFormalStudyPanel();
+                return;
+            }
             if (!CanLeaveVrStudyFocus()) return;
             if (voiceRoutePhase == VoiceRoutePhase.WaitingForStoryAdvance &&
                 IsVrStudyFocusItem(GetCurrentVoiceRouteItem()))
@@ -256,7 +273,7 @@ namespace MemPalaceLLM
 
         private void UpdateVrStudyFocusHud()
         {
-            var visible = IsVrStudyFocusActive() && vrHeadTrackingActive && runtimeCamera != null;
+            var visible = IsVrStudyFocusActive() && vrHeadTrackingActive && !PhysicalRoomHolding && runtimeCamera != null;
             if (!visible)
             {
                 if (vrFocusedStudyHud != null) vrFocusedStudyHud.SetActive(false);
@@ -268,7 +285,25 @@ namespace MemPalaceLLM
             if (vrStudyHudRoot != null) vrStudyHudRoot.SetActive(false);
             vrFocusedStudyHud.SetActive(true);
             var item = vrFocusedStudyItem;
-            UpdateVrStudyPanelDrawOnTop(item);
+            if (!UsesFormalPaperCards) UpdateVrStudyPanelDrawOnTop(item);
+            if (InFormalStudy)
+            {
+                var full = condition != ExperimentCondition.StudyA;
+                vrStudyPanel.SetContent(item.word, item.meaning, full ? ResolveVoiceStorySegment(item) : string.Empty,
+                    full ? GetStudyWordImageTexture(item) : null, GetFormalCardStatus(item));
+                vrStudyPanel.SetFormalPresentation(full,
+                    GetCurrentVoiceRouteItem() == item ? "Next furniture" : "Back to room", !isCapturingSnapshot,
+                    !full && CanInteractInFormalStudy && HasLocalStudyWordPronunciation(item));
+                return;
+            }
+            if (ShowingInitialStudyPanel)
+            {
+                vrStudyPanel.SetContent(item.word, item.meaning, ResolveVoiceStorySegment(item),
+                    GetStudyWordImageTexture(item), $"Initial Study  |  {Mathf.CeilToInt(initialStudyPanelRemaining)} s");
+                vrStudyPanel.HideControls();
+                return;
+            }
+
             var canLeave = CanLeaveVrStudyFocus();
             var advanceRoute = voiceRoutePhase == VoiceRoutePhase.WaitingForStoryAdvance;
             var hasSnapshot = HasSavedSnapshot(item);
@@ -366,6 +401,11 @@ namespace MemPalaceLLM
 
         private void ClearVrStudyFocusRuntime()
         {
+            if (ShowingInitialStudyPanel)
+            {
+                voiceRoutePhase = VoiceRoutePhase.WaitingForTargetView;
+                initialStudyLastVisibleAt = -1f;
+            }
             EndVrStudyFocus("VR study runtime cleared.");
             vrStudyPanelBlockingAnchorId = null;
             vrStudyTriggerWasHeld = vrStudyPrimaryWasHeld = vrStudyGripWasHeld = false;
